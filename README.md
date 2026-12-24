@@ -1,5 +1,7 @@
 # Twisted Metal (2012): PC port
 
+A huge thanks to [K2XPC](https://github.com/dodoflump/K2XPC) project, couldn't been possible without the idea of using a native renderer. 
+
 A native Windows port of Twisted Metal (Eat Sleep Play / Sony, 2012, PlayStation 3), made by static recompilation.
 The game's program is translated into C++ and compiled on your own PC, from your own copy of the game.
 It is not an emulator, and it is not based on ps3recomp, RPCS3 or another port: the translators for the main processor
