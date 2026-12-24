@@ -1,0 +1,51 @@
+"""python sound_later.py PROJECT [--write]     a block of sound that the game has not written in time is waited for: it is played some blocks (5.3 ms each) after the console's time, and taken as soon as it is there. The game sees the
+console's times, and what it writes early is taken at the console's time as before. Linux: TMX_SOUND_LATER=0..4, Windows 0: nothing changes there. The log says how many blocks were still open at the console's time, a block later, ..."""
+import sys
+from pathlib import Path
+P = Path(sys.argv[1]); DEFAULT = 2
+E = [
+ ('runtime/src/audio.cpp', "u64 position = 0, tag = 0, stamp = 0; };", "u64 position = 0, tag = 0, stamp = 0; u64 played = 0; u32 open = 0; };"),
+ ('runtime/src/audio.cpp', "// ---- the clock\nstatic void take(const SoundPort& p, float* mix) {                    // adds the block at the read index\n    const u8* from = g + p.at + p.position * SOUND_BLOCK * 4 * p.channels;\n",
+f"""// ---- the clock
+// How many blocks after its time a block is played, so that a late one can still come: the sound is that much later. A small processor that is busy with 60 pictures a second does not always keep the time
+#ifdef _WIN32
+static const u32 kLater = 0;
+#else
+static const u32 kLater = {DEFAULT};
+#endif
+static const u32 later = [] {{ const char* e = getenv("TMX_SOUND_LATER"); return e && *e ? std::min((u32)atoi(e), 4u) : kLater; }}(); static float held[5][SOUND_BLOCK * SOUND_CHANNELS]; static u32 turn; static u64 open_at[5];
+static u32 behind(const SoundPort& p, u32 n) {{ return (u32)((p.position + p.blocks - n) % p.blocks); }}
+static bool written(const SoundPort& p, u32 block) {{ const u32* w = (const u32*)(g + p.at + block * SOUND_BLOCK * 4 * p.channels); return std::find_if(w, w + SOUND_BLOCK * p.channels, [](u32 x) {{ return x != 0x80; }}) != w + SOUND_BLOCK * p.channels; }}
+static void take(const SoundPort& p, u32 block, float* mix) {{         // adds a block of the game's ring
+    const u8* from = g + p.at + block * SOUND_BLOCK * 4 * p.channels;
+"""),
+ ('runtime/src/audio.cpp', """static u64 count(SoundPort& p) {                                      // gives the length of a gap that has just ended
+    const u32* w = (const u32*)(g + p.at + p.position * SOUND_BLOCK * 4 * p.channels); if (std::find_if(w, w + SOUND_BLOCK * p.channels, [](u32 x) { return x != UNTOUCHED; }) == w + SOUND_BLOCK * p.channels) {
+""", """static u64 count(SoundPort& p, bool here) {                            // gives the length of a gap that has just ended
+    if (!here) {
+"""),
+ ('runtime/src/audio.cpp', "    static float mix[SOUND_BLOCK * SOUND_CHANNELS]; bool on; u64 gap = 0; memset(mix, 0, sizeof mix);\n", "    static float mix[SOUND_BLOCK * SOUND_CHANNELS]; bool on; u64 gap = 0;\n"),
+ ('runtime/src/audio.cpp', """            if (!(p.attributes & SECONDARY)) gap = std::max(gap, count(p)), take(p, mix);   // the second output (a headset) repeats what the first one plays: nobody hears it
+            clear(p.at + (u32)p.position * SOUND_BLOCK * 4 * p.channels, SOUND_BLOCK * p.channels);   // a game that is late is silent instead of repeating itself
+""", """            p.open = (p.open << 1 | 1) & ((2u << later) - 1); if (p.played < later + 1) p.played++;       // bit n: the block that was due n blocks ago has not come yet
+            for (u32 n = 0; n < p.played; n++) if (p.open >> n & 1) { const u32 k = behind(p, n); if (!written(p, k)) { if (p.begun) open_at[n]++; continue; }
+                p.open &= ~(1u << n); if (!(p.attributes & SECONDARY)) take(p, k, held[(turn + 5 - n) % 5]);   // the second output (a headset) repeats what the first one plays: nobody hears it
+                clear(p.at + k * SOUND_BLOCK * 4 * p.channels, SOUND_BLOCK * p.channels); }   // a game that is late is silent instead of repeating itself
+            if (p.played > later && !(p.attributes & SECONDARY)) gap = std::max(gap, count(p, !(p.open >> later & 1)));
+"""),
+ ('runtime/src/audio.cpp', "        for (auto& q : queues) if (!event_send(q.second, q.first, 0, 0, 0)) report_.sent++;", "        { float* m = held[(turn + 5 - later) % 5]; memcpy(mix, m, sizeof mix); memset(m, 0, sizeof mix); turn = (turn + 1) % 5; }\n        for (auto& q : queues) if (!event_send(q.second, q.first, 0, 0, 0)) report_.sent++;"),
+ ('runtime/src/audio.cpp', "p.begun = false; p.missing = 0; p.state = RUN; return OK; }", "p.begun = false; p.missing = 0; p.played = 0; p.open = 0; p.state = RUN; return OK; }"),
+ ('runtime/src/audio.cpp', "in %llu gaps, the longest %.0f ms\", r.missed, r.due, r.gaps, r.longest * 16 / 3.0); }\n",
+  "in %llu gaps, the longest %.0f ms\", r.missed, r.due, r.gaps, r.longest * 16 / 3.0); if (later) log(\"sound: blocks open at the console's time %llu, one block later %llu, two %llu, three %llu, four %llu\", open_at[0], open_at[1], open_at[2], open_at[3], open_at[4]); }\n"),
+]
+text, bad = {}, 0
+for f, a, b in E:
+    raw = (P / f).read_bytes().decode('utf8') if f not in text else text[f]; nl = '\r\n' if '\r\n' in raw else '\n'; a, b = a.replace('\n', nl), b.replace('\n', nl)
+    if raw.count(b) == 1: text[f] = raw; continue
+    if raw.count(a) != 1: print('NOT FOUND ONCE', raw.count(a), f, a[:70]); bad += 1; continue
+    text[f] = raw.replace(a, b)
+if bad: sys.exit('nothing written')
+todo = [f for f, t in text.items() if (P / f).read_bytes() != t.encode('utf8')]
+if '--write' in sys.argv:
+    for f in todo: (P / f).write_bytes(text[f].encode('utf8'))
+print(len(todo), 'files', 'written' if '--write' in sys.argv else 'to write', *todo)

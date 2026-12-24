@@ -1,0 +1,974 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Twisted Metal (PC port)",
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "Your own Twisted Metal (2012) disc for PlayStation 3, USA edition BCUS98106",
+      "help": "A decrypted disc image (.iso), or the folder that holds PS3_GAME. A folder is used where it is.",
+      "formats": [
+        {
+          "type": "folder"
+        },
+        {
+          "type": "file",
+          "extensions": [
+            "iso"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "update",
+      "role": "update",
+      "label": "Update 1.06",
+      "help": "RPCS3's folder, the folder BCUS98106 in its dev_hdd0/game, or a folder with the update's five packages (.pkg, 1.01 to 1.06).",
+      "formats": [
+        {
+          "type": "folder"
+        }
+      ]
+    },
+    {
+      "id": "decrypt",
+      "role": "other",
+      "label": "Your RPCS3 (rpcs3.exe), to decrypt the game",
+      "help": "With the PS3 system software 4.92 installed in it. Or a folder with the decrypted files (see README.txt).",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "exe"
+          ]
+        },
+        {
+          "type": "folder"
+        }
+      ]
+    }
+  ],
+  "prepare": {
+    "program": [
+      "Twisted Metal.exe"
+    ],
+    "args": [
+      "--prepare",
+      "--game",
+      "{input:game}",
+      "--update",
+      "{input:update}",
+      "--decrypt",
+      "{input:decrypt}",
+      "--data",
+      "{data}"
+    ],
+    "label": "The game's program, translated and compiled from your copy",
+    "done": [
+      "{data}/tmx_code.dll"
+    ]
+  },
+  "start": {
+    "program": [
+      "Twisted Metal.exe"
+    ],
+    "args": [
+      "--play",
+      "--data",
+      "{data}"
+    ]
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [
+        {
+          "path": "{data}/user/settings.ini"
+        }
+      ]
+    }
+  ],
+  "saves": [
+    "{data}/user"
+  ],
+  "folders": {
+    "saves": [
+      {
+        "path": "{data}/user"
+      }
+    ],
+    "logs": [
+      {
+        "path": "{data}/logs"
+      }
+    ],
+    "build": [
+      {
+        "path": "{data}/build"
+      }
+    ]
+  },
+  "actions": [
+    {
+      "id": "saves",
+      "label": "Saves",
+      "help": "Your saved games and settings.",
+      "open": "saves"
+    },
+    {
+      "id": "shaders",
+      "label": "Shader cache",
+      "help": "Shaders made for your graphics card. Clearing only helps if graphics look wrong after an update.",
+      "clear": "build/run/shaders"
+    }
+  ],
+  "exit_codes": {
+    "0": "ok",
+    "2": "The game has to be prepared again: files are missing or damaged.",
+    "3": "This PC cannot run the port: the processor is too old, or files of the port are missing."
+  },
+  "system": {
+    "windows": {
+      "version": "10"
+    }
+  },
+  "groups": [
+    {
+      "id": "Display"
+    },
+    {
+      "id": "Graphics"
+    },
+    {
+      "id": "Audio"
+    },
+    {
+      "id": "Controls"
+    }
+  ],
+  "settings": [
+    {
+      "id": "screen_mode",
+      "label": "Screen mode",
+      "help": "A window on the desktop, or the whole screen. Alt+Enter or F11 switches in the game.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Windowed",
+          "set": {
+            "picture/fullscreen": "0"
+          }
+        },
+        {
+          "label": "Borderless fullscreen",
+          "set": {
+            "picture/fullscreen": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/fullscreen": "0"
+      }
+    },
+    {
+      "id": "window_size",
+      "label": "Window size",
+      "help": "How big the window is when the game starts.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "1280 x 720",
+          "set": {
+            "picture/window": "1280x720"
+          }
+        },
+        {
+          "label": "1600 x 900",
+          "set": {
+            "picture/window": "1600x900"
+          }
+        },
+        {
+          "label": "1920 x 1080",
+          "set": {
+            "picture/window": "1920x1080"
+          }
+        },
+        {
+          "label": "2560 x 1440",
+          "set": {
+            "picture/window": "2560x1440"
+          }
+        },
+        {
+          "label": "3200 x 1800",
+          "set": {
+            "picture/window": "3200x1800"
+          }
+        },
+        {
+          "label": "3840 x 2160",
+          "set": {
+            "picture/window": "3840x2160"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/window": "1280x720"
+      }
+    },
+    {
+      "id": "vsync",
+      "label": "Vsync",
+      "help": "On: no tearing, slightly more latency.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "picture/vsync": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "picture/vsync": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/vsync": "1"
+      }
+    },
+    {
+      "id": "overlay",
+      "label": "Performance overlay",
+      "help": "Basic: frame rate. Advanced: also frame time, CPU, GPU, memory.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Off (original)",
+          "set": {
+            "picture/overlay": "off"
+          }
+        },
+        {
+          "label": "Basic",
+          "set": {
+            "picture/overlay": "basic"
+          }
+        },
+        {
+          "label": "Advanced",
+          "set": {
+            "picture/overlay": "advanced"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/overlay": "off"
+      }
+    },
+    {
+      "id": "supersampling",
+      "label": "Supersampling",
+      "help": "Draws the 3D scene bigger and averages it: smoother edges, no sharper picture. Costs graphics card time.",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "Off (original)",
+          "set": {
+            "picture/scale": "1"
+          }
+        },
+        {
+          "label": "2x",
+          "set": {
+            "picture/scale": "2"
+          }
+        },
+        {
+          "label": "3x",
+          "set": {
+            "picture/scale": "3"
+          }
+        },
+        {
+          "label": "4x",
+          "set": {
+            "picture/scale": "4"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/scale": "1"
+      }
+    },
+    {
+      "id": "sound",
+      "label": "Sound",
+      "help": "Everything the game plays.",
+      "group": "Audio",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "sound/on": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "sound/on": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "sound/on": "1"
+      }
+    },
+    {
+      "id": "pictures",
+      "label": "Button pictures",
+      "help": "Which buttons the game's menus and hints show.",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "Automatic",
+          "set": {
+            "controls/pictures": "auto"
+          }
+        },
+        {
+          "label": "PlayStation (original)",
+          "set": {
+            "controls/pictures": "playstation"
+          }
+        },
+        {
+          "label": "Xbox",
+          "set": {
+            "controls/pictures": "xbox"
+          }
+        },
+        {
+          "label": "Nintendo Switch",
+          "set": {
+            "controls/pictures": "nintendo"
+          }
+        },
+        {
+          "label": "Keyboard",
+          "set": {
+            "controls/pictures": "keyboard"
+          }
+        }
+      ],
+      "defaults": {
+        "controls/pictures": "auto"
+      }
+    },
+    {
+      "id": "vibration",
+      "label": "Vibration",
+      "help": "Rumble strength; 100% as on the console.",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "controls/vibration": "0"
+          }
+        },
+        {
+          "label": "25%",
+          "set": {
+            "controls/vibration": "25"
+          }
+        },
+        {
+          "label": "50%",
+          "set": {
+            "controls/vibration": "50"
+          }
+        },
+        {
+          "label": "75%",
+          "set": {
+            "controls/vibration": "75"
+          }
+        },
+        {
+          "label": "100% (original)",
+          "set": {
+            "controls/vibration": "100"
+          }
+        }
+      ],
+      "defaults": {
+        "controls/vibration": "100"
+      }
+    },
+    {
+      "id": "triggers",
+      "label": "Trigger effects",
+      "help": "",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "Off (original)",
+          "set": {
+            "controls/triggers": "off"
+          }
+        },
+        {
+          "label": "Resistance (DualSense)",
+          "set": {
+            "controls/triggers": "resistance"
+          }
+        },
+        {
+          "label": "Vibrate with the game",
+          "set": {
+            "controls/triggers": "vibration"
+          }
+        }
+      ],
+      "defaults": {
+        "controls/triggers": "off"
+      }
+    },
+    {
+      "id": "light",
+      "label": "Light bar",
+      "help": "",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "By player (original)",
+          "set": {
+            "controls/light": "player"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "controls/light": "off"
+          }
+        },
+        {
+          "label": "White",
+          "set": {
+            "controls/light": "white"
+          }
+        },
+        {
+          "label": "Red",
+          "set": {
+            "controls/light": "red"
+          }
+        },
+        {
+          "label": "Blue",
+          "set": {
+            "controls/light": "blue"
+          }
+        },
+        {
+          "label": "Green",
+          "set": {
+            "controls/light": "green"
+          }
+        },
+        {
+          "label": "Yellow",
+          "set": {
+            "controls/light": "yellow"
+          }
+        },
+        {
+          "label": "Orange",
+          "set": {
+            "controls/light": "orange"
+          }
+        },
+        {
+          "label": "Purple",
+          "set": {
+            "controls/light": "purple"
+          }
+        }
+      ],
+      "defaults": {
+        "controls/light": "player"
+      }
+    },
+    {
+      "id": "nintendo",
+      "label": "Nintendo buttons",
+      "help": "Which button of a Switch controller confirms.",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "By position (original)",
+          "set": {
+            "controls/nintendo_labels": "off"
+          }
+        },
+        {
+          "label": "By label",
+          "set": {
+            "controls/nintendo_labels": "on"
+          }
+        }
+      ],
+      "defaults": {
+        "controls/nintendo_labels": "off"
+      }
+    },
+    {
+      "id": "deadzone",
+      "label": "Stick deadzone",
+      "help": "Ignores small stick movements: for worn sticks that drift.",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "Game's own (original)",
+          "set": {
+            "controls/dead_zone": "0"
+          }
+        },
+        {
+          "label": "5%",
+          "set": {
+            "controls/dead_zone": "5"
+          }
+        },
+        {
+          "label": "10%",
+          "set": {
+            "controls/dead_zone": "10"
+          }
+        },
+        {
+          "label": "15%",
+          "set": {
+            "controls/dead_zone": "15"
+          }
+        },
+        {
+          "label": "20%",
+          "set": {
+            "controls/dead_zone": "20"
+          }
+        },
+        {
+          "label": "25%",
+          "set": {
+            "controls/dead_zone": "25"
+          }
+        },
+        {
+          "label": "30%",
+          "set": {
+            "controls/dead_zone": "30"
+          }
+        }
+      ],
+      "defaults": {
+        "controls/dead_zone": "0"
+      }
+    },
+    {
+      "id": "stick_response",
+      "label": "Stick response",
+      "help": "How the sticks steer.",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "As on the console (original)",
+          "set": {
+            "controls/stick_response": "original"
+          }
+        },
+        {
+          "label": "Direct",
+          "set": {
+            "controls/stick_response": "direct"
+          }
+        }
+      ],
+      "defaults": {
+        "controls/stick_response": "original"
+      }
+    },
+    {
+      "id": "motion",
+      "label": "Turbo dash by motion",
+      "help": "",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "controls/motion": "off"
+          }
+        },
+        {
+          "label": "On (original)",
+          "set": {
+            "controls/motion": "on"
+          }
+        }
+      ],
+      "defaults": {
+        "controls/motion": "on"
+      }
+    },
+    {
+      "id": "keyboard_player",
+      "label": "Keyboard plays as",
+      "help": "Which player the keyboard and mouse belong to.",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "Nobody",
+          "set": {
+            "controls/keyboard_player": "off"
+          }
+        },
+        {
+          "label": "Player 1",
+          "set": {
+            "controls/keyboard_player": "player 1"
+          }
+        },
+        {
+          "label": "Player 2",
+          "set": {
+            "controls/keyboard_player": "player 2"
+          }
+        },
+        {
+          "label": "Player 3",
+          "set": {
+            "controls/keyboard_player": "player 3"
+          }
+        },
+        {
+          "label": "Player 4",
+          "set": {
+            "controls/keyboard_player": "player 4"
+          }
+        }
+      ],
+      "defaults": {
+        "controls/keyboard_player": "player 1"
+      }
+    },
+    {
+      "id": "mouse",
+      "label": "Mouse in a car",
+      "help": "What moving the mouse does while driving. It always aims and flies.",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "Nothing",
+          "set": {
+            "controls/mouse_car": "off"
+          }
+        },
+        {
+          "label": "Looks around",
+          "set": {
+            "controls/mouse_car": "look"
+          }
+        },
+        {
+          "label": "Steers the car",
+          "set": {
+            "controls/mouse_car": "steer"
+          }
+        }
+      ],
+      "defaults": {
+        "controls/mouse_car": "look"
+      }
+    },
+    {
+      "id": "mouse_pace",
+      "label": "Mouse sensitivity",
+      "help": "For aiming, flying and looking around.",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "25%",
+          "set": {
+            "controls/mouse_speed": "25"
+          }
+        },
+        {
+          "label": "50%",
+          "set": {
+            "controls/mouse_speed": "50"
+          }
+        },
+        {
+          "label": "75%",
+          "set": {
+            "controls/mouse_speed": "75"
+          }
+        },
+        {
+          "label": "100%",
+          "set": {
+            "controls/mouse_speed": "100"
+          }
+        },
+        {
+          "label": "125%",
+          "set": {
+            "controls/mouse_speed": "125"
+          }
+        },
+        {
+          "label": "150%",
+          "set": {
+            "controls/mouse_speed": "150"
+          }
+        },
+        {
+          "label": "175%",
+          "set": {
+            "controls/mouse_speed": "175"
+          }
+        },
+        {
+          "label": "200%",
+          "set": {
+            "controls/mouse_speed": "200"
+          }
+        },
+        {
+          "label": "225%",
+          "set": {
+            "controls/mouse_speed": "225"
+          }
+        },
+        {
+          "label": "250%",
+          "set": {
+            "controls/mouse_speed": "250"
+          }
+        },
+        {
+          "label": "275%",
+          "set": {
+            "controls/mouse_speed": "275"
+          }
+        },
+        {
+          "label": "300%",
+          "set": {
+            "controls/mouse_speed": "300"
+          }
+        }
+      ],
+      "defaults": {
+        "controls/mouse_speed": "100"
+      }
+    },
+    {
+      "id": "invert_y",
+      "label": "Invert mouse up and down",
+      "help": "For flying and aiming with the mouse.",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "controls/invert_y": "off"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "controls/invert_y": "on"
+          }
+        }
+      ],
+      "defaults": {
+        "controls/invert_y": "off"
+      }
+    },
+    {
+      "id": "keys",
+      "label": "Keys",
+      "help": "Keyboard and mouse. The buttons are those of the PlayStation controller.",
+      "group": "Controls",
+      "bindings": {
+        "separator": ", ",
+        "max": 2,
+        "actions": [
+          {
+            "label": "Gas",
+            "key": "keys/forward"
+          },
+          {
+            "label": "Reverse",
+            "key": "keys/back"
+          },
+          {
+            "label": "Steer left",
+            "key": "keys/steer_left"
+          },
+          {
+            "label": "Steer right",
+            "key": "keys/steer_right"
+          },
+          {
+            "label": "Brake",
+            "key": "keys/brake"
+          },
+          {
+            "label": "Tight turn",
+            "key": "keys/tight_turn"
+          },
+          {
+            "label": "Turbo",
+            "key": "keys/turbo"
+          },
+          {
+            "label": "Turbo dash",
+            "key": "keys/dash"
+          },
+          {
+            "label": "Jump",
+            "key": "keys/jump"
+          },
+          {
+            "label": "Fire weapon",
+            "key": "keys/fire"
+          },
+          {
+            "label": "Fire sidearm",
+            "key": "keys/sidearm"
+          },
+          {
+            "label": "Previous weapon",
+            "key": "keys/previous"
+          },
+          {
+            "label": "Next weapon",
+            "key": "keys/next"
+          },
+          {
+            "label": "Switch special weapon",
+            "key": "keys/special"
+          },
+          {
+            "label": "Change target",
+            "key": "keys/target"
+          },
+          {
+            "label": "Freeze",
+            "key": "keys/freeze"
+          },
+          {
+            "label": "Shield",
+            "key": "keys/shield"
+          },
+          {
+            "label": "Rear fire",
+            "key": "keys/rear_fire"
+          },
+          {
+            "label": "Mine",
+            "key": "keys/mine"
+          },
+          {
+            "label": "Look left",
+            "key": "keys/look_left"
+          },
+          {
+            "label": "Look right",
+            "key": "keys/look_right"
+          },
+          {
+            "label": "Look up",
+            "key": "keys/look_up"
+          },
+          {
+            "label": "Look down",
+            "key": "keys/look_down"
+          },
+          {
+            "label": "Fly higher",
+            "key": "keys/rise"
+          },
+          {
+            "label": "Fly lower",
+            "key": "keys/sink"
+          },
+          {
+            "label": "Camera",
+            "key": "keys/camera"
+          },
+          {
+            "label": "Pause",
+            "key": "keys/pause"
+          },
+          {
+            "label": "Headlights",
+            "key": "keys/lights"
+          },
+          {
+            "label": "Open doors",
+            "key": "keys/doors"
+          }
+        ],
+        "names": {
+          "Return": "Enter",
+          "Escape": "Escape",
+          "Space": "Space",
+          "LMB": "Mouse1",
+          "RMB": "Mouse2",
+          "MMB": "Mouse3"
+        }
+      },
+      "defaults": {
+        "keys/forward": "W",
+        "keys/back": "S",
+        "keys/steer_left": "A",
+        "keys/steer_right": "D",
+        "keys/brake": "C",
+        "keys/tight_turn": "Space",
+        "keys/turbo": "Left Shift",
+        "keys/dash": "G",
+        "keys/jump": "Left Ctrl",
+        "keys/fire": "Left mouse button",
+        "keys/sidearm": "Right mouse button",
+        "keys/previous": "Q, Wheel up",
+        "keys/next": "E, Wheel down",
+        "keys/special": "R",
+        "keys/target": "Tab, Middle mouse button",
+        "keys/freeze": "1, Up arrow",
+        "keys/shield": "2, Right arrow",
+        "keys/rear_fire": "3, Down arrow",
+        "keys/mine": "4, Left arrow",
+        "keys/look_left": "Numpad 4",
+        "keys/look_right": "Numpad 6",
+        "keys/look_up": "Numpad 8",
+        "keys/look_down": "Numpad 2",
+        "keys/rise": "Space",
+        "keys/sink": "C",
+        "keys/camera": "V",
+        "keys/pause": "Esc",
+        "keys/lights": "Z",
+        "keys/doors": "X"
+      }
+    }
+  ]
+}

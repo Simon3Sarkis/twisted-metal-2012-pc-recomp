@@ -1,0 +1,112 @@
+// The shared part of the picture effects on the graphics card: pictures, pipelines, dispatches, numbers out of the game's memory. See passes.h.
+#include "passes.h"
+#pragma clang diagnostic ignored "-Wmissing-field-initializers"          // Vulkan's structures begin with their type, the rest is zero
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <unordered_map>
+#include "lost.h"
+namespace tmx::rt::gpu::post {
+static Gear gear; static VkDescriptorSetLayout set_layout; static VkPipelineLayout layout; static VkSampler smooth, nearest; static Image own[PICS]; static VkDeviceMemory memory_of[PICS]; static bool fresh, measuring; static u32 turns; static VkPhysicalDeviceMemoryProperties kinds; static float tick;
+static VkBuffer sum_buffer, sum_back; static VkDeviceMemory sum_memory, back_memory; static const u32* back; static VkQueryPool clock_; constexpr u32 kStamps = 128, kSumBytes = 512; static std::vector<std::string> stamps[kTurns]; static bool measured[kTurns];
+static std::unordered_map<const u32*, VkPipeline> pipelines;
+static void say(const char* f, ...) { char t[400]; va_list a; va_start(a, f); vsnprintf(t, sizeof t, f, a); va_end(a); if (gear.say) gear.say(t); }
+static u32 kind(u32 bits, VkMemoryPropertyFlags want) { for (u32 i = 0; i < kinds.memoryTypeCount; i++) if (bits >> i & 1 && (kinds.memoryTypes[i].propertyFlags & want) == want) return i; return ~0u; }
+static bool take(const VkMemoryRequirements& q, VkMemoryPropertyFlags want, VkMemoryPropertyFlags or_else, VkDeviceMemory& m) { VkMemoryAllocateInfo a{ VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO }; a.allocationSize = q.size; a.memoryTypeIndex = kind(q.memoryTypeBits, want); if (a.memoryTypeIndex == ~0u) a.memoryTypeIndex = kind(q.memoryTypeBits, or_else); return a.memoryTypeIndex != ~0u && !vkAllocateMemory(gear.device, &a, nullptr, &m); }
+static bool make_buffer(VkDeviceSize n, VkBufferUsageFlags use, bool host, VkBuffer& b, VkDeviceMemory& m) {
+    VkBufferCreateInfo c{ VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO }; c.size = n; c.usage = use; if (vkCreateBuffer(gear.device, &c, nullptr, &b)) return false; VkMemoryRequirements q; vkGetBufferMemoryRequirements(gear.device, b, &q); constexpr VkMemoryPropertyFlags see = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+    return (host ? take(q, see | VK_MEMORY_PROPERTY_HOST_CACHED_BIT, see, m) : take(q, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, m)) && !vkBindBufferMemory(gear.device, b, m, 0);
+}
+bool start(const Gear& g) {
+    gear = g; turns = 0; VkPhysicalDeviceProperties p; vkGetPhysicalDeviceProperties(g.physical, &p); vkGetPhysicalDeviceMemoryProperties(g.physical, &kinds); tick = p.limits.timestampPeriod;
+    if (p.limits.maxUniformBufferRange < sizeof(Block)) { say("effects on the graphics card: only %u bytes of parameters are possible, %u are needed", p.limits.maxUniformBufferRange, (u32)sizeof(Block)); return false; }
+    VkPhysicalDeviceFeatures2 can{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2 }; vkGetPhysicalDeviceFeatures2(g.physical, &can); if (!can.features.shaderStorageImageWriteWithoutFormat) { say("effects on the graphics card: this chip cannot write pictures of any format"); return false; }
+    VkDescriptorSetLayoutBinding b[14]{}; for (u32 i = 0; i < 14; i++) b[i] = { i, i < 8 ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER : i < 12 ? VK_DESCRIPTOR_TYPE_STORAGE_IMAGE : i == 12 ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER : VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr };
+    VkDescriptorSetLayoutCreateInfo l{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO }; l.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR; l.bindingCount = 14; l.pBindings = b; if (!vkCmdPushDescriptorSetKHR || vkCreateDescriptorSetLayout(g.device, &l, nullptr, &set_layout)) { say("effects on the graphics card: no push descriptors"); return false; }
+    VkPushConstantRange r{ VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(Push) }; VkPipelineLayoutCreateInfo pl{ VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO }; pl.setLayoutCount = 1; pl.pSetLayouts = &set_layout; pl.pushConstantRangeCount = 1; pl.pPushConstantRanges = &r;
+    VkSamplerCreateInfo s{ VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO }; s.addressModeU = s.addressModeV = s.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE; bool ok = !vkCreatePipelineLayout(g.device, &pl, nullptr, &layout) && !vkCreateSampler(g.device, &s, nullptr, &nearest); s.magFilter = s.minFilter = VK_FILTER_LINEAR; ok = ok && !vkCreateSampler(g.device, &s, nullptr, &smooth);
+    ok = ok && make_buffer(kSumBytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, false, sum_buffer, sum_memory) && make_buffer(kSumBytes * kTurns, VK_BUFFER_USAGE_TRANSFER_DST_BIT, true, sum_back, back_memory) && !vkMapMemory(g.device, back_memory, 0, VK_WHOLE_SIZE, 0, (void**)&back);
+    VkQueryPoolCreateInfo q{ VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO }; q.queryType = VK_QUERY_TYPE_TIMESTAMP; q.queryCount = kStamps * kTurns; if (ok && vkCreateQueryPool(g.device, &q, nullptr, &clock_)) clock_ = {}; if (!ok) { say("effects on the graphics card: out of memory at the start"); stop(); } return ok;
+}
+static void drop() { for (u32 i = 0; i < PICS; i++) { if (own[i].view) vkDestroyImageView(gear.device, own[i].view, nullptr); if (own[i].image) vkDestroyImage(gear.device, own[i].image, nullptr); if (memory_of[i]) vkFreeMemory(gear.device, memory_of[i], nullptr); own[i] = {}; memory_of[i] = {}; } }
+void stop() {
+    if (!gear.device) return; drop(); for (auto& [k, p] : pipelines) vkDestroyPipeline(gear.device, p, nullptr); pipelines.clear(); if (clock_) vkDestroyQueryPool(gear.device, clock_, nullptr); for (VkBuffer b : { sum_buffer, sum_back }) if (b) vkDestroyBuffer(gear.device, b, nullptr); for (VkDeviceMemory m : { sum_memory, back_memory }) if (m) vkFreeMemory(gear.device, m, nullptr);
+    for (VkSampler s : { smooth, nearest }) if (s) vkDestroySampler(gear.device, s, nullptr); if (layout) vkDestroyPipelineLayout(gear.device, layout, nullptr); if (set_layout) vkDestroyDescriptorSetLayout(gear.device, set_layout, nullptr); clock_ = {}; sum_buffer = sum_back = {}; sum_memory = back_memory = {}; smooth = nearest = {}; layout = {}; set_layout = {}; back = nullptr; gear = {};
+}
+// ---- pictures
+static u32 W, H, lines_, whole_w_, whole_h_; static float scale;
+Size size_of(Pic p) {
+    Size full{ W, H }, half{ (W + 1) / 2, (H + 1) / 2 }, g{ ((u32)std::ceil((float)W / (2 * scale) - 0.01f) + 7) & ~7u, lines_ / 2 }; auto part = [&](u32 k) { return Size{ g.w >> k, g.h >> k }; };
+    switch (p) {
+    case WHOLE: return { whole_w_, whole_h_ }; case SMOKE: case HALF_Z: case OCCLUSION: case OCCLUSION2: return half; case BRIGHT: case GLOW0: case GLOW_A0: case A0: case A1: case A2: return g; case GLOW1: case GLOW_A1: return part(1); case GLOW2: case GLOW_A2: case LENS: case LENS_A: return part(2); case GLOW3: case GLOW_A3: return part(3); default: return full; }
+}
+static VkFormat format_of(Pic p) {
+    switch (p) { case HALF_Z: return VK_FORMAT_R32_SFLOAT; case OCCLUSION: case OCCLUSION2: return VK_FORMAT_R16_SFLOAT; case FINAL: case SMOOTH: case WHOLE: return VK_FORMAT_R8G8B8A8_UNORM; case A3: return VK_FORMAT_R32_UINT; case A4: return VK_FORMAT_R8G8B8A8_UNORM; case A5: return VK_FORMAT_R32_UINT; case LIGHT: case HAZE: case SOFT: case MOVED: case TONED: case A0: case A1: case A2: return scale == 1 ? VK_FORMAT_R32G32B32A32_SFLOAT : VK_FORMAT_R16G16B16A16_SFLOAT; default: return VK_FORMAT_R16G16B16A16_SFLOAT; }     // at the console's size the console's rounding is repeated, that needs more than 11 bits
+}
+bool resize(u32 w, u32 h, u32 lines, u32 whole_w, u32 whole_h) {
+    if (w == W && h == H && lines == lines_ && whole_w == whole_w_ && whole_h == whole_h_ && own[LIGHT].image) return true; drop(); W = w; H = h; lines_ = lines; whole_w_ = whole_w; whole_h_ = whole_h; scale = (float)h / lines; fresh = true;
+    for (u32 i = SMOKE + 1; i < PICS; i++) {
+        Size z = size_of((Pic)i); if (!z.w || !z.h) continue; Image& m = own[i]; m = { {}, {}, format_of((Pic)i), z.w, z.h }; VkImageCreateInfo c{ VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO }; c.imageType = VK_IMAGE_TYPE_2D; c.format = m.format; c.extent = { z.w, z.h, 1 }; c.mipLevels = c.arrayLayers = 1; c.samples = VK_SAMPLE_COUNT_1_BIT; c.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        VkMemoryRequirements q; if (vkCreateImage(gear.device, &c, nullptr, &m.image) || (vkGetImageMemoryRequirements(gear.device, m.image, &q), !take(q, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, memory_of[i])) || vkBindImageMemory(gear.device, m.image, memory_of[i], 0)) { say("effects on the graphics card: no memory for pictures of %ux%u", w, h); drop(); return false; }
+        VkImageViewCreateInfo v{ VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO }; v.image = m.image; v.viewType = VK_IMAGE_VIEW_TYPE_2D; v.format = m.format; v.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 }; if (vkCreateImageView(gear.device, &v, nullptr, &m.view)) { drop(); return false; }
+    } return true;
+}
+const Image& picture(Pic p) { return own[p]; }
+// ---- the numbers of a picture
+constexpr u32 kViewNumbers = 0x0195C0B0, kViewStep = 0x80;               // 23's, one behind the other: they begin with the view's place
+static u32 word_at(const u8* g, u32 a) { u32 x; memcpy(&x, g + a, 4); return _byteswap_ulong(x); }
+bool read_cut(const u8* g, Cut& c, const char** why) {
+    auto no = [&](const char* t) { if (why) *why = t; return false; }; c = { 1, 1280, 704, {} }; if (u32 p = word_at(g, 0x00F5A620)) { if (p < 0x10000 || p >= 0x10000000) return no("no parameters yet"); c.views = word_at(g, p + 4); }
+    if (c.views != 1 && c.views != 2 && c.views != 4) return no("a number of views that nobody has seen"); const bool two = c.views == 2; if (two) c.w = 1024;
+    for (u32 i = 0; i < c.views; i++) {
+        Rect& r = c.view[i]; r = c.views == 1 ? Rect{ 0, 0, 1280, 704 } : two ? Rect{ 0, i * 352, 1024, 352 } : Rect{ (i & 1) * 640, (i >> 1) * 352, 640, 352 };
+        const u32 a = kViewNumbers + i * kViewStep; if (word_at(g, a) != r.x || word_at(g, a + 4) != r.y || word_at(g, a + 8) != r.w || word_at(g, a + 12) != r.h) return no(c.views == 1 ? "a view that is not 1280x704" : "views that do not lie as in split screen");
+    } return true;
+}
+Rect part_of(const Cut& c, u32 view, u32 w, u32 h) { const Rect& r = c.view[view]; auto up = [](u32 a, u32 b) { return (a + b - 1) / b; }; return { r.x * w / c.w, r.y * h / c.h, up(r.w * w, c.w), up(r.h * h, c.h) }; }
+bool read_block(const u8* g, u32 whole_w, u32 whole_h, Block& b, const char** why, u32 view) {
+    auto word = [g](u32 a) { return word_at(g, a); }; auto num = [&](u32 a) { u32 x = word(a); float f; memcpy(&f, &x, 4); return f; }; auto four = [&](u32 a) { return vec4{ num(a), num(a + 4), num(a + 8), num(a + 12) }; }; auto no = [&](const char* t) { if (why) *why = t; return false; };
+    memset(&b, 0, sizeof b); Cut cut; if (!read_cut(g, cut, why)) return false; if (view >= cut.views) return no("there is no such view"); const Rect& v = cut.view[view], at = part_of(cut, view, whole_w, whole_h), half = part_of(cut, view, (whole_w + 1) / 2, (whole_h + 1) / 2); const u32 w = at.w, h = at.h;
+    float s = (float)h / v.h; Size t{ (w + 1) / 2, (h + 1) / 2 }, l{ ((u32)std::ceil((float)w / (2 * s) - 0.01f) + 7) & ~7u, v.h / 2 }; b.size = { (float)w, (float)h, s, (float)w / h * ((float)v.h / v.w) }; b.origin = { (float)at.x, (float)at.y, (float)half.x, (float)half.y }; b.whole_pixel = { 1.0f / whole_w, 1.0f / whole_h, 0, 0 };
+    auto ends = [&](u32 W, u32 H) { auto low = [](u32 x, u32 n, u32 all) { return (float)((x * n + all - 1) / all); }; auto high = [](u32 end, u32 n, u32 all) { return end == all ? (float)n : (float)(end * n / all) - 1; }; return vec4{ low(v.x, W, cut.w), low(v.y, H, cut.h), high(v.x + v.w, W, cut.w), high(v.y + v.h, H, cut.h) }; }; b.alone = ends(whole_w, whole_h); b.alone_smoke = ends((whole_w + 1) / 2, (whole_h + 1) / 2);
+    { const u32 wide = cut.views == 2 ? 128 : 160, across = v.w / 2 / wide, each = 64 / cut.views; b.parts = { (float)wide, (float)across, (float)(each / across), (float)(each * view) }; }     // 13: 160x22 pixels of BRIGHT, 128x22 for two views
+    b.pixel = { 1.0f / w, 1.0f / h, 1.0f / t.w, 1.0f / t.h }; b.glow_size = { (float)l.w, (float)l.h, 1.0f / l.w, 1.0f / l.h };
+    const u32 Z = 0x01964430 + view * 0x20, A = 0x01964380 + view * 0x20, C = kViewNumbers + view * kViewStep, T = 0x0195BFB0 + view * 0x20; b.depth_to_z = { num(Z + 12), num(Z + 16), 0, 0 }; b.ao = { num(A + 8), num(A + 12), num(A + 24), 0 }; b.ao_blur = { num(0x01964400 + 12), num(0x01964400 + 16), 0, 0 };
+    b.view = { (float)v.x, (float)v.y, (float)v.w, (float)v.h }; b.corner00 = four(C + 0x10); b.corner01 = four(C + 0x20); b.corner10 = four(C + 0x30); b.camera = four(C + 0x40); b.speed = { num(C + 0x58), num(C + 0x5C), num(C + 0x60), 0 }; b.ramps = { num(C + 0x64), num(C + 0x68), num(C + 0x6C), num(C + 0x70) };
+    b.tone = { num(T + 16), num(T + 20) * 16, num(T + 24) * 16, (float)(g[T + 12] != 0) }; b.motion = { (float)g[0x0195C040 + 13], (float)g[0x0195C040 + 12], 0, 0 }; if (g[T + 12] || g[0x0195C040 + 12]) return no("a view for debugging is on"); if (!(b.tone.x >= 0 && b.tone.x < 4096)) return no("no exposure yet");
+    constexpr u32 F = 0x0195BDF0; b.film = four(F + 0x14); b.film2 = { num(F + 0x24), num(F + 0x28), num(F + 0x10), num(F + 0x0C) }; b.tint = four(F + 0x2C); b.corner = { num(0x0195BE40), num(0x0195BE44), num(0x0195BE48), num(0x00F5A400) }; if (!(b.film2.z > 0)) return no("no film curve yet");
+    for (u32 i = 0; i < 8; i++) b.lens[i] = four(0x0194B410 + 16 * i); for (u32 i = 0; i < 256; i++) b.samples[i] = { (float)(s32)word(0x00F5A770 + 4 * i), (float)(s32)word(0x00F5AB70 + 4 * i), num(0x00F5AF70 + 4 * i), num(0x00F5B370 + 4 * i) }; for (u32 i = 0; i < 512; i++) b.matrices[i] = four(0x0195C2B0 + view * 0x2000 + 16 * i); memcpy(b.curve, g + 0x0194CA00, sizeof b.curve); return true;
+}
+// ---- one picture
+static void all_barrier(VkCommandBuffer c, VkPipelineStageFlags2 from, VkAccessFlags2 fa, VkPipelineStageFlags2 to, VkAccessFlags2 ta) { VkMemoryBarrier2 b{ VK_STRUCTURE_TYPE_MEMORY_BARRIER_2 }; b.srcStageMask = from; b.srcAccessMask = fa; b.dstStageMask = to; b.dstAccessMask = ta; VkDependencyInfo d{ VK_STRUCTURE_TYPE_DEPENDENCY_INFO }; d.memoryBarrierCount = 1; d.pMemoryBarriers = &b; vkCmdPipelineBarrier2(c, &d); }
+constexpr VkPipelineStageFlags2 CS = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, ANY = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT; constexpr VkAccessFlags2 RD = VK_ACCESS_2_MEMORY_READ_BIT, WR = VK_ACCESS_2_MEMORY_WRITE_BIT;
+void begin(Frame& f) {
+    const bool first = f.view == 0; if (first) f.turn = turns++ % kTurns; Options& o = f.options; f.block.options_a[0] = { o.strict ? 1.0f : 0.0f, (float)o.motion_samples, o.motion_strength, (float)o.edges }; f.block.options_b[0] = { o.clean_glow ? 1.0f : 0.0f, o.smooth_curve ? 1.0f : 0.0f, 0, 0 }; f.uniform = gear.upload(sizeof(Block), 256); memcpy(f.uniform.data, &f.block, sizeof(Block));
+    if (fresh) { fresh = false; std::vector<VkImageMemoryBarrier2> v; for (u32 i = SMOKE + 1; i < PICS; i++) if (own[i].image) { VkImageMemoryBarrier2 b{ VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2 }; b.srcStageMask = b.dstStageMask = ANY; b.dstAccessMask = RD | WR; b.newLayout = VK_IMAGE_LAYOUT_GENERAL; b.image = own[i].image; b.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 }; v.push_back(b); } VkDependencyInfo d{ VK_STRUCTURE_TYPE_DEPENDENCY_INFO }; d.imageMemoryBarrierCount = (u32)v.size(); d.pImageMemoryBarriers = v.data(); vkCmdPipelineBarrier2(f.cb, &d); }
+    all_barrier(f.cb, ANY, WR, CS | VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, RD | WR); if (!first) return; vkCmdFillBuffer(f.cb, sum_buffer, 0, kSumBytes, 0); stamps[f.turn].clear(); measured[f.turn] = measuring && clock_; if (measured[f.turn]) { vkCmdResetQueryPool(f.cb, clock_, f.turn * kStamps, kStamps); all_barrier(f.cb, ANY, WR, ANY, RD | WR); vkCmdWriteTimestamp2(f.cb, ANY, clock_, f.turn * kStamps); }
+    all_barrier(f.cb, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, WR, CS, RD | WR);
+}
+void place(Frame& f, Pic shown) {
+    if (!own[WHOLE].image) return; const Image &a = own[shown], &b = own[WHOLE]; const vec4& o = f.block.origin; const u32 x = (u32)o.x, y = (u32)o.y; if (x >= b.w || y >= b.h) return; all_barrier(f.cb, CS | VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, WR, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, RD | WR);
+    VkImageCopy c{}; c.srcSubresource = c.dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }; c.dstOffset = { (s32)x, (s32)y, 0 }; c.extent = { std::min(a.w, b.w - x), std::min(a.h, b.h - y), 1 }; vkCmdCopyImage(f.cb, a.image, VK_IMAGE_LAYOUT_GENERAL, b.image, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
+}
+void end(Frame& f) { all_barrier(f.cb, CS | VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, WR, ANY, RD | WR); if (f.view + 1 < f.views) return; VkBufferCopy c{ 0, f.turn * kSumBytes, kSumBytes }; vkCmdCopyBuffer(f.cb, sum_buffer, sum_back, 1, &c); all_barrier(f.cb, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, WR, VK_PIPELINE_STAGE_2_HOST_BIT, VK_ACCESS_2_HOST_READ_BIT); }
+static VkPipeline pipeline(std::span<const u32> code) {
+    VkPipeline& p = pipelines[code.data()]; if (p) return p; VkShaderModuleCreateInfo m{ VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO }; m.codeSize = code.size_bytes(); m.pCode = code.data(); VkShaderModule s; if (vkCreateShaderModule(gear.device, &m, nullptr, &s)) return {};
+    VkComputePipelineCreateInfo c{ VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO }; c.stage = { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_COMPUTE_BIT, s, "main", nullptr }; c.layout = layout; if (vkCreateComputePipelines(gear.device, gear.cache, 1, &c, nullptr, &p)) { p = {}; say("effects on the graphics card: a shader of %zu words is refused", code.size()); } vkDestroyShaderModule(gear.device, s, nullptr); return p;
+}
+void warm() { for (auto& c : codes_a()) pipeline(c); for (auto& c : codes_b()) pipeline(c); }
+void run(Frame& f, std::span<const u32> code, std::initializer_list<Pic> in, std::initializer_list<Pic> out, u32 w, u32 h, const Push& push, bool barrier) {
+    VkPipeline p = pipeline(code); if (!p) return; if (barrier) all_barrier(f.cb, CS, WR, CS, RD | WR); VkDescriptorImageInfo info[12]; VkWriteDescriptorSet d[14]; u32 n = 0, k = 0;
+    auto image = [&](Pic q, u32 binding, bool sampled) { if (q == PICS) return; bool given = q <= SMOKE, coarse = q == DEPTH || q == NUMBERS || q == HALF_Z || format_of(q) == VK_FORMAT_R32_UINT; info[n] = { sampled ? coarse ? nearest : smooth : VkSampler{}, given ? f.in[q].view : own[q].view, given ? f.in[q].layout : VK_IMAGE_LAYOUT_GENERAL }; d[n] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, {}, binding, 0, 1, sampled ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER : VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &info[n], nullptr, nullptr }; n++; };
+    for (Pic q : in) image(q, k++, true); k = 8; for (Pic q : out) image(q, k++, false); VkDescriptorBufferInfo u{ f.uniform.buffer, f.uniform.offset, sizeof(Block) }, s{ sum_buffer, 0, kSumBytes };
+    d[n++] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, {}, 12, 0, 1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, nullptr, &u, nullptr }; d[n++] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, {}, 13, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, nullptr, &s, nullptr };
+    vkCmdBindPipeline(f.cb, VK_PIPELINE_BIND_POINT_COMPUTE, p); vkCmdPushDescriptorSetKHR(f.cb, VK_PIPELINE_BIND_POINT_COMPUTE, layout, 0, n, d); vkCmdPushConstants(f.cb, layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof push, &push); vkCmdDispatch(f.cb, (w + 7) / 8, (h + 7) / 8, 1);
+}
+void run(Frame& f, std::span<const u32> code, std::initializer_list<Pic> in, std::initializer_list<Pic> out, const Push& push, bool barrier) { Size z = size_of(*out.begin()); run(f, code, in, out, z.w, z.h, push, barrier); }
+// ---- time and brightness
+void measure(bool on) { measuring = on; }
+void stamp(Frame& f, const char* name) { if (!measured[f.turn] || stamps[f.turn].size() + 1 >= kStamps) return; stamps[f.turn].push_back(name); vkCmdWriteTimestamp2(f.cb, CS, clock_, f.turn * kStamps + (u32)stamps[f.turn].size()); }
+std::vector<Time> times(u32 turn) { std::vector<Time> r; u64 t[kStamps]; u32 n = (u32)stamps[turn].size(); if (!measured[turn] || !n || vkGetQueryPoolResults(gear.device, clock_, turn * kStamps, n + 1, sizeof t, t, 8, VK_QUERY_RESULT_64_BIT)) return r; for (u32 i = 0; i < n; i++) r.push_back({ stamps[turn][i], (t[i + 1] - t[i]) * (double)tick / 1e6 }); return r; }
+bool sums(u32 turn, float to[64]) { const u32* p = back + turn * kSumBytes / 4; for (u32 i = 0; i < 64; i++) { if (!p[64 + i]) return false; to[i] = (float)(p[i] / 2048.0 / p[64 + i]); } return true; }
+}
