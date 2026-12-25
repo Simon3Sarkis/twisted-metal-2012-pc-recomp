@@ -1,5 +1,5 @@
-# Builds the release folder and zip of the Twisted Metal PC port: dist\TwistedMetal-<version>-windows-x64[.zip]
-# Usage: & .\tools\make_release.ps1 [-Version 0.1.0] [-NoZip] [-Out FOLDER] [-Built FOLDER] [-LLVM FOLDER] [-Python FOLDER]
+# Builds the release folder and zip of the Twisted Metal PC port: dist\TwistedMetal2012-v<version>-Windows-x64[.zip]
+# Usage: & .\tools\make_release.ps1 [-Version TEXT] [-NoZip] [-Out FOLDER] [-Built FOLDER] [-LLVM FOLDER] [-Python FOLDER] [-OwnerTest]
 #
 # A release never contains anything of the game or anything made from it: no game files, no decrypted files, no translated code (generated\), no compiled translated code
 # (tmx_code.dll) and no shaders. Instead it holds what makes all that on the player's PC: the translators, the headers, a compiler (LLVM) and Python, both free to pass on.
@@ -8,22 +8,24 @@
 # Before: python launcher\connect.py runtime; python launcher\build.py program [--input-layer]   (build\release: Twisted Metal.exe without game code, and bin with what it loads)
 # After:  python launcher\tests\release_proof.py                                  (the whole setup and a match, with nothing but what is in the folder)
 param(
-  [string]$Version = '0.1.0',
+  [string]$Version = '',
   [string]$Project = (Split-Path $PSScriptRoot -Parent),
   [string]$Out = '',
   [string]$Built = '',                                               # what launcher\build.py made; default: build\release
   [string]$LauncherSource = '', [string]$RuntimeSource = '', [string]$Tools = '',      # default: launcher, runtime and tools of the project
   [string]$LLVM = 'C:\Program Files\LLVM',
   [string]$Python = (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312'),
-  [switch]$NoZip
+  [switch]$NoZip,
+  [switch]$OwnerTest                                                  # not for the public: NVIDIA's library may be linked into the program (check_release.py then only warns)
 )
 $ErrorActionPreference = 'Stop'
+if (-not $Version) { $Version = (Get-Content -LiteralPath (Join-Path $Project 'launcher\src\version.inc') -Raw).Trim().Trim('"') }      # the only place for it
 if (-not $Built) { $Built = Join-Path $Project 'build\release' }
 if (-not $LauncherSource) { $LauncherSource = Join-Path $Project 'launcher' }
 if (-not $RuntimeSource) { $RuntimeSource = Join-Path $Project 'runtime' }
 if (-not $Tools) { $Tools = Join-Path $Project 'tools' }
 $Program = Join-Path $Built 'Twisted Metal.exe'; $Include = Join-Path $RuntimeSource 'include'
-$name = "TwistedMetal-$Version-windows-x64"
+$name = "TwistedMetal2012-v$($Version -replace ' ', '-')-Windows-x64"      # the form that RecompLauncher asks for
 if (-not $Out) { $Out = Join-Path $Project "dist\$name" }
 if (Test-Path -LiteralPath $Out) { throw "$Out is there already. Remove it first (this script deletes nothing)." }
 function Add-Folder([string]$path) { New-Item -ItemType Directory -Force $path | Out-Null; $path }
@@ -32,6 +34,7 @@ Add-Folder $Out | Out-Null
 
 # One program: setup and game. Everything that is not for the player's eyes lies in subfolders; what is made on the player's PC goes into data\
 Copy-One $Program (Join-Path $Out 'Twisted Metal.exe')
+Copy-One (Join-Path $Built 'Twisted Metal Configuration.exe') (Join-Path $Out 'Twisted Metal Configuration.exe')      # the settings outside the game
 Copy-One (Join-Path $Built 'bin\libshaderc_shared.dll') (Join-Path $Out 'bin\libshaderc_shared.dll')
 Copy-One (Join-Path $LauncherSource 'third_party\sdl3\gamecontrollerdb.txt') (Join-Path $Out 'bin\gamecontrollerdb.txt')      # controllers SDL does not know by itself
 # A program that is older than its sources is not what anybody wants to give away
@@ -45,15 +48,19 @@ $pack = Join-Path $LauncherSource 'packaging'
 $options = Join-Path ([IO.Path]::GetTempPath()) "tmx_options_$PID.json"
 $run = Start-Process -FilePath $Program -ArgumentList '--list-options', "`"$options`"" -Wait -PassThru
 if ($run.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $options)) { throw 'the program did not list its options' }
-& (Join-Path $Python 'python.exe') -B (Join-Path $pack 'make_manifest.py') $options (Join-Path $Out 'recomplauncher.json'); if ($LASTEXITCODE) { throw 'make_manifest.py failed' }
+& (Join-Path $Python 'python.exe') -B (Join-Path $pack 'make_manifest.py') $options (Join-Path $Out 'recomplauncher.json') (Join-Path $Out 'README.txt'); if ($LASTEXITCODE) { throw 'make_manifest.py failed' }
 Remove-Item -LiteralPath $options
-Copy-One (Join-Path $pack 'README.txt') (Join-Path $Out 'README.txt')
 Set-Content -Path (Join-Path $Out 'bin\VERSION') -Value $Version -NoNewline
+# The guide with pictures: made by packaging\guide\make_guide.py, looked at by a person
+$guide = Join-Path $pack 'guide\twisted_metal\out\Twisted Metal - Guide.pdf'
+if (-not (Test-Path -LiteralPath $guide)) { throw "missing: $guide (python launcher\packaging\guide\make_guide.py launcher\packaging\guide\twisted_metal)" }
+Copy-One $guide (Join-Path $Out 'Twisted Metal - Guide.pdf')
+foreach ($l in 'French', 'Spanish') { $g = $guide -replace '\.pdf$', " ($l).pdf"; if (Test-Path -LiteralPath $g) { Copy-One $g (Join-Path $Out "bin\guide\$(Split-Path $g -Leaf)") } }
 
 # The translators, and what the translated code is compiled with
-$t = Join-Path $Out 'tools'
+$t = Join-Path $Out 'bin\tools'
 Copy-One $ppu (Join-Path $t 'ppu\ppu.exe')
-foreach ($f in 'ppu\link_prx.py', 'ppu\patches.txt', 'scan\prx.py', 'scan\spu_library.py', 'scan\spu_programs.py') { Copy-One (Join-Path $Tools $f) (Join-Path $t $f) }
+foreach ($f in 'ppu\link_prx.py', 'ppu\patches.txt', 'ppu\patches_100.txt', 'ppu\patches_101.txt', 'ppu\patches_102.txt', 'ppu\patches_104.txt', 'ppu\patches_105.txt', 'scan\prx.py', 'scan\spu_library.py', 'scan\spu_programs.py') { Copy-One (Join-Path $Tools $f) (Join-Path $t $f) }
 # The translator of the SPU programs: all its scripts and tables, so that a new one cannot be forgotten. Left out: what only counts and measures for us
 Get-ChildItem (Join-Path $Tools 'spu') -File | Where-Object { $_.Extension -in '.py', '.json' -and $_.Name -notin 'census.py', 'sizes.py' } | ForEach-Object { Copy-One $_.FullName (Join-Path $t "spu\$($_.Name)") }
 Add-Folder (Join-Path $t 'code\include') | Out-Null
@@ -84,17 +91,21 @@ Get-ChildItem $from -Recurse -File -Filter *.py | Where-Object { $x = $_.FullNam
 foreach ($n in '_multiprocessing.pyd', '_socket.pyd', 'select.pyd', '_queue.pyd', '_decimal.pyd', '_overlapped.pyd', '_asyncio.pyd', '_bz2.pyd', '_lzma.pyd', '_ctypes.pyd', 'libffi-8.dll', '_uuid.pyd', '_wmi.pyd', 'unicodedata.pyd') { Copy-One (Join-Path $Python "DLLs\$n") (Join-Path $py "DLLs\$n") }
 
 # Licences
-$lic = Add-Folder (Join-Path $Out 'licenses')
+$lic = Add-Folder (Join-Path $Out 'bin\licenses')
 Copy-One (Join-Path $pack 'LICENCES.txt') (Join-Path $lic 'READ-ME-FIRST.txt')
 Copy-Item (Join-Path $pack 'licenses\*') $lic
 Copy-One (Join-Path $LauncherSource 'shared\LICENSE') (Join-Path $lic 'rexglue-sdk.txt')
 Copy-One (Join-Path $LauncherSource 'third_party\imgui\LICENSE.txt') (Join-Path $lic 'imgui.txt')
 Copy-One (Join-Path $LauncherSource 'fonts\Anton-OFL.txt') (Join-Path $lic 'Anton-font-OFL-1.1.txt')
 Copy-One (Join-Path $Python 'LICENSE.txt') (Join-Path $lic 'Python.txt')
+# Upscalers: no file of a maker comes into the release (check_release.py looks). FSR 3 is inside the program, from AMD's free sources; the library that starts NVIDIA's is in it only when it was there while the program was built (third_party\dlss)
 
 # Everything there, nothing of the game, nothing about this PC: looked at with the packed Python
-& (Join-Path $py 'python.exe') -I -B -X utf8 (Join-Path $pack 'check_release.py') $Out $Project (Split-Path $LauncherSource -Parent) $Built $env:USERPROFILE $env:TEMP
+& (Join-Path $py 'python.exe') -I -B -X utf8 (Join-Path $pack 'check_release.py') $Out $(if (-not $OwnerTest) { '--public' }) $Project (Split-Path $LauncherSource -Parent) $Built $env:USERPROFILE $env:TEMP
 if ($LASTEXITCODE) { throw "the release is not right (see above): $Out" }
+# No name of a person, of a PC or of a folder here, in no text, picture or property of a file
+& (Join-Path $Python 'python.exe') -B -X utf8 (Join-Path $pack 'look_private.py') $Out --also $Project
+if ($LASTEXITCODE) { throw "something in the release tells who made it (see above): $Out" }
 # The half that every player's PC makes, with stand-ins for the translated code: it is built with what lies in the release, and its first call is made
 & (Join-Path $Python 'python.exe') -B -X utf8 (Join-Path $LauncherSource 'tests\module_test.py') $Out
 if ($LASTEXITCODE) { throw "the game would not start from this release (see above): $Out" }
@@ -102,8 +113,7 @@ if ($LASTEXITCODE) { throw "the game would not start from this release (see abov
 $bytes = (Get-ChildItem $Out -Recurse -File | Measure-Object Length -Sum).Sum
 "release folder: $Out ({0:N0} MB, {1} files)" -f ($bytes / 1MB), (Get-ChildItem $Out -Recurse -File).Count
 if (-not $NoZip) {
-  $zip = "$Out.zip"; if (Test-Path -LiteralPath $zip) { throw "$zip is there already" }
-  Add-Type -AssemblyName System.IO.Compression.FileSystem
-  [IO.Compression.ZipFile]::CreateFromDirectory($Out, $zip, 'Optimal', $true)
+  $zip = Join-Path (Split-Path $Out -Parent) "$name.zip"; if (Test-Path -LiteralPath $zip) { throw "$zip is there already" }
+  & (Join-Path $py 'python.exe') -I -B -X utf8 (Join-Path $pack 'make_zip.py') $Out $zip; if ($LASTEXITCODE) { throw "the zip is not right (see above): $zip" }      # one folder on top with the zip's name, whatever $Out is called
   "release zip: $zip ({0:N0} MB)" -f ((Get-Item $zip).Length / 1MB)
 }

@@ -103,10 +103,10 @@ static void time_all(Split& t) {
 }
 int main(int n, char** a) {
     setvbuf(stdout, nullptr, _IONBF, 0); std::vector<std::string> files, modes; bool check = false; for (int i = 1; i < n; i++) if (!strcmp(a[i], "--check")) check = true; else if (a[i][0] == '-') modes.push_back(a[i]); else files.push_back(a[i]);
-    Gpu g; g.open(check); post::Gear gear{ g.physical, g.device, {}, Gpu::upload_room, [](const char* t) { printf("%s\n", t); } }; if (!post::start(gear)) return leave(2);
+    Gpu g; g.open(check); post::Gear gear{ g.physical, g.device, {}, Gpu::upload_room, [](const char* t) { printf("%s\n", t); } }; post::one_by_one = true; if (!post::start(gear)) return leave(2);
     auto want = [&](const char* m, bool usual = true) { for (auto& q : modes) if (q == m) return true; return modes.empty() && usual; };
     for (auto& name : files) {
-        Stages s; s.load(name); Split t(g, s); printf("---- %s: %u views of %ux%u\n", name.c_str(), t.c.views, t.c.view[0].w, t.c.view[0].h); if (want("--passes")) passes(t); if (want("--chain")) chain(t); if (want("--apart")) apart(t); if (want("--scales")) scales(t); if (want("--time", false)) time_all(t);
+        Stages s; s.load(name); Split t(g, s); printf("---- %s: %u views of %ux%u\n", name.c_str(), t.c.views, t.c.view[0].w, t.c.view[0].h); if (want("--passes")) passes(t); if (want("--chain")) for (bool way : { false, true }) { post::one_by_one = way; printf("  %s\n", way ? "every pass on its own" : "the short way of the console's size"); chain(t); } if (want("--apart")) apart(t); if (want("--scales")) scales(t); if (want("--time", false)) time_all(t);
         for (auto& q : modes) if (!q.rfind("--pictures=", 0)) for (const Shape& z : kShapes) { if (!shaped(t, z)) break; t.give(); t.all(); std::string x = z.name; for (char& c : x) if (c == ':' || c == ' ') c = '_'; bmp(q.substr(11) + "_" + x + ".bmp", g.get(post::WHOLE), 1); }
     }
     post::stop(); if (Headless::messages) { printf("WRONG %d messages of the validation layer\n", Headless::messages); bad++; } printf("%d wrong\n", bad); return leave(bad != 0);

@@ -1,0 +1,16 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#define ANY
+#include "passes.glsl"
+// post_bright.comp at every other size than the console's, from what post_any_motion.comp left: one read for a pixel, and the sums of the 64 tiles by all of a group together
+layout(binding = 0) uniform sampler2D toned; layout(binding = 8, rgba16f) uniform writeonly image2D o; layout(binding = 13, std430) buffer Sums { uint sum[64], count[64]; }; shared uint part[4], members[4];
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy); uint i = gl_LocalInvocationIndex; if (i < 4u) { part[i] = 0u; members[i] = 0u; } memoryBarrierShared(); barrier();
+    vec2 a = vec2(p) * 2.0 * S, b = a + 2.0 * S; ivec2 end = ivec2(W, H) - 1; vec3 s = vec3(0); float l = 0.0, area = 4.0 * S * S;
+    for (int y = int(a.y + 0.01); y < b.y - 0.01; y++) { float h = min(y + 1.0, b.y) - max(float(y), a.y); for (int x = int(a.x + 0.01); x < b.x - 0.01; x++) {
+        float w = h * (min(x + 1.0, b.x) - max(float(x), a.x)); vec4 t = texelFetch(toned, min(ivec2(x, y), end), 0); s += t.rgb * (t.a * w); l += w * log2(1.0 + dot(t.rgb, GREY) * (1.0 + t.a) / tone.x); } }
+    imageStore(o, p, vec4(stored(s * (0.25 / area)), 0));
+    float off = floor((size.x / S - view.z) / 4.0); ivec2 first = ivec2(gl_WorkGroupID.xy) * 8, t0 = ivec2(floor((float(first.x) - off) / parts.x), first.y / 22), d = ivec2(floor((float(p.x) - off) / parts.x), p.y / 22) - t0; int k = d.x + 2 * d.y;
+    if (a.x < size.x && a.y < size.y) { atomicAdd(part[k], uint(l / area * 2097152.0 + 0.5)); atomicAdd(members[k], 1u); } memoryBarrierShared(); barrier();
+    if (i < 4u && members[i] != 0u) { ivec2 t = t0 + ivec2(i & 1u, i >> 1); if (t.x >= 0 && t.x < int(parts.y) && t.y < int(parts.z)) { int q = min(int(parts.w) + t.y * int(parts.y) + t.x, 63); atomicAdd(sum[q], (part[i] + 512u) >> 10); atomicAdd(count[q], members[i]); } }
+}

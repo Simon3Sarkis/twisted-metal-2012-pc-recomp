@@ -379,7 +379,7 @@ static S as_volatile(S s) { for (const char* k : { "ld8(", "ld16(", "ld32(", "ld
 void Emitter::function(S& out, const Function& f, const char* linkage) {
     fn = &f;
     out += linkage; out += fmt("TM_FUNC(f_%08X) {\n", f.start);
-    if (hooks && hooked(f.start)) out += fmt("{ tmx::Fn* h = tmx::g_code[(0x%X - tmx::g_code_begin) / 4]; if (h != f_%08X && !c.pad0) return h(c, m); c.pad0 = 0; }\n", f.start, f.start);
+    if (hooks && p.hooks.count(f.start)) out += fmt("{ tmx::Fn* h = tmx::g_code[(0x%X - tmx::g_code_begin) / 4]; if (h != f_%08X && !c.pad0) return h(c, m); c.pad0 = 0; }\n", f.start, f.start);
     keeps_frame = false;
     if (p.set_jump) for (u32 a : f.code) { u32 w = p.im.w(a); if (f_op(w) == 18 && w & 1 && jump_target(a, w) == p.set_jump) keeps_frame = true; }
     if (f.start == p.long_jump && f.start) out += "tmx::u32 jb = (tmx::u32)c.r[3];\n";
@@ -395,8 +395,9 @@ void Emitter::function(S& out, const Function& f, const char* linkage) {
             const Patch& k = q->second; S on = fmt("if (tmx::code_state().on[tmx::%s]) ", k.group.c_str());
             if (k.kind == 3) s += "\n" + on + (k.rule == '/' || k.rule == '#' ? fmt("c.r[%u] = tmx::%s((u32)c.r[%u]);", k.reg, k.rule == '/' ? "rate_count" : "rate_number", k.reg) : fmt("c.%c[%u] = tmx::%s(c.%c[%u]);", k.file, k.reg, k.rule == '*' ? "rate_part" : k.rule == '^' ? "rate_keep" : "rate_mix", k.file, k.reg));
             else if (k.kind == 4) s = on + "{ if (tmx::code_state().tick) { " + s + " } } else { " + s + " }";
+            else if (k.kind == 6) s = on + fmt("{ tmx::code_hook(c, m, 0x%Xu); bool yes = c.pad0; c.pad0 = 0; if (yes) { ", k.name | 0x80000000) + s + " } } else { " + s + " }";
             else if (k.kind == 5) s = on + "tmx::rate_step(c);\n" + s;
-            else if (k.kind == 1) s = on + fmt("tmx::code_hook(c, m, 0x%X);\n", a) + s; else { S n = k.kind == 2 ? fmt("tmx::code_hook(c, m, 0x%X);", a) : one(k.word); if (n.empty()) die("patch at %08X: %08X is not supported", a, k.word); s = on + "{ " + n + " } else { " + s + " }"; }
+            else if (k.kind == 1) s = on + fmt("tmx::code_hook(c, m, 0x%X);\n", k.name) + s; else { S n = k.kind == 2 ? fmt("tmx::code_hook(c, m, 0x%X);", k.name) : one(k.word); if (n.empty()) die("patch at %08X: %08X is not supported", a, k.word); s = on + "{ " + n + " } else { " + s + " }"; }
         }
         if (auto q = p.marks.find(a); q != p.marks.end()) s += fmt("\ntmx::code_marks[%u]++;", q->second);
         if (s != ";") { out += s; out += '\n'; }

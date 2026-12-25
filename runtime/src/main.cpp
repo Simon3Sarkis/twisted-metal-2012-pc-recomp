@@ -1,9 +1,11 @@
 // Starts the game: loads the program into guest memory, connects its imports with the runtime, runs its entry function on the first thread.
 //   tmx [EBOOT.elf]     TMX_TRACE=1 logs every call, TMX_SECONDS=n reports all threads after n seconds and ends, TMX_LOG=file, TMX_USER=folder for what the game writes
+#include "places.h"
+#include "skip.h"
 #include "../../launcher/code/parts.h"
 #include "rt.h"
 #include "rate.h"
-namespace tmx::rt { void wide_start(); void settings_load(); void player_start(bool window); void overlay_start(bool window); namespace menus { void start(bool window); } }
+namespace tmx::rt { void wide_start(); void settings_load(); void sound_loops_start(); void player_start(bool window); void overlay_start(bool window); namespace menus { void start(bool window); } }
 using namespace tmx; using namespace tmx::rt;
 namespace tmx {
 void code_table_changed();
@@ -14,9 +16,9 @@ void code_table_changed();
 #define kEntry part(0).entry
 #define kImports part(0).imports
 #define kImportCount part(0).import_count
-extern const char* const kImportNames[];                              // build/runtime/names.cpp, from tools/nid/names.txt; empty = not known
+namespace rt { const char* library_name(u32 nid); }                    // build/runtime/names.cpp, from tools/nid/names.txt; empty = not known
 static Target targets[1024]; static std::atomic<u32> used[2048], sys_used[1024];
-static const char* name_of(u32 i) { return kImportNames[i][0] ? kImportNames[i] : "(no name)"; }
+static const char* name_of(u32 i) { const char* n = rt::library_name(kImports[i].nid); return *n ? n : "(no name)"; }
 static void args(const char* what, const char* name, u32 lr, const Ppu& c) { log("%s %s from %X (%llX, %llX, %llX, %llX, %llX)", what, name, lr, c.r[3], c.r[4], c.r[5], c.r[6], c.r[7]); }
 void import_call(Ppu& c, u8* m, u32 i) {                              // numbers from 1000 on are what Sony's libraries import
     const Target& t = i < 1000 ? targets[i] : *module_target(i); st64(m + (u32)c.r[1] + 40, c.r[2]); if (!used[i]++ || trace) args(i < 1000 ? kImports[i].library : "  in library:", t.name, (u32)c.lr, c);
@@ -46,15 +48,20 @@ namespace tmx::rt { int prepare_shaders(int argc, char** argv); }          // pr
 #ifdef TMX_ONE_PROGRAM
 #define main tmx_game_main                                            // launcher/src/app.cpp starts it
 #endif
-namespace tmx::rt { void camera_start(); }                                // camera.cpp
+namespace tmx::rt { void distance_start(); }                              // distance.cpp
+namespace tmx::rt { void camera_start(); void saves_take_over(); void trophies_take_over(); }                                // camera.cpp
 #include "border.h"
 int main(int argc, char** argv) {
-    clock_init(); if (const char* d = getenv("TMX_DISC"); d && *d) paths.disc = d; if (const char* d = getenv("TMX_UPDATE"); d && *d) paths.update = d; if (int r = prepare_shaders(argc, argv); r >= 0) { fflush(stdout); TerminateProcess(GetCurrentProcess(), (UINT)r); } if (const char* u = getenv("TMX_USER")) paths.user = u; CreateDirectoryA("build", nullptr); CreateDirectoryA("build/run", nullptr); settings_load(); rate_start(); memory_init(); failures_start(); Layout l{}; load_program(argc > 1 ? argv[1] : "exe/v106/EBOOT.elf", &l); u32 image = l.tls_image, fs = l.tls_file, ms = l.tls_memory; sdk_version = l.sdk; tls_layout(image, fs, ms); modules_load();
+    clock_init(); log("%s", "Twisted Metal, PC port "
+#include "../../launcher/src/version.inc"
+);                    // the same number as in launcher/src/app.cpp, so that a log says which program wrote it
+    if (!places_for(kEntry)) stop("the translated program is not a version that is known"); if (const char* d = getenv("TMX_DISC"); d && *d) paths.disc = d; if (const char* d = getenv("TMX_UPDATE"); d && *d) paths.update = d; if (int r = prepare_shaders(argc, argv); r >= 0) { fflush(stdout); TerminateProcess(GetCurrentProcess(), (UINT)r); } if (const char* u = getenv("TMX_USER")) paths.user = u; CreateDirectoryA("build", nullptr); CreateDirectoryA("build/run", nullptr); settings_load(); sound_loops_start(); rate_start(); memory_init(); failures_start(); Layout l{}; program_file = argc > 1 ? std::string(argv[1]) : std::string("exe/") + game_version().folder + "/EBOOT.elf"; load_program(program_file.c_str(), &l); u32 image = l.tls_image, fs = l.tls_file, ms = l.tls_memory; sdk_version = l.sdk; tls_layout(image, fs, ms); modules_load();
     g_code_begin = kText; g_code_words = (kTextEnd - kText) / 4; g_code = new Fn*[g_code_words]; for (u32 i = 0; i < g_code_words; i++) g_code[i] = missing; for (u32 i = 0; i < kCodeCount; i++) if (kCode[i].f) g_code[(kCode[i].at - kText) / 4] = kCode[i].f; wide_start(); code_table_changed();
-    camera_start(); border_start(); u32 have = 0; for (u32 i = 0; i < kImportCount; i++) { targets[i] = find_target(kImports[i].library, kImports[i].nid, kImportNames[i]); have += targets[i].native || targets[i].code; } log("%u functions, %u of %u imports written", kCodeCount, have, kImportCount);
+    distance_start();
+    camera_start(); border_start(); saves_take_over(); trophies_take_over(); u32 have = 0; for (u32 i = 0; i < kImportCount; i++) { targets[i] = find_target(kImports[i].library, kImports[i].nid, library_name(kImports[i].nid)); have += targets[i].native || targets[i].code; } log("%u functions, %u of %u imports written", kCodeCount, have, kImportCount);
     if (const char* s = getenv("TMX_SECONDS")) { static u32 n; n = (u32)atoi(s); CloseHandle(CreateThread(nullptr, 0, [](void*) -> DWORD { Sleep(n * 1000); stop("%u seconds are over", n); }, nullptr, 0, nullptr)); }
-    auto on = [](const char* name, bool otherwise) { const char* x = getenv(name); return x && *x ? atoi(x) != 0 : otherwise; }; player_start(on("TMX_WINDOW", true) && !on("TMX_NULL_GPU", false)); overlay_start(on("TMX_WINDOW", true) && !on("TMX_NULL_GPU", false)); menus::start(on("TMX_WINDOW", true) && !on("TMX_NULL_GPU", false));
-    Thread* t = thread_create("main", kEntry, 1, 1001, 0x100000, true); Ppu& c = t->cpu; u32 sp = (u32)c.r[1] - 0x200; c.r[1] = sp; st64(g + sp + 0x100, sp + 0x140); strcpy(text(g, sp + 0x140), "/dev_hdd0/game/BCUS98106/USRDIR/EBOOT.BIN");
+    auto on = [](const char* name, bool otherwise) { const char* x = getenv(name); return x && *x ? atoi(x) != 0 : otherwise; }; player_start(on("TMX_WINDOW", true) && !on("TMX_NULL_GPU", false)); overlay_start(on("TMX_WINDOW", true) && !on("TMX_NULL_GPU", false)); menus::start(on("TMX_WINDOW", true) && !on("TMX_NULL_GPU", false)); skip::start();
+    Thread* t = thread_create("main", kEntry, 1, 1001, 0x100000, true); Ppu& c = t->cpu; u32 sp = (u32)c.r[1] - 0x200; c.r[1] = sp; st64(g + sp + 0x100, sp + 0x140); strcpy(text(g, sp + 0x140), first_version ? "/dev_bdvd/PS3_GAME/USRDIR/EBOOT.BIN" : "/dev_hdd0/game/BCUS98106/USRDIR/EBOOT.BIN");
     c.r[4] = sp + 0x100; c.r[5] = sp + 0x110; c.r[6] = 0; c.r[7] = t->id; c.r[8] = image; c.r[9] = fs; c.r[10] = ms; c.r[12] = 0x100000; c.r[13] = 0; library_memory.give(t->tls); t->tls = 0;  // the program sets up the first thread's storage itself
     thread_start(t); WaitForSingleObject(t->host, INFINITE); stop("the first thread has ended");
 }

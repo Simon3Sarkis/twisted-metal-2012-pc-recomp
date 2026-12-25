@@ -1,0 +1,7 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#define ANY
+#include "passes.glsl"
+// Program 17 at every other size than the console's, the last step (post_soft_mix.comp): the blurred picture laid over the sharp one, in its place: what is sharp is not touched
+layout(binding = 0) uniform sampler2D amount; layout(binding = 1) uniform sampler2D blurred; layout(binding = 8, rgba16f) uniform image2D light;
+void main() { ivec2 p = ivec2(gl_GlobalInvocationID.xy); if (p.x >= W || p.y >= H) return; float a = texelFetch(amount, p, 0).r; if (a <= 0.0) return; imageStore(light, p, vec4(stored(mix(imageLoad(light, p).rgb, textureLod(blurred, glow_at(vec2(p) + 0.5), 0).rgb, a)), 0)); }

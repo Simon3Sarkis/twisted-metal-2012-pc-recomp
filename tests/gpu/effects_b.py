@@ -4,7 +4,7 @@ Folders by environment: TMX_POST_SRC (passes.h, passes_b.cpp, shaders), TMX_POST
 import os, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-T = Path(__file__).resolve().parent; R = Path(os.environ.get('TMX_ROOT', 'F:/Project PS3/Twisted Metal PC Port')); IN = T.parents[1] / 'runtime/src'; IN = IN if (IN / 'passes.h').exists() else None      # installed in the project?
+T = Path(__file__).resolve().parent; R = Path(os.environ.get('TMX_ROOT', 'F:/port')); IN = T.parents[1] / 'runtime/src'; IN = IN if (IN / 'passes.h').exists() else None      # installed in the project?
 SRC = Path(os.environ.get('TMX_POST_SRC', IN or T.parent / 'src')); SHARED = Path(os.environ.get('TMX_POST_SHARED', IN or T.parents[1])); O = Path(os.environ.get('TMX_TEST_OUT', T.parents[1] / 'build/effects_b' if IN else T.parent / 'out')); VK = Path(os.environ.get('TMX_SRC', IN or 'C:/Users/USER/AppData/Local/Temp/claude/s/741526693878/scratchpad/feel/check-feel/j/runtime/src'))
 CL = r'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\Llvm\x64\bin\clang-cl.exe'; MSYS = Path('C:/msys64/ucrt64/bin'); PASSES = os.environ.get('TMX_POST_CPP') or str(IN / 'passes.cpp' if IN else T.parents[1] / 'gpu-effects-a/src/passes.cpp')
 SHADERS = 'half occlusion occlusion_blur neutral velocity blur halve add lens final'.split()
@@ -29,7 +29,7 @@ def build(src, out, base=None):                                    # base: a fol
     objs = []; jobs = []
     for f in [T / 'effects_b_test.cpp', Path(PASSES), VK / 'vk.cpp', src / 'passes_b.cpp']:
         o = (base if base and f.name != 'passes_b.cpp' else out) / (f.stem + '.obj'); objs.append(o); heads = [f, SHARED / 'passes.h', SHARED / 'passes_block.h'] + ([src / 'post_b_shaders.h'] if f.name == 'passes_b.cpp' else [])
-        if not o.exists() or o.stat().st_mtime < max(h.stat().st_mtime for h in heads): jobs.append([CL, *FLAGS, f'-I{out}', f'-I{SHARED}', f'-I{VK}', f'-I{Path(PASSES).parent}', '-IF:/Project PS3/Twisted Metal PC Port/third_party', '-c', str(f), f'-Fo{o}'])
+        if not o.exists() or o.stat().st_mtime < max(h.stat().st_mtime for h in heads): jobs.append([CL, *FLAGS, f'-I{out}', f'-I{SHARED}', f'-I{VK}', f'-I{Path(PASSES).parent}', '-IF:/port/third_party', '-c', str(f), f'-Fo{o}'])
     with ThreadPoolExecutor(4) as p:
         for r in p.map(lambda j: subprocess.run(j, capture_output=True, text=True, errors='replace'), jobs):
             if r.returncode: return None, r.stdout + r.stderr
@@ -57,7 +57,7 @@ def mutate(first, last):
         for k, text, code in p.map(one, range(len(M))): good = bool(code); missed += not good; print(f'{first + k:3} {"noticed" if good else "MISSED "} {M[k][0]}: {M[k][1][:50]!r} -> {M[k][2][:50]!r}: {text}', flush=True)
     print(f'{len(M) - missed} of {len(M)} planted mistakes noticed'); return missed
 def main(a):
-    if '--mutate' in a and os.environ.get('TMX_MAY_HANG') != '1': sys.exit('planted mistakes run on the real graphics card, which can reset it; TMX_MAY_HANG=1 allows it, only on the word of the owner')
+    if '--mutate' in a and os.environ.get('TMX_MAY_HANG') != '1': sys.exit('planted mistakes run on the real graphics card, which can reset it; TMX_MAY_HANG=1 allows it, only if a frozen PC does not matter')
     if '--mutate' in a: n = [int(x) for x in a if x.isdigit()]; sys.exit(mutate(*(n if len(n) == 2 else (0, None))) != 0)
     if '--header' in a: sys.exit(header(SRC / 'shaders', O, SRC / 'post_b_shaders.h'))
     files = [x for x in a if x.endswith('.stages')] or pictures(); a = [x for x in a if not x.endswith('.stages')]; exe, e = build(SRC, O)

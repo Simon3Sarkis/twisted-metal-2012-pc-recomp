@@ -23,10 +23,10 @@ if sys.argv[1:2] == ['--call']:                                       # the new 
     if name != b'two': sys.exit(f'the list of SPU programs was not filled, or not with what the runtime said: {name}')
     d.inside.argtypes = [C.c_void_p, C.c_void_p]; x = d.inside(code, states); sys.exit(f'check {x} of inside() in module_stubs.cpp failed' if x else 0)
 MISTAKES = [('tmx_memcpy = from->memcpy; __asm__ volatile("" ::: "memory"); r = *from;', 'r = *from;', 'the old line: copied before memcpy is known'), ('__asm__ volatile("" ::: "memory"); r = *from;', 'fill_variables(); r = *from;', 'variables filled before the functions are known'),
-    (' fill_variables();\n', '\n', 'variables never filled'), ('tmx_memmove = r.memmove;', '', 'memmove left out'), ('tmx_memset = r.memset;', '', 'memset left out'), ('code_states = r.states;', '', 'the switches left out'), ('if (version != kSplitVersion) return nullptr;', '', 'any version is taken')]
+    (' fill_variables();\n', '\n', 'variables never filled'), ('tmx_memmove = r.memmove;', '', 'memmove left out'), ('tmx_memset = r.memset;', '', 'memset left out'), ('code_states = r.states;', '', 'the switches left out'), ('spu_functions(r.functions);', '', 'the native functions left out'), ('if (version != kSplitVersion) return nullptr;', '', 'any version is taken')]
 def build(where, change=None):
     """-> the DLL, or what went wrong"""
-    split = R / 'tools/code/split' if R else P / 'launcher/code'; llvm = R / 'tools/llvm' if R else Path(os.environ.get('TMX_LLVM', r'C:\Program Files\LLVM')); inc = R / 'tools/code/include' if R else P / 'runtime/include'
+    split = R / 'bin/tools/code/split' if R else P / 'launcher/code'; llvm = R / 'bin/tools/llvm' if R else Path(os.environ.get('TMX_LLVM', r'C:\Program Files\LLVM')); inc = R / 'bin/tools/code/include' if R else P / 'runtime/include'
     lines = [[x.strip() for x in l.split('|')] for l in (split / 'prepare.txt').read_text(encoding='utf8').splitlines() if l and l[0] != ';']; own = next(l[2] for l in lines if l[0] == 'code' and l[1].endswith('split/module.cpp')); text = (split / 'module.cpp').read_text(encoding='utf8')
     if change:
         if text.count(change[0]) != 1: return f'NOT PLANTED: the text is there {text.count(change[0])} times'

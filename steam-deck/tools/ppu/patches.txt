@@ -1,0 +1,647 @@
+; ADDRESS OLD NEW GROUP ; why        (all numbers hexadecimal; see tools/ppu/main.cpp)
+; ---- mistakes of the game itself: always on, at 30 too
+6989B4 7C632014 first ALWAYS ; an effect gives out bits that are born and dead within one picture, if that lasts longer than they live (type 93: half a second): none is left, but their number is still noted (+1666) and was added here. Bits that are not there were then taken out of the list of sorted bits a second time, its anchor broke, and the next bit walked round in it for ever (695E9C): the game stood still. Seen at 30; above 30 a picture counts 1/20 s at most
+695FA0 7C04E000 first ALWAYS ; the net under it: the place for a new bit in the sorted list is found here, in at most as many steps as there are bits. A broken list is set up anew: the bits of this effect vanish for a moment
+69CA94 54861838 first ALWAYS ; a bit is taken out of the list only if it is in it
+69A53C 54861838 first ALWAYS ; the same
+6991BC 54A91838 first ALWAYS ; the same
+6986CC 55081838 first ALWAYS ; a bit that changes its number: the same
+69F0B4 7C64182E first ALWAYS ; whoever draws the bits asks here for their list and walks through it to the end: a broken one is set up anew before that
+4EE04C 80830014 first ALWAYS ; the only place where the two blocks of per-picture memory change hands. Before that the game waits for its job queues 1, 2, 3 and 5 (65EF34), but not for the sixth (car textures are blended while a level loads): a job that came late found other data, the queue stopped, and the game stood still for ever
+4EE4A4 4BFFF285 first ALWAYS ; the ring of a job queue needs 800 bytes behind its jobs for threads that wait for room; the game gives none, and a thread that waits writes over the queue's head
+57641C 60770000 first ALWAYS ; the flame of boss 3 asks for a new smoke object (type 124) when the old one is full, and reads from address 1665 if there is none (the store has 128). At its other request (5768F0) the game looks: no smoke this time, asked for again next time. The same here
+; ---- the sound's ring with 16 blocks (group RING, [sound] reserve = 16): always the way for more than 8, and there 16 instead of 32
+9EB7F8 2B800008 2B800000 RING ; more than 8 needed?
+9EB9FC 2B800008 2B800000 RING ; the same, for sizes that are not a power of two
+9EBA6C 38C00020 38C00010 RING ; how many blocks
+9EBA8C 3DE04600 3DE04580 RING ; 4096.0 samples in the ring
+; ---- the picture's own clock
+65EF58 807F0254 38600000 FPS ; picture loop: 0 instead of 2 vertical syncs between two pictures; the runtime keeps the distance (rate.cpp)
+65F19C 386003E8 38600000 FPS ; the main loop sleeps 1 ms after every picture (1.3 ms measured), to let the console's less urgent threads work: only a yield
+4EF100 FC200818 first FPS ; the runtime learns the time of this picture
+4EF12C C0850004 C0850008 FPS ; time of a picture in ticks of 1/60 s (17DFE88, summed in 17DFE64) had a lower limit of 2: the next constant, 0
+4EF1F8 7C653814 first FPS ; the game clock's milliseconds (17DFD80, 79 readers) lose what is left of each picture: 4 % at 60; the runtime keeps the rest
+4EF2AC 7CC64014 first FPS ; the same in the menus' clock (17DFDF0)
+; ---- waiting
+4EE650 2C030000 7C031800 WAIT ; the end of SPU jobs: not asked for again and again with 150 us of sleep between, but waited for (4EE66C, cellSpursJobQueuePortSync), as the game does anyway once the answer is yes
+; ---- fixed steps per picture
+5C39DC C3E30004 *f31 FPS ; menus and displays (Scaleform films) advance 0.0333 s in every picture
+2D5E28 C0440000 *f2 FPS ; aiming mark of the special bullet fades in by 1/60 per picture
+1CFE00 C0630004 *f3 FPS ; vehicle +4D98 runs down by 1/30 s per picture
+1D0498 C043000C *f2 FPS ; vehicle +4D4C runs down by 0.033 s per picture
+; ---- counted pictures
+49F82C 8063FE60 #r3 FPS ; blinking of the players' list in the menu: 16 pictures on, 16 off
+4BEE40 80C4FE60 #r6 FPS ; the same in the network's vehicle choice
+; ---- the game's own smoothing and fading (63F9C0 and camera copies): share^(dt * 60), but not below one tick of 1/60 s: too fast above 60. `creqv 4gt` = always take the pow way
+63FA24 FC1BE800 4C210A42 FPS ; smoothing used in 126 places
+87CBC FC1AD800 4C210A42 FPS ; car camera
+9D094 EC5F1024 first FPS ; the brakes of a car: shorter pictures brake harder, each kind of car gets as much less as it needs
+2DE610 4E9E0421 tick FPS ; a beam (BulletAltSp) hits once per picture the target is touched: once per 1/30 s, as often as in the original
+2DE334 4E9E0421 hit FPS ; the same, what stands close to the place it hits. On the ground a hit cuts the stream and is there for one picture, 4 times a second at every rate: with `tick` half of them were lost at 60, four of five at 144
+317684 4E9E0421 tick FPS ; the beam of a boss (SweetToothSp), the same
+3174C8 4E9E0421 hit FPS ; the same, what stands close: as at 2DE334
+578520 4BFFF929 first FPS ; a flame or stream (emitters 18C5570: boss 3, a special, type 110) is a line of points that live 1.5 s, and each picture added one: 45 at 30, 90 at 60, and above 64 the list of 96 was full and the flame had holes. Now one stays for each 1/30 s; between them the last one is only the end at the nozzle
+577ED4 C02800A0 *f1 FPS ; the same: where a new point was one picture ago (13.3 units in 1/30 s)
+578098 807F0080 first FPS ; the same: it bends back by (its length)^2 * the angle that the nozzle turned since the last picture: half as much at 60, a fifth at 144, so it went further. The nozzle of 1/30 s ago is put there for the sum
+578180 EF9C02F2 first FPS ; the same: and the one of the last picture back again
+578630 4BFFDBE1 tick FPS ; the same: its smoke. Every point younger than 1.2 s gives one bit per picture, and every picture took a new object of the 128: 28 a second at 30, 58 at 60. After 2 s none was left and the game stopped
+576298 EFE107F2 EFFFF824 FPS ; the same: how fast a bit of smoke ages was multiplied by the length of the picture of its birth (30 * dt, 1 at 30): at 60 it lived twice as long. 30 / 30 instead
+576520 8B57143A first FPS ; the same: smoke gets a share of the way its point went in this picture: as if that had been 1/30 s
+5785B0 4BFFE391 tick FPS ; the same: the bits along the stream (types 62 and 131) of the other two kinds, and of all where it hits
+5787D8 4BFFE169 tick FPS ; the same, where it hits nothing
+576C64 EC42D1BA first FPS ; the same: how fast the nozzle moves, from its way in this picture
+576EEC 408200F4 first FPS ; the same: the speed of a bit, from the way of its point in this picture
+5785A4 4BFFED25 hit FPS ; the same: 4 sparks per picture where the stream hits (r3: the emitter)
+577680 FC20E210 first FPS ; the same: their speed
+321868 4E9E0421 tick FPS ; a stream (type 110), the same
+321618 4E9E0421 hit FPS ; the same, what stands close: as at 2DE334
+3218C4 4BEA131D tick FPS ; the same: sets on fire
+2FD304 2C040000 first FPS ; a special that counts pictures: 3 to the next shot, 10 to the next missile, 150 in all
+2FD400 3063FFFF tick FPS ; the same: what is left of the 150
+2FD40C 3084FFFF first FPS ; the same: to the next shot
+2FD418 3063FFFF tick FPS ; the same: to the next missile
+2FD514 2C030000 first FPS ; the same, its other way
+2FD550 3084FFFF tick FPS ; the same: what is left
+2FD648 3063FFFF tick FPS ; the same: to the next shot
+30A17C 2C040000 first FPS ; a light changes every 10 pictures
+30A2A0 2C040000 first FPS ; the same
+30ADF8 2C040000 first FPS ; the same
+30A1A0 30630001 tick FPS ; the same: the count
+30A2D0 30630001 tick FPS ; the same
+30AE28 30630001 tick FPS ; the same
+181114 48039CC5 tick FPS ; electric cage: a car outside loses 0.1875 per picture
+914A0 48129939 hit FPS ; ground that hurts (material 1161): 0.375 per touch and picture. The touches are those of the physics since the last picture: a car that bounces has one now and then
+CDE30 480ECFA9 hit FPS ; the same, bike
+12E778 4808C661 hit FPS ; the same, helicopter
+62F8C 48157E4D hit FPS ; the same, vehicles without the wheels of a car
+18C720 4802E6B9 hit FPS ; the same
+9CA40 4811E399 tick FPS ; a boss drives over a car: 0.5 per wheel and picture
+41838 481795A1 tick FPS ; boss 3: 0.75 per picture in one part of a movement
+4308C 48177D4D tick FPS ; boss 3: 0.25 per picture outside the ring
+8D9B0 EC4300B2 first FPS ; the turbo dash and a special that charges: a push forward per picture
+1304AC C0A3EEE0 *f5 FPS ; helicopter: push of 2.5 * stick per picture, the ordinary way of flying (12FE04, 1306A4 and 13108C are the other)
+130E98 C043EEE0 *f2 FPS ; the same
+131768 C0A3EEE0 *f5 FPS ; the same
+9A530 C0440054 ^f2 FPS ; a car scrapes over the ground with its body: 0.95 of the speed is left per picture
+3089D8 4BFFF191 tick FPS ; a special that holds and drags a car: pushes, spins and lifts it in every picture
+1CF744 EC6100F2 first FPS ; shaking free from ice: what a press gives is made with the length of the picture, twice
+1D01D4 EC6100F2 first FPS ; putting out the fire: the same
+12E97C 4808C45D hit FPS ; the ram of boss 3 against the helicopter: 1 per picture it touches
+12E9B4 4808C425 hit FPS ; the same while it swings: 10 per picture
+10ACF0 480C14B9 hit FPS ; electric wall: 2.5 of the health and a push in every picture a car touches it
+320EA8 EC2100B2 *f1 FPS ; flying weapon of a boss (types 91 to 113): thrust per picture, up
+320F6C EC4200F2 *f2 FPS ; the same, forward
+321100 EC2100B2 *f1 FPS ; the same, up
+322958 EC2100B2 *f1 FPS ; the same, up
+322BB0 EC2100B2 *f1 FPS ; the same, up
+322EFC EC2100B2 *f1 FPS ; the same, down
+3230F0 EC4200F2 *f2 FPS ; the same, forward
+3239E8 EC2100B2 *f1 FPS ; the same, up
+324BE0 EC2100B2 *f1 FPS ; the same, up
+324CEC EC5C00B2 *f2 FPS ; the same, towards its target
+324D90 EC2100B2 *f1 FPS ; the same, down
+350B78 EC4207B2 *f2 FPS ; the weapon it fires (113): thrust per picture along its axis
+350C58 EC4207F2 *f2 FPS ; the same, second axis
+1F5F00 30A50001 tick FPS ; homing weapon: pictures until its next swerve
+1F597C C08482A4 *f4 FPS ; ricochets (types 12 and 78) where the ground falls away: they sink by 32.2 t^2 per picture
+1F5A78 C04382A4 *f2 FPS ; the same, no ground found
+1F5350 C0240030 *f1 FPS ; the same, magnet (65)
+2E073C C0640018 *f3 FPS ; the same, coffin (62)
+2CE510 C0A500BC *f5 FPS ; the same, gurneys (50, 51)
+E1450 C0430010 *f2 FPS ; steered cruise missile: sinks faster by 2 per picture at the end of its range
+41D20 D03F7DF8 first FPS ; boss 3: the next step of a pattern, now + 0.033 to 0.040 s: whole 1/30 s as at 30
+E1B04 C0E3005C ~f7 FPS ; steered cruise missile: a tenth of the way per picture
+2F76C0 D03F0288 tick FPS ; a gun that shoots faster and faster: its time between shots grows back by 0.01 per picture
+1F3E34 D03F0190 tick FPS ; swerving homing weapon close to the ground: turns by 3 to 10 degrees per picture
+1F4134 D03F0180 tick FPS ; the same, the other axis
+2D8F64 EC22082A first FPS ; a steered bullet trembles by up to 0.01 per picture
+2D8FB8 EC22082A first FPS ; the same, second angle
+2D9274 EC22082A first FPS ; the same, other way of steering
+2D92C8 EC22082A first FPS ; the same, second angle
+1F6890 EC2100F2 *f1 FPS ; homing weapons (types 22, 50, 52, 94, 115): an extra turn of 2 to 10 degrees per picture
+2D4594 EFDF07B2 *f30 FPS ; aiming with the stick through a zoom: degrees per picture
+2D4624 EFFF00B2 *f31 FPS ; the same, the other way
+2D46CC EC3FE828 *f1 FPS ; the same, the zoom
+97788 30840001 tick FPS ; a car is stuck (more than 30 contacts): put back after 5 pictures
+D0818 30A50001 tick FPS ; the same, bike
+13368C 30840001 tick FPS ; the same, helicopter
+549524 2C040010 first FPS ; computer drivers: every picture it is another one's turn to look for a pickup
+4FC0D8 FC031000 first FPS ; computer drivers throw a die in every picture
+5371CC FC011000 first FPS ; the same, another one
+93974 2805012C first FPS ; a car may come to rest from the 300th picture of a match on
+10B35C 2803001E first FPS ; a task from the 30th picture on
+F5560 3063FFFF tick FPS ; things that break: effects every 20 pictures
+6BD0C4 38600060 first FPS ; types 52, 53, 65, 73, 98, 99, 115, 127, 134 and 155 give rate * time bits per picture, rounded, and what is left over was thrown away: 1 of 1 at 30, none at 60. The rest is kept for each object
+1AA7AC 30E7FFFF tick FPS ; training: the list waits 5, 15, 30 pictures
+1AAC74 314AFFFF tick FPS ; the same
+1ABA94 EC21F82A tick FPS ; training: a headline comes and goes by pictures
+1AC498 EC21102A tick FPS ; the same
+1AC6E4 C0430070 *f2 FPS ; the same: it slides out
+1AC6F4 C023005C *f1 FPS ; the same
+59C24 3063FFEC tick FPS ; campaign: a wipe, 20 per picture
+601B0C 3084FFFF tick FPS ; menu: hop and fade over 20 pictures
+6028A4 3063FFFF tick FPS ; the same
+607E00 907F0020 tick FPS ; sounds of a place: again after 150 pictures
+458BC8 30630020 tick FPS ; menu: blinks by 32 per picture
+458BD8 3063FFE0 tick FPS ; the same, down
+458EE8 30630020 tick FPS ; the same in its second branch
+458EF8 3063FFE0 tick FPS ; the same, down
+5AB758 C02377AC ^f1 FPS ; snow: a hidden block fades by 0.8 per picture
+45A5DC 30A50001 tick FPS ; menu: goes on after 90 pictures
+46EF7C 30A50001 tick FPS ; the same
+4C0944 30A50001 tick FPS ; the same
+46AEEC 989F023A tick FPS ; menu: the number of players counts up every 10 pictures
+492B28 C0840010 *f4 FPS ; the names at the end move 2 per picture
+45B6F4 C0A40000 *f5 FPS ; menu: a line waves, 0.01 per picture
+45B858 C0230000 *f1 FPS ; the same
+2D5FF0 C0450080 *f2 FPS ; aiming mark of a special goes out by a share per picture
+178A10 C0430018 *f2 FPS ; race: list moves by 0.9 per picture, its other place
+178F54 C0430010 *f2 FPS ; the same
+1719F0 C37E0018 *f27 FPS ; race: 1.5 per picture in a drawing
+631C2C C0430000 *f2 FPS ; a sound runs along a beam, 5.3 per picture
+634434 C0430000 *f2 FPS ; the same
+634610 C0430000 *f2 FPS ; the same
+1F45E4 C1440174 *f10 FPS ; missiles fly in a spiral: it grows or shrinks per picture
+1F43A4 C0430028 *f2 FPS ; the helicopter's weapon sinks 7.33 per picture
+11C2F8 C023EEBC *f1 FPS ; the player's helicopter: angle of the second rotor
+56A3BC C0644CE8 ^f3 FPS ; blowing paper, beside 56A3B0
+56A3C8 C0444CE8 ^f2 FPS ; the same
+56A3D4 C0244CE8 ^f1 FPS ; the same
+37FB10 C02319A4 *f1 FPS ; AiCharBrain: grows by 0.1 per picture
+2E3EA4 C0643BF8 *f3 FPS ; a special: the stick changes its turning per picture
+2E42B0 C0643BF8 *f3 FPS ; the same, other branch
+313D34 C0240004 *f1 FPS ; the glow of a special fades by 0.4 per picture
+346E68 C0630044 *f3 FPS ; the same
+347CB0 C0240004 *f1 FPS ; the same
+34B110 C063001C *f3 FPS ; the same
+125C84 1040128C ~v2 FPS ; the helicopter's camera: a share of the way per picture
+128B38 10601A8C ~v3 FPS ; the same, where it looks
+128C04 1040128C ~v2 FPS ; the same, what is up
+54B45C C023000C ~f1 FPS ; cars of the traffic: a quarter of the way to the ground per picture
+7BEB4 C3050008 ~f24 FPS ; camera 10: 0.35 of the way per picture
+7C450 C124000C ~f9 FPS ; camera 9: the same
+299C0 FCA06890 ~f5 FPS ; boss 2: a line goes 0.1 of the way per picture
+A8DB8 C0430024 *f2 FPS ; choice of vehicles: 0.01 per picture
+51B94 3063FFFF tick FPS ; the match waits 10 pictures
+53074 3063FFFF tick FPS ; the same
+4D0230 30630001 tick FPS ; statistics: waits 300 pictures
+628CD8 3084FFFF tick FPS ; a sound waits some pictures
+195D98 3063FFFF tick FPS ; tracks of tires: waits some pictures
+55C258 EC3E00F2 *f1 FPS ; a car of the traffic that was thrown is pushed towards its target in every picture
+216FB4 C03F0058 *f1 FPS ; a captive that is given up: its body is pushed in every picture
+2E103C 4E9E0421 tick FPS ; a thrown weapon is twisted in every picture while it is faster than 25
+50FFAC FC011000 first FPS ; a die of the computer drivers, thrown in every picture while they attack a car that stays in one place: the longer it does, the sooner they fire
+529FD0 7C661810 first FPS ; computer drivers let go of a charged shot early: 5 of 101 per picture
+52A190 2C030005 first FPS ; the same, the other weapon
+2E9DC0 4E9E0421 tick FPS ; a special pushes its own car away from a wall in every picture; the push takes all speed towards the wall, so not smaller but as often as in the original
+2E9F24 4E9E0421 tick FPS ; the same, the other side
+E178C EFE20132 *f31 FPS ; steered cruise missile: the player turns it by 0.05 * stick per picture
+E1770 D3BF0A74 *f29 FPS ; the same, up and down (f29 is in +A74 already, after that only the angle is made of it)
+2D8DB8 EFE100F2 *f31 FPS ; steered special bullet: the same
+2D8D9C D3BF0A74 *f29 FPS ; the same, up and down
+34FAAC C03F0A98 *f1 FPS ; turret: the player aims by an angle per picture, the ordinary way (350CEC to 350D50 are the other)
+34FB68 C3DF0A74 *f30 FPS ; the same, up and down
+559E40 C063000C *f3 FPS ; traffic: wish for speed, step per picture (beside 559DEC)
+D5510 D0630080 *f3 FPS ; a camera of the script turns by its speed once per picture (D54E0 cures only how that grows)
+33F224 D03F0218 first FPS ; a weapon: the moment it may shoot again, now + its time (as 33EE38)
+389C28 C0450000 *f2 FPS ; computer drivers: the way of this picture against 5 degrees (the limit of 1/30 s)
+79258 1080228C ~v4 FPS ; a camera of a car: its height goes by a second share (79220 is the first), per picture
+7ABCC 1080228C ~v4 FPS ; the same (beside 7AB94)
+549F60 EC2100B2 *f1 FPS ; traffic turns by an angle per picture
+54A334 C044000C ^f2 FPS ; the same: without steering that angle is halved per picture
+54A260 EC39107A ~f1 FPS ; the same: a share of the way to the slope of the road per picture
+115C68 48A2AC41 first FPS ; the physics (Havok) brakes slow bodies by a factor per step, .77 a picture at any rate: to the power of the time, only for the step
+115C6C 806D92A8 first FPS ; the same: the world has its own numbers again
+131FA0 F821FDD1 first FPS ; helicopter: hovering it is above that limit at 30 and never braked, above 100 pictures always (it turned 5 times slower at 144): not a slow body while the step runs
+2CE2FC C09F0A9C *f4 FPS ; steered gurney: the player turns it by 0.044 * stick per picture
+FEA60 D03F0078 first FPS ; a thrown weapon with an aiming line flies a path of 128 points, one per picture: a point is 1/30 s
+100DB8 30630001 tick FPS ; the same: to the next point
+100E18 D0250040 first FPS ; the same: between two points where it is now, x
+100E28 D0250044 first FPS ; the same, y
+100E34 D0250048 first FPS ; the same, z
+889CC FC19D000 4C210A42 FPS ; car camera
+8A530 FC19C000 4C210A42 FPS ; car camera
+8A584 FC1AC000 4C210A42 FPS ; car camera
+8A5D8 FC19C000 4C210A42 FPS ; car camera
+8A62C FC1AC000 4C210A42 FPS ; car camera
+8A8D0 FC1CC000 4C210A42 FPS ; car camera
+8A954 FC1BC000 4C210A42 FPS ; car camera
+8A9A8 FC1BC000 4C210A42 FPS ; car camera
+8AA00 FC1EC000 4C210A42 FPS ; car camera
+8AA54 FC1BC000 4C210A42 FPS ; car camera
+; ---- weapons the player steers: speed changes by 3 * stick, or a tenth of the difference, per picture
+2D8214 C0659640 *f3 FPS ; faster, 3 * stick (weapon 2D8170)
+2D8434 C0659644 *f3 FPS ; slower
+2D8254 EC6320B8 *f3 FPS ; turbo, a tenth of the way
+5C09C0 F821FF71 first FPS ; a pad is looked at: the runtime notes when each button went down and up
+5C0BF0 F821FFB1 first FPS ; a button pressed twice (turbo, quick reverse): the game allows 9 pictures for the first press and 17 for the gap. Which button is asked for
+5C0DDC EBE10048 first FPS ; the same: the answer, by the time
+2D9994 C0639640 *f3 FPS ; faster (2D93B8)
+2D9A20 C0639644 *f3 FPS ; slower
+2CE1E4 C084934C *f4 FPS ; faster (2CD840)
+2CE458 C0A59350 *f5 FPS ; slower
+2CE404 C08400B8 ~f4 FPS ; turbo, a tenth of the way
+E20DC C063D140 *f3 FPS ; faster (E1C28)
+E2308 C063D144 *f3 FPS ; slower
+E1574 C023000C *f1 FPS ; nose goes down half a degree per picture when the time is nearly over (E14C8)
+2D8B98 C023000C *f1 FPS ; the same (2D8AE8)
+; ---- cameras
+7A0E0 1080228C ^v4 FPS ; a car fell out of the world: its camera keeps half of the speed per picture
+7A0F4 C06782A0 *f3 FPS ; and sinks by 0.07 more per picture
+126C64 10601A8C ^v3 FPS ; the same for the helicopter
+126C7C C06782A0 *f3 FPS ; the same
+F8B34 C124D7F0 ~f9 FPS ; point follows by a tenth per picture
+; ---- traffic and people
+55A08C C044000C *f2 FPS ; traffic: steering wheel turns half a degree per picture
+559DEC C0230000 *f1 FPS ; traffic: wish for speed, step per picture
+559E00 C0230004 *f1 FPS ; the same
+55A758 C043001C *f2 FPS ; the same
+55AAA0 C0430038 *f2 FPS ; the same
+55AABC C043003C *f2 FPS ; the same
+55AAF8 C063003C *f3 FPS ; the same
+55AB74 C0430038 *f2 FPS ; the same
+55ABA8 C043001C *f2 FPS ; the same
+55ABC4 C043003C *f2 FPS ; the same
+55ABF8 C0430038 *f2 FPS ; the same
+1626E4 C03D0090 *f1 FPS ; police truck: gun turns 0.01 per picture
+162DD0 C0680090 *f3 FPS ; the same, second gun
+538520 C0440000 ^f2 FPS ; computer drivers: a wish fades by 1 % per picture
+5118B0 C0430008 *f2 FPS ; computer drivers: 10 per picture up to 200
+511F8C C0430050 *f2 FPS ; computer drivers: 20 per picture up to 300
+; ---- things that fall, blow, fade
+348420 C044000C *f2 FPS ; body part sinks 0.3 per picture
+56A3B0 C0844CE8 ^f4 FPS ; blowing paper loses 0.4 % of its speed per picture
+383D4 C0830108 *f4 FPS ; boss 3: a height grows by 0.01 per picture
+380A4 1040128C ~v2 FPS ; boss 3: a point follows by a tenth per picture
+C05E4 C0430024 *f2 FPS ; name over a car fades by an eighth per picture
+C08D4 C0230024 *f1 FPS ; the same, in
+57486C C0430008 *f2 FPS ; mark on the ground: lives a number of pictures
+; ---- menus and displays
+45B74C C0C5000C *f6 FPS ; waving line in the display: 0.035 per picture
+45B770 C0A5000C *f5 FPS ; the same
+45B8B0 C064000C *f3 FPS ; the same
+45B8D4 C044000C *f2 FPS ; the same
+178910 C0430018 *f2 FPS ; race: list moves by 0.9 per picture
+178E54 C0430010 *f2 FPS ; the same
+472F24 C03B000C ^f1 FPS ; map grows by 5 % per picture
+28CA34 C05E0000 ^f2 FPS ; network: a picture grows by 5 % per picture
+405930 FFE00890 *f31 FPS ; list scrolls by the stick's value per picture
+452B44 FFE00890 *f31 FPS ; the same
+3D1350 C02323BC *f1 FPS ; popup's glow grows by 0.01 per picture
+216D68 C0470004 *f2 FPS ; number runs up by 100.5 per picture
+; ---- limits that a fast picture falls under
+60DD0 C0230000 *f1 FPS ; network cars are smoothed only if the picture took more than 0.008 s: never above 125
+17AC08 8063FE60 #r3 FPS ; mirror: arrow blinks by (pictures % 20)
+55A0DC FC1BD000 4C210A42 FPS ; traffic: has a branch for 60 (dt <= 1/60) and one for 30: always the one for 30
+55A538 C0240018 *f1 FPS ; the same: half of the steering angle per picture
+55A544 FC1BD000 4C210A42 FPS ; the same, second place
+55A55C EC2100B2 ~f1 FPS ; the same: a share of the way to the slope of the ground per picture
+5FF908 809F0018 /r4 FPS ; slider in the menus: pictures until it repeats
+5FF9E8 809F0018 /r4 FPS ; the same, other direction
+66BF1C C3A4B7CC ~f29 FPS ; exposure of the picture follows by 4 % per picture
+A2054 C0430008 *f2 FPS ; car: something fades out by 0.05 per picture
+; ---- things that follow by a fixed share per picture
+E13EC C0430000 ~f2 FPS ; steered weapon's picture turns by a tenth of the way per picture
+2D8A64 C0430000 ~f2 FPS ; the same, second weapon
+2DF4A0 C1230018 ~f9 FPS ; special weapon turns by a fifth
+31D588 C1230000 ~f9 FPS ; the same, 0.14
+3463BC C1230008 ~f9 FPS ; the same, 0.16
+3463CC C123000C ~f9 FPS ; the same, 0.2
+313DA8 C0A39A08 ~f5 FPS ; the same, 0.115
+349BF0 C0E4A600 ~f7 FPS ; the same, 0.115
+349BFC C0E4A604 ~f7 FPS ; the same, 0.15
+349ED0 C185A600 ~f12 FPS ; the same
+349EDC C185A604 ~f12 FPS ; the same
+5388D0 C0440014 ^f2 FPS ; computer drivers: a wish fades by a tenth per picture
+538A7C C0440014 ^f2 FPS ; the same
+6029E0 C0230040 *f1 FPS ; menu: 1/120 per picture up to 11
+; ---- spinning and falling by a fixed step per picture
+1F6CA4 C09F0170 *f4 FPS ; a weapon in flight turns by its spin once per picture
+1F6CA8 C0BF0174 *f5 FPS ; the same
+1F6CAC C0DF0178 *f6 FPS ; the same
+1F70D4 3C60001F *f2 FPS ; spin of a weapon that runs out (both ways into this instruction have it in f2; only compared with 0 and added)
+1F70D8 C07F0170 *f3 FPS ; the same
+1F7140 C09F0174 *f4 FPS ; the same
+; ---- counts of pictures: they go on only when a new 1/30 s begins
+10D970 484B4C5D tick FPS ; vibration of the pads (5C25CC): the large motor falls by 20 per call, the small one stays 4 calls
+87B44 30630001 tick FPS ; camera: mean of the last 10 places
+ACF04 3063000A tick FPS ; text of a script fades in by 10 of 255
+B7C50 30630002 tick FPS ; text of a script, by 2
+B7DC8 30630002 tick FPS ; the same
+B7F34 3063000A tick FPS ; the same, by 10
+1F46EC 3063FFFF tick FPS ; trail of a weapon: a place every 11 pictures
+1F4704 4BFFEE0D tick FPS ; weapon's effect every 4th picture
+21CD9C 30630001 tick FPS ; captive: 60 pictures
+45767C B0A32BEE tick FPS ; game room: 600 pictures
+45A120 30630001 tick FPS ; game room: 45 and 300 pictures
+45A408 90A32BF8 tick FPS ; text filter: 40 pictures
+571364 3084FFFF tick FPS ; bullet casings live 45 pictures
+662BD0 3063FFFF tick FPS ; post-processing: length of a flash
+662E14 3063FFFF tick FPS ; the same
+58916C 4BFFF67D tick FPS ; lightning: its noise moves on by a number of steps per picture
+; ---- the game's other smoothing helpers: 63F8F0 (numbers) and 63F940 (angles) go a share of the way, at least a least step, PER PICTURE. 87 of the 243 calls give them the time; these do not
+759A4 485C9F4D step FPS ; Car: 5 % of the way, at least 0.01
+76B98 485C8D59 step FPS ; Car: 5 % of the way, at least 0.01
+7D568 485C2389 step FPS ; CarCamera: a share from its data (fmadds(fabs(fmuls(result7D4D4,c0.65)),c0), at least 0.0001
+7D59C 485C2355 step FPS ; CarCamera: 5 % of the way, at least 0.0001
+7D5C8 485C2329 step FPS ; CarCamera: 5 % of the way, at least 0.0001
+7D920 485C1FD1 step FPS ; CarCamera: 5 % of the way, at least 0.0001
+7D9D8 485C1F19 step FPS ; CarCamera: 5 % of the way, at least 0.0001
+7DA10 485C1EE1 step FPS ; CarCamera: 5 % of the way, at least 0.0001
+7DA40 485C1EB1 step FPS ; CarCamera: 5 % of the way, at least 0.0001
+7DC2C 485C1D15 step FPS ; CarCamera: 11 % of the way, at least 0.003
+882E4 485B760D step FPS ; CarCamera: 5 % of the way, at least 0.0001
+88740 485B71B1 first FPS ; the same, other vehicles
+88FA4 485B694D step FPS ; CarCamera: 5 % of the way, at least 0.001
+89020 485B68D1 step FPS ; CarCamera: 5 % of the way, at least 0.0001
+89BF0 485B5D01 step FPS ; CarCamera: 10 % of the way, at least 0.01
+89C30 485B5CC1 step FPS ; CarCamera: 10 % of the way, at least 0.01
+89C88 485B5C69 step FPS ; CarCamera: 10 % of the way, at least 0.01
+89CC0 485B5C31 step FPS ; CarCamera: 10 % of the way, at least 0.01
+89E94 485B5A5D step FPS ; CarCamera: 5 % of the way, at least 0.001
+8A054 485B589D first FPS ; car: the angle it turns per picture (+29CC) goes 5 % of the way to what the wheel wants, at least 0.001: shorter pictures have smaller angles, so the least step goes by the square of the time (72 degrees a second were reached after 0.15 s at 240, not 0.5 s)
+8A9E4 485B4F0D first FPS ; car: the same angle per picture as at 8A054 in the usual case, where the share and the least step already go by time: only the square was missing
+88A08 485B6EE9 first FPS ; the same, other vehicles
+8A460 485B5491 step FPS ; CarCamera: a share from its data ([0x88(r1)]), at least 0.001
+8A4B8 485B5439 step FPS ; CarCamera: a share from its data ([0x88(r1)]), at least 0.001
+8A4F0 485B5401 step FPS ; CarCamera: 0.1 % of the way, at least 0.001
+8C5A0 485B3351 step FPS ; CarCamera: 5 % of the way, at least 0.001
+8C5CC 485B3325 step FPS ; CarCamera: 5 % of the way, at least 0.001
+8C5F4 485B32FD step FPS ; CarCamera: 5 % of the way, at least 0.001
+8C64C 485B32A5 step FPS ; CarCamera: 5 % of the way, at least 0.001
+8C678 485B3279 step FPS ; CarCamera: 5 % of the way, at least 0.001
+8C6A0 485B3251 step FPS ; CarCamera: 5 % of the way, at least 0.001
+8C6F4 485B31FD step FPS ; CarCamera: 5 % of the way, at least 0.001
+8C720 485B31D1 step FPS ; CarCamera: 5 % of the way, at least 0.001
+8C748 485B31A9 step FPS ; CarCamera: 5 % of the way, at least 0.001
+8EB48 485B0DA9 step FPS ; CarCamera: 10 % of the way, at least 0.01
+B0170 4858F781 step FPS ; CarCamera: 50 % of the way, at least 0.01
+C3DB4 4857BB3D step FPS ; CarCamera: 25 % of the way, at least 0.25
+C42DC 4857B615 step FPS ; CarCamera: 25 % of the way, at least 0.25
+C4EF0 4857AA01 step FPS ; CarCamera: 25 % of the way, at least 0.25
+C5570 4857A381 step FPS ; CarCamera: a share from its data ([0xa0(r31)]), at least 0.001
+C55AC 4857A345 step FPS ; CarCamera: a share from its data ([0xa0(r31)]), at least 0.001
+C55E8 4857A309 step FPS ; CarCamera: a share from its data ([0xa0(r31)]), at least 0.001
+C5620 4857A2D1 step FPS ; CarCamera: a share from its data ([0xa0(r31)]), at least 0.001
+C56A4 4857A24D step FPS ; CarCamera: 1 % of the way, at least 0.01
+C5958 48579F99 step FPS ; CarCamera: a share from its data ([0xa0(r31)]), at least 0.001
+C599C 48579F55 step FPS ; CarCamera: a share from its data ([0xa0(r31)]), at least 0.001
+C59E0 48579F11 step FPS ; CarCamera: a share from its data ([0xa0(r31)]), at least 0.001
+C5A24 48579ECD step FPS ; CarCamera: a share from its data ([0xa0(r31)]), at least 0.001
+D4D0C 4856ABE5 step FPS ; CarTextureBlend: 25 % of the way, at least 0.01
+D4D38 4856ABB9 step FPS ; CarTextureBlend: 25 % of the way, at least 0.01
+D4D68 4856AB89 step FPS ; CarTextureBlend: 25 % of the way, at least 0.01
+D4F04 4856A9ED step FPS ; CarTextureBlend: 5 % of the way, at least 0.01
+E1664 4855E28D step FPS ; ConstraintChain: 5 % of the way, at least 0.001
+E1A38 4855DEB9 step FPS ; ConstraintChain: 5 % of the way, at least 0.001
+E1E90 4855DA61 step FPS ; ConstraintChain: 1 % of the way, at least 0.01
+F2BD4 4854CD1D step FPS ; Destruct: 2 % of the way, at least 0.001
+1287BC 48517135 step FPS ; HeliCamera: 5 % of the way, at least 0.0001
+1287F0 48517101 step FPS ; HeliCamera: 5 % of the way, at least 0.0001
+12881C 485170D5 step FPS ; HeliCamera: 5 % of the way, at least 0.0001
+128F14 485169DD step FPS ; HeliCamera: 5 % of the way, at least 0.0001
+128F4C 485169A5 step FPS ; HeliCamera: 5 % of the way, at least 0.0001
+128F7C 48516975 step FPS ; HeliCamera: 5 % of the way, at least 0.0001
+12F064 4851088D step FPS ; HeliCamera: 5 % of the way, at least 0.001
+12F10C 485107E5 step FPS ; HeliCamera: 5 % of the way, at least 0.0001
+131BF8 4850DCF9 step FPS ; HeliCamera: 5 % of the way, at least 0.0001
+131E18 4850DAD9 step FPS ; HeliCamera: 5 % of the way, at least 0.0001
+1F8258 48447699 step FPS ; Weap: a share from its data ([0x198(r3)]), at least 0.05
+28CB3C 483B2DB5 step FPS ; netCodes: 15 % of the way, at least 0.01
+28CB64 483B2D8D step FPS ; netCodes: 15 % of the way, at least 0.01
+2CC60C 483732E5 step FPS ; LocatorCache..BulletAl: 50 % of the way, at least 0.01
+2CC670 48373281 step FPS ; LocatorCache..BulletAl: 50 % of the way, at least 0.01
+2CCA08 48372EE9 step FPS ; LocatorCache..BulletAl: a share from its data ([0x2c(r3)]), at least 0.01
+2D3740 4836C1B1 step FPS ; LocatorCache..BulletAl: 1 % of the way, at least 0.01
+2D3788 4836C169 step FPS ; LocatorCache..BulletAl: 1 % of the way, at least 0.01
+2D64B0 48369441 step FPS ; BulletAltSpReticle: 1 % of the way, at least 0.01
+2D8C88 48366C69 step FPS ; BulletAltSpReticle: 5 % of the way, at least 0.001
+2D9144 483667AD step FPS ; BulletAltSpReticle: 5 % of the way, at least 0.001
+2DEAB0 48360E91 step FPS ; BulletAltSpReticle: 30 % of the way, at least 0.01
+2DEB00 48360E41 step FPS ; BulletAltSpReticle: 30 % of the way, at least 0.01
+2DEE58 48360AE9 step FPS ; BulletAltSpReticle: 30 % of the way, at least 0.01
+2DEEA4 48360A9D step FPS ; BulletAltSpReticle: 30 % of the way, at least 0.01
+2FC8C0 48343031 step FPS ; LocatorCache: 10 % of the way, at least 0.01
+2FC928 48342FC9 step FPS ; LocatorCache: 10 % of the way, at least 0.01
+2FCD8C 48342B65 step FPS ; LocatorCache: 10 % of the way, at least 0.01
+3178D8 48328069 step FPS ; SweetToothSp: 20 % of the way, at least 0.01
+317928 48328019 step FPS ; SweetToothSp: 20 % of the way, at least 0.01
+322A10 4831CEE1 step FPS ; SweetToothSp: a share from its data (fmuls(fsel(fsel(fsubs(c1,fmuls(..,c0.06), at least 0.0001
+322A40 4831CEB1 step FPS ; SweetToothSp: a share from its data (fmuls(fsel(fsel(fsubs(c1,fmuls(..,c0.06), at least 0.0001
+34F98C 482EFF65 step FPS ; SweetToothSp: 5 % of the way, at least 0.001
+34FCB8 482EFC39 step FPS ; SweetToothSp: 5 % of the way, at least 0.001
+3505A0 482EF3A1 step FPS ; SweetToothSp: 10 % of the way, at least 0.0001
+3505DC 482EF365 step FPS ; SweetToothSp: 10 % of the way, at least 0.0001
+3507E8 482EF159 step FPS ; SweetToothSp: 5 % of the way, at least 0.0001
+3508C4 482EF07D step FPS ; SweetToothSp: 5 % of the way, at least 0.0001
+350948 482EEFF9 step FPS ; SweetToothSp: 5 % of the way, at least 0.0001
+3509F4 482EEF4D step FPS ; SweetToothSp: 5 % of the way, at least 0.0001
+350A4C 482EEEF5 step FPS ; SweetToothSp: 5 % of the way, at least 0.0001
+3521C4 482ED77D step FPS ; SweetToothSp: 5 % of the way, at least 0.0001
+37EC0C 482C0CE5 step FPS ; AiCharBrain: a share from its data ([0x2d0(r31)]), at least 0
+37EEFC 482C09F5 step FPS ; AiCharBrain: a share from its data ([0x2d0(r31)]), at least 0
+37FA14 482BFEDD step FPS ; AiCharBrain: 40 % of the way, at least 0.01
+3833BC 482BC535 step FPS ; AiCharBrainState.: 7.5 % of the way, at least 0.005
+389C70 482B5C81 step FPS ; AiCharBrainState...AiC: 10 % of the way, at least 0.001
+3A55C4 4829A37D step FPS ; AiCharScriptFuncs..AiC: 10 % of the way, at least 0
+4F67A4 4814914D step FPS ; TaskManager: 7 % of the way, at least 0.01
+4F6CF4 48148BFD step FPS ; TaskManager: 7 % of the way, at least 0.01
+4F8188 48147769 step FPS ; TaskManager: 7 % of the way, at least 0.001
+4F9578 48146379 step FPS ; TaskManager: 100 % of the way, at least 0.05
+548EC4 480F6A2D step FPS ; TaskManager: 7 % of the way, at least 0.001
+31E768 C0830024 *f4 FPS ; least step of an angle, its share goes by time
+31E7B0 C0830024 *f4 FPS ; the same
+2034C C0E300C0 ~f7 FPS ; boss 2: half of the way per picture, written out
+20170 ECA50072 *f5 FPS ;    and its largest step
+549114 C0240034 ^f1 FPS ; computer drivers: what is remembered of being stuck fades by 5 % per picture
+37ECF0 987F02BE tick FPS ; AI: a wish grows over a number of pictures
+; ---- values that go a share of their way to a target, or a fixed step, per picture (written out in place)
+D54E0 ED230272 *f9 FPS ; a camera of the script turns by a twentieth of its limit per picture
+2D921C C0FE005C ~f7 FPS ; special bullet: its three angles go a tenth of the way per picture
+350CEC C065DABC *f3 FPS ; aiming with the stick: angle per picture
+350D20 C024DAB8 *f1 FPS ; the same, second angle
+350D50 C024DAC0 *f1 FPS ; the same, third angle
+11C224 C044EEBC *f2 FPS ; the player's helicopter: rotor angle per picture
+5692D0 C0630008 ^f3 FPS ; blowing trash: what is left of the turning (and of the speed on the ground) per picture
+5692D4 C083000C ^f4 FPS ; the same, the third axis
+569300 C1030010 ^f8 FPS ; the same about the third axis
+5692F8 C0E30018 *f7 FPS ; the same: what the wind adds
+; ---- blends which give their result through a pointer (9A0E40)
+1BD134 C09F5050 ~f4 FPS ; vehicle: the direction at +5040 goes 15 % (+5050) of its way per picture
+2F12C8 FC20F090 ~f1 FPS ; 2F0F38: a direction goes a fifth of its way per picture
+; ---- counted pictures, continued
+5C192C 8084FE60 #r4 FPS ; controller: when it was seen last, a moment; the program waits 5 pictures before it says that it is gone
+5C1B68 8084FE60 #r4 FPS ; the same
+5C1A9C 8063FE60 #r3 FPS ; the same, compared
+5C1D24 80A5FE60 #r5 FPS ; the same, compared
+; ---- found by the data flow of whole functions (an/self.py)
+51FD8 C0240004 *f1 FPS ; bowling billboard: its text grows by 4 per picture up to 80
+52010 C064000C *f3 FPS ; the same, by 2
+5202C 3063FFFE tick FPS ; its opacity falls by 2 of 255 per picture
+144EE8 C024F82C *f1 FPS ; zoom of the free camera: 0.75 per picture
+145018 C026F82C *f1 FPS ; the same, back
+60364C 2C030000 first FPS ; sounds of an arena, thrown for with dice in every picture (1 of 11): at 144 they began five times as often. Between two 1/30 s nothing is thrown
+6042C8 2C030000 first FPS ; the same, 1 of 6
+6042F4 2C030000 first FPS ; the same, 1 of 5
+60490C 2C030000 first FPS ; one of five sounds, chosen in every picture, begins if it is silent: also once per 1/30 s
+604978 2C030000 first FPS ; the same, the other five
+6171EC 2C030000 first FPS ; sound of a car: means over the last 10 pictures of its movement; the whole update runs once per 1/30 s
+617630 FC63202A first FPS ; and takes the time since its last run
+617688 FC21182A first FPS ; the same
+617D8C FFA308BA first FPS ; the same
+10DC20 485142D9 tick FPS ; the whole update of the sound manager: once per 1/30 s, as in the original (3D positions, volumes, the low pass, which sounds start, wait and end)
+; ---- tasks after N pictures
+4EEB1C 7CC93014 first FPS ; tasks that wait for a number of pictures (ActionDispatch 10564, Destructible wait task F189C): the runtime counts the time instead, right also when the rate changes meanwhile
+4EEBB0 7CEA3814 first FPS ; the same
+4EED84 7C05E840 first FPS ; the same, compared
+; ---- loading of textures (TexPageMgr 3CB698)
+3CB81C 7CC54010 first FPS ; textures loaded near by fade in: 256 falls by 16 per picture
+3CB858 7D054010 first FPS ; the same
+3CB150 907F6A58 first FPS ; the store of textures: files are read into memory that copies of the picture before made free, so the chip must have passed that picture
+3CB1E0 90836A58 first FPS ; the same
+3CB98C 2C070005 first FPS ; the same: waits here
+3CB2E4 7F5A4010 first FPS ; the store of textures, when it needs room: the age of a texture in whole 1/60 s was never 0 at 30; above 60 it can be, such a texture was counted but not entered in the list, and the game stopped (read of address 10)
+48AAA0 3063FFE2 tick FPS ; waiting for the answer to a ping: 500 falls by 30 per picture
+; ---- whole numbers that go by a constant per picture (an/intstep.py)
+3594D8 30A50008 tick FPS ; a text of the start fades in by 8 of 255 per picture
+4EA3FC 30840008 tick FPS ; tips of the campaign menu: opacity, by 8
+4EA400 30A50008 tick FPS ; the same
+498098 30630008 tick FPS ; menu: opacity by 8 up to 55
+17FE58 30840004 tick FPS ; mirror: opacity by 4, around
+46AB64 54C7063E first FPS ; menu in the match: opacity by 16 up or down
+13ADA8 EC41102A first FPS ; messages in the match: speed grows and place moves per picture
+13ADB8 FC20081E first FPS ; the same, the place
+13AE14 907D0018 first FPS ; the same, 4 up per picture
+; ---- a fall without the time (an/addself.py)
+F461C C03D0024 *f1 FPS ; a destroyed thing falls: its speed grows by 0.035 per picture (10E132C)
+F462C EC43082A first FPS ; and its height (10E1328) goes by the speed per picture
+; ---- the step of the physics (115A98)
+115C28 C05F0050 FC400890 FPS ; Havok gets the time of this picture itself (compared with itself = no smoothing), not a value that follows it by a tenth per 1/60 s: after one long picture the world got up to a second too much time and cars leapt (the cars use the time of the picture, so both must be the same)
+; ---- found by a jump test: the car near the ground, grip, bikes, helicopter: shares of the speed and pushes per picture; factors built from whole numbers or used as 1 - x had been missed (an/immf.py, an/lerp.py)
+8CC08 D0210070 first FPS ; a car with wheels on or near the ground loses a tenth of its speed along the ground's normal per picture (0.9 of the speed and 0.1 of the speed without that part): a jump reached 6 instead of 15 at 120
+8CC28 1043112E first FPS ; the other half of the same
+8ACE4 C3C5ADD0 ~f30 FPS ; grip: 4 % of the speed turns to where the car points, per picture: tighter turns above 30
+8AF44 1080228C ~v4 FPS ; the same for vehicle 39A behind another one, share from its data
+907F0 C0250030 ^f1 FPS ; vehicle in state 2 with its timer over keeps three quarters of its speed (x, y) per picture
+8A104 EC5F00B2 first FPS ; a car on its side is rolled back with the stick: its spin is set to 500 * the angle of this picture, which is short in short pictures
+1E94B4 EC220072 first FPS ; a weapon with another weapon as its aim: how fast it homes is made from the length of the picture of its birth
+8BA3C 10601A8C ^v3 FPS ; car in the air without a wish to turn keeps 0.8 of its spin per picture
+D021C 7C4418CE *v2 FPS ; bike: a fixed bit more spin per picture until it turns the other way
+D0774 7C4418CE *v2 FPS ; the same, the other way
+D0614 EC3E0072 *f1 FPS ; bike: spin by lean, per picture
+12F3B0 C024EEE8 ~f1 FPS ; helicopter: 15 % of the speed turns to its nose per picture
+12FE04 C083EEE0 *f4 FPS ; helicopter: push of 2.5 * stick per picture (first way of flying)
+1306A4 C0A3EEE0 *f5 FPS ; the same (second)
+13108C C083EEE0 *f4 FPS ; the same (third)
+132278 C063EF08 *f3 FPS ; helicopter: the push of 135 miles an hour while its timer runs, per picture
+34768 1040128C ~v2 FPS ; Boss 3: direction follows by a tenth per picture
+77BFC 1040128C ~v2 FPS ; camera: distance follows by 5 % or 80 % per picture
+799B0 10601A8C ~v3 FPS ; the same
+7B374 1040128C ~v2 FPS ; the same
+1276D8 1040128C ~v2 FPS ; the same, helicopter
+79220 1080228C ~v4 FPS ; camera: follows by a tenth per picture
+7AB94 1080228C ~v4 FPS ; the same
+; ---- short times that repeat (fire rates): with 30 pictures they last whole pictures, 0.05 s = 2 pictures; found by counting shots: 36 at 30, 45 at 75 and above
+2EF998 D3DF0268 first FPS ; machine gun, 7.5 a second (4 pictures at 30): the time is made whole pictures of 30 and what the last one was too long is taken off the next one
+2EFAA8 D03F0264 first FPS ; machine gun, 20 a second written, 15 a second at 30 (2 pictures)
+2F3E38 D03E015C first FPS ; four shots one after the other, 0.15 s = 5 pictures at 30
+2F6868 D03F015C first FPS ; the same
+2F68E0 D03F015C first FPS ; the same
+2F6F20 D03F015C first FPS ; the same
+300830 D03F056C first FPS ; shots 1/6 s after each other = 5 pictures
+315A5C D0260270 first FPS ; four shots, 0.1 s = 3 pictures
+317B60 D03E0270 first FPS ; the same
+317BA0 D03E0270 first FPS ; the same
+322400 D03F0AD8 first FPS ; 0.35 s = 11 pictures
+323638 D03F0B04 first FPS ; 0.15 s = 5 pictures
+34CA30 D03F0174 first FPS ; 0.25 s = 8 pictures
+352700 D03F0B04 first FPS ; 0.2 s = 6 pictures
+354164 D03E0B04 first FPS ; the same
+1CF828 D3FF4D64 first FPS ; 1/6 s = 5 pictures
+; ---- moments in the future (now + time): with 30 pictures they come at the end of a whole picture; found by the shots of Axel's gun: every 0.200 s at 30, 0.186 s at 120. The runtime makes the time whole pictures of 30 and takes off what the last one was too late
+18F8C D0253BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+19CA4 D03F029C first FPS ; a weapon: the moment it may shoot again, now + its time
+193F44 D0263BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+193FCC D0263BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2CF3B8 D0243BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2CFEA0 D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2CFFC8 D0253BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2D0004 D0253BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2D0470 D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2D0898 D0253BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2D0C98 D0243BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2D4074 D0253BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2D5C10 D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2D67A4 D0253BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2D6904 D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2D7608 D0253BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2D7748 D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2D7A6C D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2DA288 D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2DDA78 D0243BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2E019C D0243BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2E39CC D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2E44BC D0253BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2E45AC D0263BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2E46E4 D0253BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2E81D8 D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2EB9A4 D03F0330 first FPS ; a weapon: the moment it may shoot again, now + its time
+2EE1C8 D0253BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2EF8B0 D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2F3F98 D0243BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2F4014 D0243BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2F7BA0 D03F0284 first FPS ; a weapon: the moment it may shoot again, now + its time
+2FD734 D0263BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+2FF3F8 D0243BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+3006E8 D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+300A34 D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+300B00 D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+305724 D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+305778 D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+3057C0 D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+3095E0 D0243BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+30D0E0 D0253BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+30D638 D0253BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+30DEB8 D0243BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+30E284 D0243BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+30E978 D0263BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+30EF70 D0253BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+310048 D0253BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+310DB8 D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+318400 D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+318458 D0253BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+31E188 D0243BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+328AE4 D0253BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+328B1C D0253BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+328E60 D0253BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+3370D8 D0370170 first FPS ; the ordinary guns: the moment of the next shot (0.18 s are 6 pictures at 30, 0.2 s)
+337110 D0370170 first FPS ; the ordinary guns: the moment of the next shot (0.18 s are 6 pictures at 30, 0.2 s)
+3379D4 D0370170 first FPS ; the ordinary guns: the moment of the next shot (0.18 s are 6 pictures at 30, 0.2 s)
+3379FC D0370170 first FPS ; the ordinary guns: the moment of the next shot (0.18 s are 6 pictures at 30, 0.2 s)
+337A24 D0370170 first FPS ; the ordinary guns: the moment of the next shot (0.18 s are 6 pictures at 30, 0.2 s)
+337A60 D0370170 first FPS ; the ordinary guns: the moment of the next shot (0.18 s are 6 pictures at 30, 0.2 s)
+337A88 D0370170 first FPS ; the ordinary guns: the moment of the next shot (0.18 s are 6 pictures at 30, 0.2 s)
+337ACC D0370170 first FPS ; the ordinary guns: the moment of the next shot (0.18 s are 6 pictures at 30, 0.2 s)
+337BA4 D0370170 first FPS ; the ordinary guns: the moment of the next shot (0.18 s are 6 pictures at 30, 0.2 s)
+337EA4 D0370170 first FPS ; the ordinary guns: the moment of the next shot (0.18 s are 6 pictures at 30, 0.2 s)
+33A19C D03D013C first FPS ; a weapon: the moment it may shoot again, now + its time
+33A7FC D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+33BDC4 D03F015C first FPS ; a weapon: the moment it may shoot again, now + its time
+33C3D8 D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+33C910 D03F0158 first FPS ; a weapon: the moment it may shoot again, now + its time
+33D644 D0253BC4 first FPS ; the ordinary guns: the moment of the next shot (0.18 s are 6 pictures at 30, 0.2 s)
+33EE38 D03F0218 first FPS ; a weapon: the moment it may shoot again, now + its time
+340C0C D0253BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+340E50 D0253BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+343790 D0263BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+343FA8 D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+345354 D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+345FC0 D0253BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+346CB8 D0263BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+3478D0 D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+347B4C D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+34C76C D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+34C7CC D0263BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+34D1E4 D0233BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+34D4FC D0253BC4 first FPS ; a weapon: the moment it may shoot again, now + its time
+34ECCC D0253BC4 first FPS ; a weapon: the moment it may shoot again, now + its time

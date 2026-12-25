@@ -1,6 +1,7 @@
 // The net under the physics library's job queue (sync.cpp: job_left_behind). A thread that waits for a job goes round once more when no SPU task is left and a job lies there, and only then.
 // First every state by hand, then a small model of the library with the gap that made the game stand still: without the net its main thread waits for ever as soon as all tasks are in the gap.
 #include "test.h"
+#include "places.h"
 struct Library {                                                      // the parts of the library's data that matter, in guest memory
     static constexpr u32 TASKS = 19, KINDS = 21, PPU = 19, AT_MOST = 5, FREE = 0x16000000;
     u32 queue = mem(1700), shared = mem(0x750), event = 0, port = 0, semaphore = mem(16), word = mem(16);
@@ -23,7 +24,7 @@ struct Library {                                                      // the par
         }
     }
 };
-static constexpr u32 SITE = 0xA3D4C0;
+#define SITE AT(0xA3D4C0)
 static void states(Ppu& c) {
     Library x(c); std::atomic<int> back{ 0 }; u64 got[4]{}, result = 0; u32 tid = 0; Thread* who = nullptr; const u32 waiting = x.waiting(x.PPU);
     auto within = [&](u32 ms) { u64 t = micros(); while (!back && micros() - t < ms * 1000ull) Sleep(1); return back != 0; };
@@ -37,7 +38,7 @@ static void states(Ppu& c) {
     auto woken = [&] { u32 was = ld16(g + waiting); if (was) st16(g + waiting, was - 1); x.release(c); CHECK(within(2000)); CHECK(!result && got[1] == 7 && got[2] == 8 && got[3] == 9); end(); };      // the ordinary way
     auto saved = [&] { CHECK(within(2000)); CHECK(!result); for (u64 v : got) CHECK(!v); end(); };                         // by the net
     // left behind: from each of the four places, and when the lock's numbers run over
-    for (u32 lr : { 0xA3AC50u, 0xA3BD44u, 0xA3D4C0u, 0xA400C8u }) for (u32 lock : { 0x00330033u, 0xFFFFFFFFu }) {
+    for (u32 lr : { AT(0xA3AC50), AT(0xA3BD44), AT(0xA3D4C0), AT(0xA400C8) }) for (u32 lock : { 0x00330033u, 0xFFFFFFFFu }) {
         state(0, 1, 0x16010000, 1, 0, lock); begin(lr); saved(); CHECK(rd(x.word) == 0x16000001); CHECK(!ld16(g + waiting)); CHECK(rd(x.jobs(3)) == 1); CHECK(rd(x.queue) == ((lock & 0xFFFF0000) + 0x10000 | (lock + 1 & 0xFFFF)));       // the lock taken once, given back once
     }
     for (u32 kind : { 0u, x.TASKS - 1 }) { state(0, 1, 0x16010000, 0, 0); st32(g + x.jobs(kind), 1); begin(); saved(); CHECK(rd(x.word) == 0x16000001); st32(g + x.jobs(kind), 0); }
@@ -95,4 +96,15 @@ static void gap(Ppu& c) {
     stay = false; over = true; for (u32 t : id) CHECK(!S(44, t, 0)); c.lr = 0; printf("  %d times a job lay there and no task was left, %d of them made sure\n", saved, sure); CHECK(sure == ROUNDS / 10 && saved >= sure);
     CHECK(done == ROUNDS); CHECK(!rd(jobs) && !rd(at_work) && !rd(idle) && !ld16(g + waiting)); CHECK(rd(x.word) == x.FREE); u32 v = rd(x.queue); CHECK(v >> 16 == (v & 0xFFFF));
 }
-static Test t1("jobstates", states); static Test t2("jobgap", gap);
+// The same for the game without its update (1.00): the places are those of the other column of places.h, written out here once more, and a wait at the places of 1.06 is an ordinary one
+static void first(Ppu& c) {
+    const PlaceNow was = place_now; CHECK(AT(0xA3AC50) == 0xA3AC50 && AT(0xA400C8) == 0xA400C8); for (u32 i = 0; i < kPlaceCount; i++) place_now.at[i] = kPlaces[i].at[0];
+    CHECK(AT(0xA3AC50) == 0xA274E0 && AT(0xA3BD44) == 0xA285D4 && AT(0xA3D4C0) == 0xA29D50 && AT(0xA400C8) == 0xA2C958); states(c); gap(c);
+    for (u32 lr : { 0xA3AC50u, 0xA3BD44u, 0xA3D4C0u, 0xA400C8u }) {
+        Library x(c); u64 result = 0; std::atomic<int> back{ 0 }; st32(g + x.shared + 52, 0); st16(g + x.waiting(x.PPU), 1); st32(g + x.word, 0x16010000); st32(g + x.jobs(3), 1); st32(g + x.queue, 0x00330033);
+        Thread* t = thread_create("waits", 0, 0, 1000, 0x4000, true, [&](Thread& y) { Ppu& c = y.cpu; c.r[22] = x.queue; c.r[31] = x.semaphore; c.lr = lr; result = S(130, x.event, 0, 0); back = 1; }); u32 tid = t->id; thread_start(t);
+        for (int i = 0; i < 30; i++) Sleep(1); CHECK(!back); CHECK(rd(x.word) == 0x16010000 && ld16(g + x.waiting(x.PPU)) == 1 && rd(x.queue) == 0x00330033); st16(g + x.waiting(x.PPU), 0); x.release(c); CHECK(!S(44, tid, 0)); CHECK(!result);
+    }
+    place_now = was;
+}
+static Test t1("jobstates", states); static Test t2("jobgap", gap); static Test t3("jobfirst", first);

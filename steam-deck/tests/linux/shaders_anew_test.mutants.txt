@@ -1,0 +1,10 @@
+f.is_regular_file(x) && !f.is_symlink(x)|f.is_regular_file(x)
+if (!fs::remove(user() / "shaders_again", e)) return;|if (!fs::exists(user() / "shaders_again", e)) return;
+gone += fs::remove(f.path(), x);|gone++;
+return s.starts_with("TMX_LOG=")|return s.starts_with("TMX_LOX=")
+"--build_shaders=true"|"--build_shaders=no", "--word"
+fs::remove(seen, e); fprintf(stderr, "shaders: %s|fprintf(stderr, "shaders: %s
+stopped = WIFEXITED(how) && WEXITSTATUS(how) == 1; }|stopped = true; }
+kill(work, SIGTERM); waitpid(work, &code, 0); break;|waitpid(work, &code, 0); break;
+std::min(done * 100 / all, 99u)|std::min(done / all, 99u)
+return l == "french" ? fr : l == "spanish" ? es : en;|return en;

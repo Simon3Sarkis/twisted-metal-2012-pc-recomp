@@ -3,16 +3,22 @@
 // picture; and the first one since the start of the program began with nothing but zeros. The strength of its heat, a division by the distance, is infinite then, every point reads the same corner of the scene, and the whole picture behind
 // the displays has one flat colour. Here the same three things are kept in the same place, for every picture in which no ball was visible, on the game's own thread and before the next picture begins. While a ball is visible nothing is
 // written. TMX_FIREBALL=console: as the game does it, for comparing
+#include "places.h"
 #include "rt.h"
 #include <atomic>
 namespace tmx::rt {
-static const u32 kSeen = 0x190A600, kMatrix = 0x190A430, kPlace = 0x190A530, kAhead = 0x190A570;     // the most balls that any player sees (5AEADC, in every picture); then for each of up to four players 64, 16 and 16 bytes
-static const u32 kViews = 0x1A41570, kViewCount = 0x1A41514, kApp = 0xF5A498;                        // the players' cameras (6C0764, 6C0878); the program's object: its byte 25B is 1 during a film, and nothing is drawn or counted then (670DBC)
+#define kSeen AT(0x190A600)
+#define kMatrix AT(0x190A430)
+#define kPlace AT(0x190A530)
+#define kAhead AT(0x190A570)                                        // the most balls that any player sees (5AEADC, in every picture); then for each of up to four players 64, 16 and 16 bytes
+#define kViews AT(0x1A41570)
+#define kViewCount AT(0x1A41514)
+#define kApp AT(0xF5A498)                                        // the players' cameras (6C0764, 6C0878); the program's object: its byte 25B is 1 during a film, and nothing is drawn or counted then (670DBC)
 static const u32 kSize = 0x340, kOfMatrix = 0x80, kOfAhead = 0x2F0, kOfPlace = 0x310;                // of a camera, and where the three things are in it
-static bool ours(const u8* m) {                                        // only version 1.06: the two calls, and the places where the game's function keeps the three things
+static bool ours(const u8* m) {                                        // the two calls, and the places where the game's function keeps the three things
     if (const char* s = getenv("TMX_FIREBALL"); s && !strcmp(s, "console")) { log("the first picture of a ball of fire is left as the game draws it"); return false; }
-    static const u32 is[][2] = { { 0x671540, 0x4BF3D59D }, { 0x67155C, 0x4BF3D645 }, { 0x5AEB14, 0x907CA600 }, { 0x5AEF24, 0x3063A530 }, { 0x5AEF28, 0x3084A570 }, { 0x5AEF3C, 0x30AF0080 }, { 0x5AEF74, 0x3063A430 }, { 0x6C0880, 0x30841570 }, { 0x6C0770, 0x80841514 } };
-    for (auto& i : is) if (const u32 is_there = readable(i[0], 4) ? (u32)ld32(m + i[0]) : 0; is_there != i[1]) { log("balls of fire: this is not version 1.06 (%X at %X), they stay as they are", is_there, i[0]); return false; } return true;
+    const u32 is[][2] = { { AT(0x671540), WORD(0x671540) }, { AT(0x67155C), WORD(0x67155C) }, { AT(0x5AEB14), WORD(0x5AEB14) }, { AT(0x5AEF24), WORD(0x5AEF24) }, { AT(0x5AEF28), WORD(0x5AEF28) }, { AT(0x5AEF3C), WORD(0x5AEF3C) }, { AT(0x5AEF74), WORD(0x5AEF74) }, { AT(0x6C0880), WORD(0x6C0880) }, { AT(0x6C0770), WORD(0x6C0770) } };
+    for (auto& i : is) if (const u32 is_there = readable(i[0], 4) ? (u32)ld32(m + i[0]) : 0; is_there != i[1]) { log("balls of fire: this is not a version that is known (%X at %X), they stay as they are", is_there, i[0]); return false; } return true;
 }
 static float one(const u8* m, u32 at) { u32 v = (u32)ld32(m + at); float f; memcpy(&f, &v, 4); return f; }
 static bool unit(const u8* m, u32 at) { const float x = one(m, at), y = one(m, at + 4), z = one(m, at + 8), l = x * x + y * y + z * z; return l > 0.98f && l < 1.02f; }       // three numbers of length 1

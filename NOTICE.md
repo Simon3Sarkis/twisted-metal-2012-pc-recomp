@@ -1,6 +1,6 @@
 # Parts of other projects
 
-The project's own code is under the GPL-3.0 (`LICENSE`). These parts come from others and keep their licences:
+The project's own code is under the GPL-3.0 (`LICENSE`), with an additional permission for use with NVIDIA DLSS, Intel XeSS and AMD FSR (`LICENSE-ADDITIONAL-PERMISSION.txt`). These parts come from others and keep their licences:
 
 | Part | Where | Licence and its text |
 |---|---|---|

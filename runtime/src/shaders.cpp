@@ -528,7 +528,7 @@ struct FragmentTranslator {
         string start; for (u32 a = 0; a < 16; a++) if (inputs >> a & 1) { g += "vec4 f" + n(a) + ";\n"; start += "f" + n(a) + " = " + input_text(a) + ";\n"; if (straight >> a & 1) { g += "vec4 g" + n(a) + ";\n"; start += "g" + n(a) + " = f" + n(a) + " * gl_FragCoord.w;\n"; } }       // without perspective correction: the value divided by w, good enough for directions
         bool ends_early = functions.find("ended = true") != functions.npos; if (ends_early) g += "bool ended = false;\n"; if (indexed_input) g += "vec4 coordinate_at(int i) { vec4 all[10] = vec4[10](f4, f5, f6, f7, f8, f9, f10, f11, f12, f13); return i >= 0 && i < 10 ? all[i] : vec4(0.0); }\n";
         if (ends_early) for (string* t : { &main_body, &functions }) for (size_t p = 0; (p = t->find("sub", p)) != t->npos; p++) if (p >= 2 && (*t)[p - 2] == ')') { size_t e = t->find(";", p); t->insert(p, "{ "); t->insert(e + 3, " if (ended) return; }"); p = e + 3; }
-        string text = "void program() {\n" + main_body + "}\nvoid main() {\n" + start + "program();\n" + end + "}\n"; g += helpers(functions + text) + prototypes + functions + text; r.discards |= kills; r.textures = textures; r.flat_units = flat_units; r.glsl = std::move(g); r.constants = std::move(places); return r;
+        string text = "void program() {\n" + main_body + "}\nvoid main() {\n" + start + "program();\n" + end + "}\n"; g += helpers(functions + text) + prototypes + functions + text; r.discards |= kills; r.textures = textures; for (const FragmentWords& i : code) if (i.lookup()) r.components[i.unit()] |= i.bits(0, 8, 1) || i.bits(0, 30, 1) || !i.bits(0, 9, 4) ? 15 : i.bits(0, 9, 4); r.flat_units = flat_units; r.glsl = std::move(g); r.constants = std::move(places); return r;
     }
 };
 u64 fragment_raw(const State& s, std::span<const TextureKind, kTextures> kinds) {
@@ -543,6 +543,9 @@ u64 fragment_raw(const State& s, std::span<const TextureKind, kTextures> kinds) 
 template <class Shader> struct Known {
     SRWLOCK lock = SRWLOCK_INIT; std::unordered_map<u64, u64> keys; u64 last = 0; Shader shader; bool any = false;
     template <class Translate> u64 key(u64 raw, u64 seed, const Translate& translate) {
+        static thread_local struct { u64 raw, key; } near_[512]; auto& n = near_[raw >> 55]; if (n.raw == raw && n.key) return n.key; const u64 k = search(raw, seed, translate); n = { raw, k }; return k;      // what a thread asked for lately; an answer never changes
+    }
+    template <class Translate> u64 search(u64 raw, u64 seed, const Translate& translate) {
         AcquireSRWLockShared(&lock); auto i = keys.find(raw); bool found = i != keys.end(); u64 k = found ? i->second : 0; ReleaseSRWLockShared(&lock); if (found) return k;
         Shader x = translate(); Hash h(seed); h.text(x.glsl); k = h.done(); AcquireSRWLockExclusive(&lock); keys[raw] = k; last = raw; shader = std::move(x); any = true; ReleaseSRWLockExclusive(&lock); return k;
     }

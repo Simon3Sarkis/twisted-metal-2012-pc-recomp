@@ -24,10 +24,10 @@ static void strong_motion(Gpu& g, const Stages& s) {
 int main(int n, char** a) {
     setvbuf(stdout, nullptr, _IONBF, 0);
     std::vector<std::string> files, modes; bool check = false; for (int i = 1; i < n; i++) if (!strcmp(a[i], "--check")) check = true; else if (a[i][0] == '-') modes.push_back(a[i]); else files.push_back(a[i]);
-    Gpu g; g.open(check); post::Gear gear{ g.physical, g.device, {}, Gpu::upload_room, [](const char* t) { printf("%s\n", t); } }; if (!post::start(gear) || !post::resize(1280, 704)) return 2;
+    Gpu g; g.open(check); post::Gear gear{ g.physical, g.device, {}, Gpu::upload_room, [](const char* t) { printf("%s\n", t); } }; post::one_by_one = true; if (!post::start(gear) || !post::resize(1280, 704)) return 2;      // the single passes at the console's size too; the short way has only the whole chain
     auto want = [&](const char* m, bool usual = true) { for (auto& q : modes) if (q == m) return true; return modes.empty() && usual; };
     for (auto& name : files) {
-        Stages s; for (std::string r = name; !r.empty(); r = r.find('+') == r.npos ? "" : r.substr(r.find('+') + 1)) s.load(r.substr(0, r.find('+'))); printf("---- %s\n", name.c_str()); if (want("--chain") && s.has("00 before")) chain(g, s); if (want("--scales") && s.has("00 before")) scales(g, s); if (want("--lines") && name == files[0]) lines(g, s); if (want("--larger") && name == files[0]) larger(g, s); if (want("--time", false)) time_all(g, s);
+        Stages s; for (std::string r = name; !r.empty(); r = r.find('+') == r.npos ? "" : r.substr(r.find('+') + 1)) s.load(r.substr(0, r.find('+'))); printf("---- %s\n", name.c_str()); if (want("--chain") && s.has("00 before")) for (bool way : { false, true }) { post::one_by_one = way; printf("  %s\n", way ? "every pass on its own" : "the short way of the console's size"); chain(g, s); } if (want("--scales") && s.has("00 before")) scales(g, s); if (want("--lines") && name == files[0]) lines(g, s); if (want("--larger") && name == files[0]) larger(g, s); if (want("--time", false)) time_all(g, s);
         for (auto& q : modes) if (!q.rfind("--pictures=", 0)) pictures(g, s, q.substr(11)); if (!want("--passes")) continue; vkDeviceWaitIdle(g.device); post::resize(1280, 704); static post::Frame f; f = {}; const char* why = nullptr;
         if (!post::read_block(s.memory(), 1280, 704, f.block, &why)) { printf("no parameters: %s\n", why); return leave(2); } f.options.strict = true;
         auto once = [&](auto pass) { g.begin(); g.ready(f); post::begin(f); pass(); post::end(f); g.end(); };

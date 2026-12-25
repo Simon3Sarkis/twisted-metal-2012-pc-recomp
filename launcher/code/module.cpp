@@ -14,7 +14,7 @@ bool spu::holds_all(const V* v, const Need* need, u32 n) { return r.holds_all(v,
 #ifdef TMX_SPU_MFC
 void spu_command(Spu& c, u8* ls, u32 op) { r.spu_command(c, ls, op); }
 #endif
-static void take_shared() { spu_cull = (decltype(spu_cull))r.spu_cull; }      // the DLL's own copy of the header's variable
+static void take_shared() { spu_cull = (decltype(spu_cull))r.spu_cull; spu_functions(r.functions); }      // the DLL's own copies of the headers' variables
 CodeState* code_states; void code_hook(Ppu& c, u8* m, u32 at) { r.code_hook(c, m, at); }
 }
 using namespace tmx;
@@ -37,6 +37,6 @@ extern "C" __declspec(dllexport) const CodeSide* tmx_game_code(const RuntimeSide
     if (version != kSplitVersion) return nullptr; tmx_memcpy = from->memcpy; __asm__ volatile("" ::: "memory"); r = *from;      // the copy itself may be a call of memcpy (it is, from 257 bytes on)
     tmx_setjmp = r.setjmp; tmx_memset = r.memset; tmx_memcpy = r.memcpy; tmx_memmove = r.memmove; tmx_memcmp = r.memcmp; g_line = r.lines; code_states = r.states; set_code(r.code, r.code_begin, r.code_words); take_shared(); fill_variables();
 #define P(n) { n::kCode, n::kCodeCount, n::kText, n::kTextEnd, n::kEntry, n::kImports, n::kImportCount }
-    static const CodeSide side{ kSplitVersion, sizeof(Ppu), sizeof(Spu), sizeof(SpuProgram), { P(::tmx), P(libsre), P(libspurs_jq) }, kSpuList, kSpuProgramCount, set_code, spu_step }; return &side;
+    static const CodeSide side{ kSplitVersion, sizeof(Ppu), sizeof(Spu), sizeof(SpuProgram), { P(::tmx), P(libsre), P(libspurs_jq) }, kSpuList, kSpuProgramCount, set_code, spu_step, spu_functions() }; return &side;
 }
 extern "C" int tmx_dll_start(void*, unsigned, void*) { return 1; }

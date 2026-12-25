@@ -1,6 +1,7 @@
 // lv2's synchronisation: mutexes, condition variables, semaphores, reader/writer locks, event queues and ports, timers, and the light-weight
 // mutex and condition variable of the system library. Waiting threads stand in a queue of the object and are served in its order (first come or by priority);
 // what a thread waits for is handed to it, so nobody can snatch it on the way.
+#include "places.h"
 #include "rt.h"
 #pragma comment(lib, "synchronization.lib")
 
@@ -129,7 +130,7 @@ SYS(129, event_queue_destroy) {
 // may do at any time. The library then goes round once more and starts a task itself.
 //   queue: +0 its lock (served << 16 | next number), +48 what is shared, +100 kinds of jobs that SPU tasks do (the first ones), +120 1 = tasks are started when needed, +148 a semaphore for each kind, +240 all kinds
 //   shared: +52 tasks counted, +976 waiting threads of each kind (16 bits), +1024 a ring of jobs for each kind (20 bytes; +16 how many lie in it)        semaphore: +4 where its word is: port << 24 | waiting << 16 | free
-static bool asks_for_job(const Ppu& c) { for (u32 x : { 0xA3AC50u, 0xA3BD44u, 0xA3D4C0u, 0xA400C8u }) if ((u32)c.lr == x) return true; return false; }   // the wait for a semaphore (A40F80), called where the library hands out jobs
+static bool asks_for_job(const Ppu& c) { for (u32 x : { AT(0xA3AC50), AT(0xA3BD44), AT(0xA3D4C0), AT(0xA400C8) }) if ((u32)c.lr == x) return true; return false; }   // the wait for a semaphore (A40F80), called where the library hands out jobs
 static bool job_left_behind(Ppu& c, u8* m) {
     static std::atomic<u32> times; u32 queue = (u32)c.r[22], semaphore = (u32)c.r[31], shared = (u32)ld32(m + queue + 48), tasks = (u32)ld32(m + queue + 100), kinds = (u32)ld32(m + queue + 240), kind = 0;
     if (tasks > 40 || kinds > 40 || ld32(m + queue + 120) != 1) return false; while (kind < kinds && (u32)ld32(m + queue + 148 + 4 * kind) != semaphore) kind++; if (kind == kinds) return false;

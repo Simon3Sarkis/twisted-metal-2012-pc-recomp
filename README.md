@@ -1,46 +1,90 @@
 # Twisted Metal (2012): PC port
 
-A huge thanks to [K2XPC](https://github.com/dodoflump/K2XPC) project, couldn't been possible without the idea of using a native renderer. 
+A huge thanks to the [K2XPC](https://github.com/dodoflump/K2XPC) project. This couldn't have been possible without the idea of using a native renderer.
 
 A native Windows port of Twisted Metal (Eat Sleep Play / Sony, 2012, PlayStation 3), made by static recompilation.
 The game's program is translated into C++ and compiled on your own PC, from your own copy of the game.
 It is not an emulator, and it is not based on ps3recomp, RPCS3 or another port: the translators for the main processor
 (PPU) and the helper processors (SPU), the system layer and the Vulkan renderer were written for this project.
 
-**Work in progress.** There are no releases or downloads yet.
+> **Looking for the port to play?** Have a look at [Calypso](https://github.com/TheEvilMF/Calypso) first. It is made by a friend, and it is
+> the one I recommend: it has online play, a paint shop, new cars and more. This repository is a second, independent port. I had already
+> done a lot of work on it, so I'm releasing it as another option.
+
+**Version 1.0.0.** Downloads are on the [releases page](https://github.com/Simon3Sarkis/twisted-metal-2012-pc-recomp/releases).
 
 ## Bring your own game
 
-**No game files are in this repository**, no code generated from them, no system software and no keys. (The one exception: 16 bytes in
-`runtime/src/files.cpp` that mend a known fault in some copies of the disc.) You need:
+**No game files are in this repository**, no code generated from them, no system software and no keys. (The exceptions: 16 bytes in
+`runtime/src/files.cpp` that mend a known fault in some copies of the disc, and single instruction words in the patch lists, to check the right place.) You need:
 
 - your own copy of the disc, US edition BCUS98106, as a folder or a decrypted `.iso`
-- update 1.06 of the game
-- your own [RPCS3](https://rpcs3.net) with the PlayStation 3 system software 4.92. It decrypts your copy once; the game does not run in it
+- your own [RPCS3](https://rpcs3.net), as it is downloaded or installed, and the PlayStation 3 system software from playstation.com. RPCS3
+  decrypts your copy once; the game does not run in it. The setup can get both from their makers when you press a button
+- optional: update 1.06 of the game
+
+Put everything into one folder, start `Twisted Metal.exe`, press INSTALL. The guide with pictures (PDF, in English, French and Spanish) lies
+in the download. Nothing goes to the internet unless you press a button that says so.
 
 ## What works
 
-Tested mostly by scripts, on one PC (Ryzen 9 9950X3D, RTX 4090):
-
-- One program. At the first start a small setup window takes your copy, translates and compiles it; after that the game opens at once
-- Story, bosses, challenge matches, training, two to four players on one screen, saving, films, trophies
-- Frame rate limits from 30 to 144, the display's own rate, or unlocked
-- 16:9 to 32:9, up to 4K, supersampling, the picture effects on the graphics card
-- Settings in the game's own menus; keyboard, mouse, and Xbox, PlayStation and Switch
-  controllers (written for all of them, not yet tried with every kind)
+- **Setup:** one folder, one button. It finds everything by itself, usually takes 5 to 15 minutes, updates older versions, repairs damaged files
+- **The game:** story, bosses, challenge matches, training, two to four players on one screen, saving, films, trophies. Saved games from RPCS3 can
+  be taken over
+- **Frame rate:** 30 to 144, the display's own rate, or unlocked. The car drives, brakes, jumps and shoots the same at every rate that was
+  measured (30, 60, 144)
+- **Picture:** 16:9 to 32:9, up to 4K, internal resolution from 25 to 200 %, draw distance up to 200 %, effects on the graphics card
+- **Upscaling:** AMD FSR 3 is built in. NVIDIA DLSS, Intel XeSS and AMD FSR 4 (Beta) are optional downloads from their makers, inside the game
+- **HDR** with a small calibration window, and a page of colour settings that also works without HDR
+- **Photo mode:** F3 or the pause menu. The match stands still, the camera flies anywhere, with depth of field, colours and pictures up to 8K
+- **Skipping:** hold the button for a second in any film; "Skip intro" goes straight to the main menu
+- **Trophies** with messages in the game and a page of their own; the names and pictures come from your copy. 27 of 40 can be earned: the others, and
+  with them the platinum, need Sony's old servers
+- **Settings** in the game's own menus, nearly all of them at once, with APPLY; and outside the game in *Twisted Metal Configuration*
+- **Controllers:** Xbox, PlayStation, Nintendo, 8BitDo and many others; an unknown one can be taught. Keyboard and mouse, also in the menus.
+  Adaptive triggers on the DualSense, trigger vibration on Xbox One controllers and newer
+- **Sound:** choice of the output, night mode
 - No shader stutter: the shaders are prepared in advance
+
+Played and tested on one PC (Ryzen 9 9950X3D, RTX 4090), much of it by an automatic player and by scripts.
+
+## How some parts were made
+
+This is not clean-room work. The picture effects (`runtime/src/effects_*.cpp`, `runtime/src/shaders/post_*`), the work on vertices and
+particles (`effects_geometry.cpp`) and functions of the sound engine (`effects_sound.cpp`) were rewritten for the PC after studying the game's own programs, and the patch lists come from reading
+the game. They do the same arithmetic in the same order; none of the program's code is copied, and the sound's tables are read from
+your own copy.
 
 ## Known problems
 
-- Short gaps in the sound in big fights
-- Uneven motion when the frame rate goes up and down above about 120
-- Turbo by double tap was reported not to work; being looked into
-- Above 30 FPS the computer's cars probably hurt you more than on the console
-- Update 1.06 and system software 4.92 are still required exactly; that will be relaxed
-- Only NVIDIA cards were tested on a PC. No online play
+- Only tested with an NVIDIA card. In a PC, AMD and Intel cards are untested, and FSR 4 has never run: **reports are very welcome**
+  (PC SETTINGS, SYSTEM, SAVE A REPORT writes one file without your name and folders, and sends nothing)
+- The controllers were mostly tested as pretended ones, not with every real kind
+- Photo mode: in one machine room of the rooftops arena a wall is missing when your car is not in it
+- When the game stalls for a longer moment (80 ms and more), the sound can have a short gap
+- Stereo only, no 5.1
+- Above 30 FPS the computer's cars may hurt you more than on the console (not measured)
+- Very rarely an explosion has a straight edge
+- No online play. Only the US disc (BCUS98106)
 
-A native version for the Steam Deck runs at 30 FPS; `steam-deck/` holds its changes, without some parts that are not ready
-to be shown. It can't be built from this repository alone yet.
+## Steam Deck
+
+There is a native version; its source is in `steam-deck/`. It is made on your PC from your own copy and then copied to the Deck.
+Two arenas were measured at 60 FPS; the heaviest one makes 48 to 56 with many cars. With the internal resolution at 75 % it is faster and uses less power.
+It has the setup, the settings, the draw distance, night mode and the choice of the sound output. HDR, the photo mode, skipping and the trophy page are only in
+the Windows version for now. It needs your copy with update 1.06 or as it is on the disc (1.00), not 1.01 to 1.05.
+
+## RecompLauncher
+
+The Windows release is made for [RecompLauncher](https://recomplauncher.com): `recomplauncher.json` lies in it beside the program. Easy Setup asks for three things:
+
+1. **The game**: your own disc, USA edition BCUS98106, as a decrypted `.iso` or a folder with `PS3_GAME`.
+2. **Update 1.06** (may be left out): the folder with its five packages, or RPCS3's folder if it is installed there.
+3. **Your RPCS3** (`rpcs3.exe`) with the PS3 system software in it, to decrypt the game once. Or a folder with the decrypted files.
+
+It then translates and compiles the game from your copy, which takes from a minute to a quarter of an hour. After that, Play starts the game directly. The settings are on the game's page and in the game. Everything the port writes stays in the game's folder (`recompdata`); it makes no shortcuts and does not update itself. **Set Up Again** adds the update later and repairs damaged files; saved games stay.
+
+The port is not in the launcher's catalog yet. Until then: unpack the release, then in RecompLauncher Settings > Developers > Developer tools > Add a build, and choose the folder.
 
 ## Where things are
 
@@ -48,10 +92,10 @@ to be shown. It can't be built from this repository alone yet.
 |---|---|
 | `tools/` | the translators for PPU and SPU code, scanners, build scripts, the list of changes that free the frame rate |
 | `runtime/` | system layer, SPU runtime, sound, input, Vulkan renderer, the port's own menus |
-| `launcher/` | setup window, overlay, packaging |
+| `launcher/` | setup, Twisted Metal Configuration, performance display, guide, packaging |
 | `tests/` | tests, most of them with planted mistakes that they have to notice |
 | `docs/` | `TECHNICAL.md` (commands, files, two rare freezes and their cures), `frame.md` (how a picture is made) |
-| `steam-deck/` | changes for Linux, unfinished |
+| `steam-deck/` | the source of the native Steam Deck version |
 
 ## Building
 
@@ -77,6 +121,6 @@ console's buttons) and the test of the button texts.
 "Twisted Metal" and "PlayStation" are trademarks of Sony Interactive Entertainment. This project has nothing to do with Sony and is not
 approved by it.
 
-License: GPL-3.0 for the project's own code (see [LICENSE](LICENSE)). Parts of other projects keep their own licences, see [NOTICE.md](NOTICE.md).
+License: GPL-3.0 for the project's own code (see [LICENSE](LICENSE)), with an [additional permission](LICENSE-ADDITIONAL-PERMISSION.txt) for use with NVIDIA DLSS, Intel XeSS and AMD FSR. Parts of other projects keep their own licences, see [NOTICE.md](NOTICE.md).
 
 Written with [Claude Code](https://claude.com/claude-code).

@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 P = Path(__file__).resolve().parents[2]; H = Path(__file__).resolve().parent; R = P / 'runtime/src'; T = H / 'effects_a'; O = P / 'build/tests/effects_a'; M = Path(os.environ.get('TMX_MATCH', P / 'build/capture/match')); V = Path(os.environ.get('TMX_SPLIT', P / 'build/capture/split')); O.mkdir(parents=True, exist_ok=True)
 CL = r'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\Llvm\x64\bin\clang-cl.exe'; FLAGS = '-nologo -std:c++20 -O2 -EHsc -arch:AVX2 -W3 -D_CRT_SECURE_NO_WARNINGS -Wno-unused-function'.split()
-MINE = 'bright edges_blend edges_find light marks motion smooth smooth_find soft_blur soft_down soft_mix tiles tone'.split()
+MINE = 'photo_soft bright edges_blend edges_find light marks motion smooth smooth_find soft_blur soft_down soft_mix tiles tone one_blend one_blur one_final one_first one_half one_light one_marks one_mix one_motion one_occlusion one_runs one_shade one_soft one_velocity'.split()
 def header(to):                                                        # as shaders/make.py, but passes_block.h lies one folder higher: C++ reads it too
     def one(n):
         o = O / f'post_{n}.spv'; c = [['C:/msys64/ucrt64/bin/glslang.exe', '-V', '--target-env', 'vulkan1.3', '-Os', f'-I{R}', R / f'shaders/post_{n}.comp', '-o', o], ['C:/msys64/ucrt64/bin/spirv-val.exe', '--target-env', 'vulkan1.3', o]]
@@ -35,11 +35,11 @@ def main(a):
     check = ['--check'] * ('--check' in a); what = [x for x in a if x[0] != '-'] or ['console', 'lines', 'larger', 'game', *['split'] * V.exists()]; bad = 0
     if 'split' not in what and len(a) == ('--check' in a): print(f'two, three and four players are left out: no recordings in {V}')
     modes = [m for w, ms in dict(console=['--passes', '--chain'], scales=['--scales'], lines=['--lines'], larger=['--larger'], time=['--time']).items() if w in what for m in ms]
-    if modes: e = build('passes_test', [T / 'passes_test.cpp', T / 'native24.cpp', *[R / f'{n}.cpp' for n in ('passes', 'passes_a', 'passes_b', 'vk')]]); bad += run(e, *modes, *[stages(f, p, n) for f, p, n in (('picture0.jobs', '#1', 'm01'), ('picture0.jobs', '#0', 'm00'), ('picture1.jobs', '#0', 'm10'))], *check) != 0
-    if 'game' in what or 'split' in what: (O / 'store').mkdir(exist_ok=True); game = build('game_test', [T / 'game_test.cpp', *[R / f'{n}.cpp' for n in 'rsx pipes programs surfaces direct shelf shaders decode vk state passes passes_a passes_b post_game'.split() if (R / f'{n}.cpp').exists()]])
+    if modes: e = build('passes_test', [T / 'passes_test.cpp', T / 'native24.cpp', *[R / f'{n}.cpp' for n in ('passes', 'passes_a', 'passes_b', 'passes_up', 'vk')]]); bad += run(e, *modes, *[stages(f, p, n) for f, p, n in (('picture0.jobs', '#1', 'm01'), ('picture0.jobs', '#0', 'm00'), ('picture1.jobs', '#0', 'm10'))], *check) != 0
+    if 'game' in what or 'split' in what: (O / 'store').mkdir(exist_ok=True); game = build('game_test', [T / 'game_test.cpp', *[R / f'{n}.cpp' for n in 'rsx mirror pipes programs surfaces direct shelf shaders decode vk state passes passes_a passes_b passes_up post_game upscale'.split() if (R / f'{n}.cpp').exists()]])
     if 'game' in what: bad += run(game, M / 'frames/frame01651.tmxf', stages('picture0.jobs', '#2', 'm02'), '--fit', *check) != 0
     if 'split' in what:
-        e = build('split_test', [T / 'split_test.cpp', *[R / f'{n}.cpp' for n in ('passes', 'passes_a', 'passes_b', 'vk')]]); players = [V / f'p{n}' for n in (2, 3, 4) if (V / f'p{n}.stages').exists()]; bad += run(e, *[f'{p}.stages' for p in players], *check) != 0
+        e = build('split_test', [T / 'split_test.cpp', *[R / f'{n}.cpp' for n in ('passes', 'passes_a', 'passes_b', 'passes_up', 'vk')]]); players = [V / f'p{n}' for n in (2, 3, 4) if (V / f'p{n}.stages').exists()]; bad += run(e, *[f'{p}.stages' for p in players], *check) != 0
         for p in players: bad += run(game, f'{p}.tmxf', f'{p}.stages', *check) != 0
     print('all right' if not bad else 'WRONG'); return bad
 if __name__ == '__main__': sys.exit(main(sys.argv[1:]))

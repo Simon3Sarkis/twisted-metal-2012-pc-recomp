@@ -1,0 +1,12 @@
+65EF5C 480293F5 first TEST ; tests look at the game's memory once a picture
+1CFB88 F821FF61 first TEST ; which vehicles are updated
+96710 F821FD41 first TEST ; the camera
+1F7EC8 F821FF51 first TEST ; weapons in flight
+3CB14C A0BF6A68 first TEST ; textures: files are read from the next picture on
+3CB1DC 38800005 first TEST ; the same
+3CB990 40820010 first TEST ; textures: is the chip's queue past it?
+63F8F0 EC420828 first TEST ; who smooths what: a target that is an angle or a length per picture
+63F940 EC420828 first TEST ; who smooths what: a target that is an angle or a length per picture
+63F9C0 F821FF61 first TEST ; the same, by the time of the picture
+1E8C30 C3840018 first TEST ; who calls: shots
+634820 80A4FE60 first TEST ; who calls: their sound

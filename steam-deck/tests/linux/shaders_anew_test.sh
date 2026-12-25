@@ -1,0 +1,22 @@
+#!/bin/bash
+# shaders_anew_test.sh [--mutants]   (Linux or WSL, in the tree) "prepare shaders again"; --mutants plants mistakes in runtime/linux/shaders_anew.cpp, each must be noticed
+cd "$(dirname "$(readlink -f "$0")")/../.." || exit 1; T=$(mktemp -d); trap 'rm -r "$T"' EXIT; C="${CXX:-/usr/lib/llvm-20/bin/clang++}"; unset DISPLAY WAYLAND_DISPLAY; ulimit -c 0
+one() { "$C" -std=c++20 -O1 -g1 -fms-extensions -stdlib=libc++ -static-libstdc++ -march=haswell -w -Dfprintf=fprintf -Iruntime/linux/include -Iruntime/include -Iruntime/src "$1/runtime/linux/shaders_anew.cpp" tests/linux/shaders_anew_test.cpp -Wl,--unresolved-symbols=ignore-all /usr/lib/llvm-20/lib/libc++abi.a -lpthread -o "$1/t" 2> "$1/err" || { echo "does not build"; grep -E "error|undefined" "$1/err" | cut -c1-200 | head -6; return 2; }; checks "$1"; }
+copy() { mkdir -p "$1/runtime/linux"; ln -s "$PWD/runtime/linux/include" "$1/runtime/linux/"; ln -s "$PWD/runtime/include" "$PWD/runtime/src" "$1/runtime/"; cp runtime/linux/shaders_anew.cpp runtime/linux/host.h "$1/runtime/linux/"; }
+play() { d=$1; shift; mkdir -p "$d/user" "$d/store/inner" "$d/else"; echo x > "$d/store/old1"; echo x > "$d/store/old2"; echo x > "$d/store/inner/kept"; echo x > "$d/else/kept"; ln -s "$d/else/kept" "$d/store/link"; env TMX_USER="$d/user" TMX_LOG="$d/user/log.txt" TMX_SHADER_STORE="$d/store" LIFE="$d/life" "$@" timeout -k 1 8 bash -c '[ -n "$ANEW" ] && echo 1 > "$TMX_USER/shaders_again"; echo $$ > "$TMX_USER/../pid"; exec "$0" --word' "$P/t" > "$d/out" 2>&1; }
+right() { if eval "$2"; then echo "  right: $1"; else echo "  WRONG: $1"; bad=1; fi; }
+checks() { P=$1; bad=0; A=$1/a; B=$1/b
+  play "$A"; right "without the wish the game starts, and the shaders stay" '[ $(grep -c . "$A/life") = 1 ] && grep -q "^start.*files=2 old=2" "$A/life"'
+  play "$B" ANEW=1; right "asked for: the old ones go, the new ones are there before the game starts" 'grep -q "^start.*files=3 old=0" "$B/life"'; right "folders and what lies behind a link stay" '[ -f "$B/store/inner/kept" ] && [ -f "$B/else/kept" ] && [ -L "$B/store/link" ]'; right "only once" '[ $(grep -c ^step "$B/life") = 1 ] && [ $(grep -c ^start "$B/life") = 1 ] && [ ! -e "$B/user/shaders_again" ] && [ ! -e "$B/user/shaders_made.txt" ]'
+  right "the game starts in the same process, with its words and its own log" '[ "pid=$(cat "$B/pid")" = "$(grep ^start "$B/life" | grep -o "pid=[0-9]*")" ] && grep -q "^start.*args=--word log=.*/user/log.txt" "$B/life"'; right "nothing of the step stays open" '[ "$(sed -n "s/^start.*open=//p" "$B/life")" -le "$(sed -n "s/^start.*open=//p" "$A/life")" ] 2> /dev/null'
+  mkdir "$P/bin"; printf '#!/bin/bash\ncase $MODE in close) sleep 0.6; exit 1;; broken) exit 255;; esac; echo "$@" > "$LIFE.args"; cat > "$LIFE.shown"\n' > "$P/bin/zenity"; chmod +x "$P/bin/zenity"; for m in works close broken; do play "$P/z$m" PATH="$P/bin:$PATH" DISPLAY=:77 MODE=$m SLOW=1 ANEW=1 TMX_LANGUAGE=french; done
+  right "a window shows how far it is, in the player's language" 'grep -q "^66$" "$P/zworks/life.shown" && grep -q "Préparation des shaders: 2 / 3   environ 1 s   (B : jouer maintenant)" "$P/zworks/life.shown" && grep -q "cancel-label=Jouer maintenant" "$P/zworks/life.args" && grep -q "^start.*files=3 old=0" "$P/zworks/life"'
+  right "closed by the player: the game starts at once, what is made stays" 'grep -qE "^start.*files=[12] old=0" "$P/zclose/life"'; right "a window that does not work stops nothing" 'grep -q "^start.*files=3 old=0" "$P/zbroken/life"'
+  right "the step has a log of its own" 'grep -q "step log=.*shaders_log.txt" "$B/life"'; [ $bad = 0 ] && echo "all right" || { echo "NOT RIGHT"; return 1; }; }
+copy "$T/a"; one "$T/a"; r=$?; [ -n "$SHOW" ] && cat "$T"/a/?/life; [ "$1" = --mutants ] && [ $r = 0 ] || exit $r; n=0; ok=0
+while IFS='|' read -r from to; do [ -z "$from" ] && continue; n=$((n+1)); D="$T/m$n"; copy "$D"; FROM="$from" TO="$to" python3 - "$D/runtime/linux/shaders_anew.cpp" <<'P' || { echo "NOT THERE ONCE: $from"; continue; }
+import os, sys
+p = sys.argv[1]; s = open(p, encoding='utf8').read(); a = os.environ['FROM']; sys.exit(1) if s.count(a) != 1 else open(p, 'w', encoding='utf8').write(s.replace(a, os.environ['TO']))
+P
+one "$D" > "$D/said"; q=$?; if [ $q = 0 ]; then echo "NOT NOTICED: $from -> $to"; elif [ $q = 2 ]; then echo "does not build: $from"; else ok=$((ok+1)); fi; done < tests/linux/shaders_anew_test.mutants.txt
+echo "$ok of $n mistakes noticed"; [ $ok = $n ]

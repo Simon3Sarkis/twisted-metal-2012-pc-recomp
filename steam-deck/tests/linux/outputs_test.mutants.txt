@@ -1,0 +1,14 @@
+sound_devices.inl|k = one + more; name = s + more;|break;
+sound_devices.inl|if (k == "auto") k = "auto (1)";|
+sound_devices.inl|if (std::exchange(begun, true) && all != before) sound_device_changes++;|if (std::exchange(begun, true) && all != before && !before.empty()) sound_device_changes++;
+sound_devices.inl|failed = false; turn++; log("sound: the chosen device is there again");|log("sound: the chosen device is there again");
+sound_devices.inl|if (failed) id = 0;|
+sound_devices.inl|"the player has chosen a device"); SetEvent(news());|"the player has chosen a device");
+sound_devices.inl|the usual one is used"); SetEvent(news());|the usual one is used");
+sound_device.inl|if (stream) { sound_device_plays(SDL_GetAudioDeviceName(SDL_GetAudioStreamDevice(stream))); continue; }|if (stream) continue;
+sound_device.inl|now.id != as.id|false
+sound_device.inl|SDL_DestroyAudioStream(stream); stream|stream
+sound_device.inl|told = true; if (now.id) sound_device_failed(); continue; }|told = true; continue; }
+sound_device.inl|speak(device.frames.data(), device.mixed.data(), want, n, (const float(*)[SOUND_CHANNELS])device.gain.data());|memcpy(device.mixed.data(), device.frames.data(), want * n * 4);
+sound_device.inl|bridge.patient();|
+sound_device.inl|stream = nullptr; loud = 0;|stream = nullptr;

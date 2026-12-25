@@ -32,9 +32,12 @@ layout(set = 0, binding = 12, std140) uniform Block {
     vec4 samples[256];    // 33: 00F5A770: dx, dy (as floats), dz, thin; index (y & 3) * 64 + k * 4 + (x & 3), the + 2 of the row is NOT in here
     vec4 matrices[512];   // 23: 0195C2B0: 128 x four rows as they stand in memory
     vec4 curve[256];      // 34: 0194CA00: 4096 bytes, entry i = byte i & 3 of the bits (floatBitsToUint) of number i / 4, lowest byte first
+#if defined(__cplusplus) || defined(LOOK)      // only post_look.comp knows of it: the other shaders stay as they are
+    vec4 look[6];         // post_look.comp: 0, 1 the colours (colour.h), 2, 3 the photo mode (photo_look.glsl), 4: where white goes, black level, 1 with a photo look, 0; 5: light above white: how much, colour, from where, fire (hdr.h)
+#endif
 #ifdef __cplusplus
 };
-static_assert(sizeof(Block) == 16 * (36 + 256 + 512 + 256));
+static_assert(sizeof(Block) == 16 * (36 + 256 + 512 + 256 + 6));
 #else
 };
 #endif

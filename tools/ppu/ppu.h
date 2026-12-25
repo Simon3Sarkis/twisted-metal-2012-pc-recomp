@@ -36,9 +36,10 @@ struct Function {
     std::vector<u32> code;                            // reachable instructions, ascending
     std::set<u32> labels;                             // targets of jumps inside
 };
-struct Patch { u32 old, word; std::string group; int kind; char rule, file; u32 reg; };          // kind 0: `word` instead of `old`; 1: call the runtime first; 2: call the runtime instead; 3: change register `reg` after the instruction by the rule `rule`; 4: run it only when a new 1/30 s has begun; 5: a call of the smoothing helper, its share and least step are changed first
+struct Patch { u32 old, word; std::string group; int kind; char rule, file; u32 reg, name; };          // kind 0: `word` instead of `old`; 1: call the runtime first; 2: call the runtime instead; 3: change register `reg` after the instruction by the rule `rule`; 4: run it only when a new 1/30 s has begun; 5: a call of the smoothing helper, its share and least step are changed first. name: how the runtime knows the place, its address in 1.06
 struct Program {
     Image im;
+    std::set<u32> hooks;                              // functions that the runtime may take over (hooks.h, or the `hook` lines of the file with the changes)
     std::map<u32, Patch> patches; std::map<u32, u32> marks;   // changes of the game that an option turns on (patches.txt); places that count how often they run (tests)
     std::map<u32, Table> tables;                      // by address of the bctr
     std::vector<u32> loose;                           // bctr without a table: tail call through a pointer

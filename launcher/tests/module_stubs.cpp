@@ -16,13 +16,14 @@ struct Big { u8 b[3000]; }; static Big one, two;
 #define OUT extern "C" __declspec(dllexport)
 OUT u32 side_size() { return sizeof(RuntimeSide); }
 // The runtime's half as parts.cpp fills it, written word by word, because this file has no working memcpy either before the call. named: getenv, memset, memcpy, memmove, memcmp, exp2f, log2f; other: for everything else
+static void* rest;
 OUT void side_fill(void* at, void* const* named, void* other, void** code, void* states) {
-    for (u32 i = 0; i < sizeof(RuntimeSide) / 8; i++) ((void* volatile*)at)[i] = other;
+    for (u32 i = 0; i < sizeof(RuntimeSide) / 8; i++) ((void* volatile*)at)[i] = other; rest = other;
     RuntimeSide& r = *(RuntimeSide*)at; r.getenv = (char* (*)(const char*))named[0]; r.memset = named[1]; r.memcpy = named[2]; r.memmove = named[3]; r.memcmp = named[4]; r.exp2f = (f32 (*)(f32))named[5]; r.log2f = (f32 (*)(f32))named[6]; r.code = (Fn**)code; r.code_begin = 0x10000; r.code_words = 2; r.states = (CodeState*)states;
 }
 __declspec(noinline) static u32 deep(u32 x) { volatile u8 a[20000]; for (u32 i = 0; i < sizeof a; i += 4000) a[i] = (u8)x; return a[16000]; }      // more than a page of locals: __chkstk
 // after the call: what compiled code asks the C library for, and that the runtime's values have arrived. 0: all right, else the number of the first that is wrong
 OUT u32 inside(void* const* code, void* states) {
     volatile u32 n = sizeof one.b; memset(&one, 7, n); two = one; if (two.b[2999] != 7) return 1; if (memcmp(&one, &two, n)) return 2; two.b[5] = 9; if (!memcmp(&one, &two, n)) return 3; memmove(two.b + 1, two.b, n - 1); if (two.b[6] != 9 || two.b[2999] != 7) return 4;
-    if (deep(n) != (u8)n) return 5; volatile float x = 3; if (exp2f(x) != 8 || log2f(8) != 3) return 6; if ((void* const*)g_code != code || g_code_begin != 0x10000 || g_code_words != 2) return 7; if ((void*)code_states != states) return 8; return 0;
+    if (deep(n) != (u8)n) return 5; volatile float x = 3; if (exp2f(x) != 8 || log2f(8) != 3) return 6; if ((void* const*)g_code != code || g_code_begin != 0x10000 || g_code_words != 2) return 7; if ((void*)code_states != states) return 8; if ((void*)spu_subbands != rest || (void*)spu_neighbours != rest || (void*)spu_clear != rest || !rest) return 9; return 0;
 }

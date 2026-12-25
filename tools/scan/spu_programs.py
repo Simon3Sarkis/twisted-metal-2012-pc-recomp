@@ -1,10 +1,13 @@
 """Extracts every SPU program of an EBOOT: python -I tools/scan/spu_programs.py exe/v106/EBOOT.elf OUTDIR
 
 Three kinds: ELF files, SPURS jobs (raw images with a JOBCRT header at +0x30 and an info block at the end), and what is left over
-where SPU returns (bi $0) stand outside both. Writes the images and index.json."""
+where SPU returns (bi $0) stand outside both. Writes the images and index.json.
+The other versions hold the same programs, byte for byte, only somewhere lower. They get the names and places of 1.06, so that everything behind this is the same for all; the runtime takes the difference off again (places.cpp)."""
 import json, re, struct, sys
 from pathlib import Path
 d = open(sys.argv[1], 'rb').read(); out = Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True); W = lambda o: struct.unpack('>I', d[o:o + 4])[0]
+entry = struct.unpack('>Q', d[24:32])[0]; up = 0xD5AD00 - (d.index(b'JOBCRT Ver13') - 0x30)      # where the first job lies in 1.06, less where it lies here
+so, sn = struct.unpack('>Q', d[40:48])[0], struct.unpack('>H', d[60:62])[0]; text_end = max(x[3] + x[5] for x in (struct.unpack('>IIQQQQ', d[so + 64 * i:so + 64 * i + 40]) for i in range(sn)) if x[2] & 4)
 po, = struct.unpack('>Q', d[32:40]); seg = [struct.unpack('>IIQQQQQQ', d[po + 56 * i:po + 56 * i + 56]) for i in range(struct.unpack('>H', d[56:58])[0])]
 def va(o): return next((s[3] + o - s[2] for s in seg if s[0] == 1 and s[5] and s[2] <= o < s[2] + s[5]), None)
 progs = []
@@ -26,19 +29,19 @@ for m in re.finditer(rb'JOBCRT Ver13', d):
 last = max((p for p in progs if p['kind'] == 'elf'), key=lambda p: p['file']); lo = last['file'] + last['size']; hi = seg[0][5]
 to = sorted({W(o) for o in range(seg[1][2], seg[1][2] + seg[1][5], 4) if seg[0][3] + lo <= W(o) < seg[0][3] + hi})
 note = next(s for s in seg if s[0] == 0x60000001)[2]                       # the next thing after it
-if len(to) != 1: sys.exit(f'{len(to)} pointers behind the last ELF, expected the policy module only')
+if not to or entry == 0xF13170 and len(to) != 1: sys.exit(f'{len(to)} pointers behind the last ELF, expected the policy module only')      # the others have numbers that look like pointers into the middle of it
 o = to[0] - seg[0][3]; progs.append(dict(kind='policy', file=o, va=to[0], size=note - o))
 progs.sort(key=lambda p: p['file'])
 for a, b in zip(progs, progs[1:]):
     if a['file'] + a['size'] > b['file']: sys.exit(f"{a['file']:X} and {b['file']:X} overlap")
 inside = lambda o: any(p['file'] <= o < p['file'] + p['size'] for p in progs)
-left = [o for o in range(seg[1][2], seg[1][2] + seg[1][5], 4) if W(o) == 0x35000000 and not inside(o)] + [o for o in range(0xC8E89C - 0x10000, seg[0][5], 4) if W(o) == 0x35000000 and not inside(o)]
+left = [o for o in range(seg[1][2], seg[1][2] + seg[1][5], 4) if W(o) == 0x35000000 and not inside(o)] + [o for o in range(text_end - 0x10000, seg[0][5], 4) if W(o) == 0x35000000 and not inside(o)]
 groups = []
 for o in sorted(set(left)):
     if groups and o - groups[-1][-1] < 0x2000 and not any(groups[-1][-1] < p['file'] < o for p in progs): groups[-1].append(o)
     else: groups.append([o])
 for k, p in enumerate(progs):
-    p['image'] = f"{k:02}_{p['kind']}_{p['file']:X}.{'elf' if p['kind'] == 'elf' else 'bin'}"; (out / p['image']).write_bytes(d[p['file']:p['file'] + p['size']])
+    b = d[p['file']:p['file'] + p['size']]; p['file'] += up; p['va'] += up; p['image'] = f"{k:02}_{p['kind']}_{p['file']:X}.{'elf' if p['kind'] == 'elf' else 'bin'}"; (out / p['image']).write_bytes(b)
 json.dump(dict(programs=progs, returns_outside=[dict(first=g[0], last=g[-1], count=len(g)) for g in groups]), open(out / 'index.json', 'w'), indent=1)
 print(f"{len(progs)} programs: {sum(p['kind'] == 'elf' for p in progs)} ELFs, {sum(p['kind'] == 'job' for p in progs)} jobs, {sum(p['kind'] == 'policy' for p in progs)} policy module, {sum(p['size'] for p in progs if p['kind'] == 'job'):,} bytes of jobs")
 print('returns outside:', [(hex(g[0]), hex(g[-1]), len(g)) for g in groups])

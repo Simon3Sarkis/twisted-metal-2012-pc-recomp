@@ -6,6 +6,7 @@
 // An `inline` variable of a header exists twice, once on each side; what both have to see is handed over below (lines, code, spu_cull).
 #pragma once
 #include <tmx/spu.h>
+#include <tmx/spu_functions.h>
 inline void* spu_cull;                                                // stands in while spu.h has none: a name of tmx is found before this one
 namespace tmx {
 struct CodeEntry { u32 at; Fn* f; }; struct ImportEntry { const char* library; u32 nid, slot; };
@@ -15,6 +16,7 @@ struct RuntimeSide {                                                  // what tr
     bool (*store_conditional)(Ppu&, u8*, u32, u64, u32); void* (*jump_buffer)(Ppu&, u32); void (*long_jump)(Ppu&, u32);
     void (*spu_bad)(Spu&, u32, const char*); u32 (*spu_channel_count)(Spu&, u8*, u32); bool (*spu_event_due)(Spu&, bool); u32 (*spu_read_channel)(Spu&, u8*, u32); u32 (*spu_stop)(Spu&, u8*, u32, u32); void (*spu_write_channel)(Spu&, u8*, u32, u32);
     u32 (*spu_call_outside)(Spu&, u8*, u32, u32); u32 (*spu_odd)(Spu&, u8*, u32); u32 (*spu_interrupt)(Spu&, u32, bool); bool (*holds_all)(const V*, const spu::Need*, u32); void* spu_cull;      // spu_run.cpp, and the native loop of program 01
+    SpuFunctions functions;                                           // native versions of functions of the sound engine and of the geometry program
 #ifdef TMX_SPU_MFC
     void (*spu_command)(Spu&, u8*, u32);
 #endif
@@ -23,8 +25,8 @@ struct RuntimeSide {                                                  // what tr
 };
 struct CodeSide {
     u32 version, ppu_size, spu_size, program_size; Part parts[3]; const SpuProgram* const* spu_list; u32 spu_count; void (*set_code)(Fn**, u32, u32);
-    u32 (*spu_step)(Spu&, u8*, u32);
+    u32 (*spu_step)(Spu&, u8*, u32); SpuFunctions functions;          // as they arrived, for split_test
 };
-constexpr u32 kSplitVersion = 6;
+constexpr u32 kSplitVersion = 8;
 const Part& part(u32 i);                                              // for the runtime, in both ways of building it
 }

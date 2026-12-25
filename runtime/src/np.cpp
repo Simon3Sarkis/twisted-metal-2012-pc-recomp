@@ -1,5 +1,6 @@
 // The PlayStation Network libraries of a console on which nobody is signed in, and never will be: the port does not use the network. The libraries start and
 // stop as usual; whatever needs an account or a server answers at once with the error of a signed-out console, so the game never waits for something that cannot come.
+#include "places.h"
 #include "rt.h"
 
 namespace tmx::rt {
@@ -19,7 +20,7 @@ static bool np_on, basic_on;                                          // the lib
 
 LIB(sceNp2Init) {                                                     // (pool size, pool): the game gives the least there is, 128 KB
     NpLock l; if (np_on) return NP_ALREADY_INITIALIZED; if (!A(0) || !A(1)) return NP_INVALID_ARGUMENT; if (A(0) < 0x20000) return NP_INSUFFICIENT_BUFFER; np_on = true; log("PlayStation Network: signed out, the port never connects");
-    if ((u32)ld32(m + 0x4E4454) == 0x3EC0011F && (u32)ld32(m + 0x4E4458) == 0x32D6F2B8 && (u32)ld32(m + 0x4E445C) == 0x80764E70) st32(m + 0x11F4128, ~0u);   // only version 1.06, whose code reads the word there
+    if ((u32)ld32(m + AT(0x4E4454)) == WORD(0x4E4454) && (u32)ld32(m + AT(0x4E4458)) == WORD(0x4E4458) && (u32)ld32(m + AT(0x4E445C)) == WORD(0x4E445C)) st32(m + AT(0x11F4128), ~0u);   // only if the code that reads the word stands there, as in the two versions that are known
     return OK;                                                        // the game's context for rankings: its own sign-out (14FAC8) leaves -1 = none; before the first sign-in it is 0, which 4E4464 takes for a real one, sends the score of every mission and shows "Attempt to Record Score To Ranking Server Failed"
 }
 LIB(sceNp2Term) { NpLock l; if (!np_on) return NP_NOT_INITIALIZED; np_on = basic_on = false; return OK; }

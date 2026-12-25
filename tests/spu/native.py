@@ -1,11 +1,11 @@
 """Tests the native versions of SPU programs: python tests/spu/native.py [FILES] [settings of native.cpp]
-    --src DIR   the sources, default runtime/src     --include DIR   runtime/include   --lib FILE   the translated programs, default build/spu/spu.lib     --out DIR   default build/tests/spu/native
+    --src DIR   the sources, default runtime/src     --include DIR   runtime/include   --lib FILE   the translated programs, default build/spu_every/spu.lib (TMX_OUT=build/spu_every TMX_FLAGS=-DTMX_SPU_EVERY_CHANNEL python tools/build_spu.py: every channel goes through the test)     --out DIR   default build/tests/spu/native
 FILES: default build/capture/jobs/some*.jobs. Without settings: --random 4 --loop 20000. --mutate plants mistakes, each has to be noticed"""
 import os, shutil, subprocess, sys
 from pathlib import Path
-R = Path(__file__).resolve().parents[2] if (Path(__file__).resolve().parents[2] / 'runtime').exists() else Path('F:/Project PS3/Twisted Metal PC Port'); os.chdir(R)
+R = Path(__file__).resolve().parents[2] if (Path(__file__).resolve().parents[2] / 'runtime').exists() else Path('F:/port'); os.chdir(R)
 CL = r'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\Llvm\x64\bin\clang-cl.exe'
-FLAGS = '-nologo -std:c++20 -O2 -EHsc -arch:AVX2 -W4 -clang:-ffp-contract=off -clang:-frounding-math -D_CRT_SECURE_NO_WARNINGS -DNOMINMAX -Wno-unused-label -Wno-unused-function'.split()
+FLAGS = '-nologo -std:c++20 -O2 -EHsc -arch:AVX2 -W4 -clang:-ffp-contract=off -clang:-frounding-math -D_CRT_SECURE_NO_WARNINGS -DTMX_SPU_EVERY_CHANNEL -DNOMINMAX -Wno-unused-label -Wno-unused-function'.split()
 T = Path(__file__).resolve().parent; INC = 'runtime/include'
 def take(a, name, default):
     if name not in a: return default
@@ -35,7 +35,7 @@ def one_mistake(n, files, src, lib, out):
     p.write_text(s.replace(old, new), encoding='utf-8', newline='\n'); exe = build(d, d / 'src', lib); r = subprocess.run([str(exe.resolve()), *([] if args and args[-1].endswith('.jobs') else files), '--some', '64', *args], capture_output=True, text=True); lines = [l for l in r.stdout.splitlines() if 'DIFFERENT' in l or 'REFUSED' in l]
     return n, f'mistake {n:2} {f}: {old[:60]} -> {new[:60]}: ' + (f'noticed, {lines[0][:110]}' if lines else f'noticed, exit {r.returncode & 0xFFFFFFFF:X}' if r.returncode else 'NOT NOTICED'), r.returncode != 0
 if __name__ == '__main__':
-    a = sys.argv[1:]; src = take(a, '--src', 'runtime/src'); lib = take(a, '--lib', 'build/spu/spu.lib'); INC = take(a, '--include', 'runtime/include'); out = Path(take(a, '--out', 'build/tests/spu/native')); files = [x for x in a if x.endswith('.jobs')]; a = [x for x in a if not x.endswith('.jobs')]
+    a = sys.argv[1:]; src = take(a, '--src', 'runtime/src'); lib = take(a, '--lib', 'build/spu_every/spu.lib'); INC = take(a, '--include', 'runtime/include'); out = Path(take(a, '--out', 'build/tests/spu/native')); files = [x for x in a if x.endswith('.jobs')]; a = [x for x in a if not x.endswith('.jobs')]
     files = files or [str(p) for p in ([Path('build/capture/jobs/picture1.jobs')] if '--mutate' in a else sorted(Path('build/capture/jobs').glob('some*.jobs')))]
     if '--mutate' in a:
         from concurrent.futures import ThreadPoolExecutor

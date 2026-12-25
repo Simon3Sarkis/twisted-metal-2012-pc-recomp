@@ -2,6 +2,7 @@
 //   The game always draws 1280x720 points. For another shape its cameras get another angle and all flat things are made narrower (or lower); surfaces.cpp then stretches the finished picture to the wanted shape.
 //   The game's functions named here are taken over through the code table (tools/ppu/hooks.h). With "16:9" and fov 1 nothing is taken over at all: the game sends exactly what it always did.
 //   aspect = auto follows the window while the game runs. A menu changes any of the three with wide_set("aspect", "21:9"): from any thread, seen from one of the next pictures on.   For tests: TMX_ASPECT_TOUR=8:1.6,16:2.3889 (seconds after the start : shape), TMX_HUD_LIST=1 (tells once from where each flat thing is drawn)
+#include "places.h"
 #include "rt.h"
 #include <algorithm>
 #include <cmath>
@@ -11,7 +12,8 @@ extern std::atomic<float> picture_shape, window_shape;                 // surfac
 struct Asked { float fixed = 16 / 9.f, more = 1; bool edges = false; };                                    // fixed: width / height, 0 = as the window; more: the field of view
 static std::mutex asking; static Asked asked; static std::atomic<bool> news; static float fixed_ = 16 / 9.f, more = 1; static bool edges, list_, taken_over;      // asked, taken_over: only with the lock; the others belong to the game's thread
 static float shape = 0.5625f, k_ = 1, squeeze = 1; static u32 up; static std::vector<float> before_;    // height / width as the game counts; k_: its share of 16:9; up: higher than 16:9, then everything here is done with y instead of x; before_: the shapes there were
-static const float kBig = 8388608.f; static const u32 kRect = 0x1A415E0;    // left, top, width, height of the piece of the 1280x720 plane that is drawn to (each + 2^23), a constant of the game's sprite program
+static const float kBig = 8388608.f; 
+#define kRect AT(0x1A415E0)                                           // left, top, width, height of the piece of the 1280x720 plane that is drawn to (each + 2^23), a constant of the game's sprite program
 static float lf(const u8* p) { u32 v = (u32)ld32(p); float f; memcpy(&f, &v, 4); return f; }
 static void sf(u8* p, float f) { u32 v; memcpy(&v, &f, 4); st32(p, v); }
 struct Hook { u32 at; Fn* f; Fn** before; };
@@ -29,7 +31,7 @@ static bool first(u32 lr) { for (u32 i = lr >> 2 & 4095, n = 0; n < 64; i = (i +
 
 // ---- cameras: +800 shape of the view, +804 horizontal angle in degrees (what the game asked for, meant for 16:9), +808 vertical angle, +812 tangent of half of it, +824 vertical follows from horizontal, +825 matrices are old
 //      A wider picture keeps the vertical angle of 16:9 and shows more at the sides; a higher one keeps the horizontal angle and shows more above and below
-static bool screens(const u8* c) { float s = lf(c + 800); for (float x : { shape, lf(g + 0x1A41584) }) if (fabsf(s - x) < 1e-4f) return true; return false; }       // it has the shape of the picture or of one player's part of it. The others are lights with shadows (68BD80), missiles (145338) and the like, which draw square pictures of their own: they stay
+static bool screens(const u8* c) { float s = lf(c + 800); for (float x : { shape, lf(g + AT(0x1A41584)) }) if (fabsf(s - x) < 1e-4f) return true; return false; }       // it has the shape of the picture or of one player's part of it. The others are lights with shadows (68BD80), missiles (145338) and the like, which draw square pictures of their own: they stay
 static void widen(u8* c) {
     if (!c[824] || !screens(c)) return; float t = tanf(lf(c + 804) * 0.008726646f) * lf(c + 800) * (shape < 0.5625f ? 0.5625f / shape : 1.f) * more; if (t == lf(c + 812)) return; sf(c + 812, t); sf(c + 808, atanf(t) * 114.59156f); c[825] = 1;
 }
@@ -50,13 +52,13 @@ static float wanted() {                                               // the sha
     float a = fixed_ ? fixed_ : window_shape.load(); for (auto& [t, x] : tour) if (seconds() >= t) a = x; return a ? height_by_width(a) : shape;
 }
 static void use(const Asked& a) {                                     // before the start, or between two pictures
-    if (a.more != more && std::find(before_.begin(), before_.end(), shape) == before_.end()) before_.push_back(shape); fixed_ = a.fixed; more = a.more; edges = a.edges; sf(g + 0x137AF4, 1 / more); sf(g + 0xD6D30, 1 / more);     // these two: how far away the solid signs stand, as a share of 20
+    if (a.more != more && std::find(before_.begin(), before_.end(), shape) == before_.end()) before_.push_back(shape); fixed_ = a.fixed; more = a.more; edges = a.edges; sf(g + AT(0x137AF4), 1 / more); sf(g + AT(0xD6D30), 1 / more);     // these two: how far away the solid signs stand, as a share of 20
 }
 HOOK(0065E838) {                                                      // once per picture, before the game begins with it
     video_shown = false; pictures++; if (news.exchange(false)) { std::lock_guard l(asking); use(asked); }
     static float next; static double since; float w = wanted(); if (w == shape) next = 0; else if (w != next) next = w, since = seconds(); else if (seconds() - since > 0.25) {      // the window's size stands still
         if (std::find(before_.begin(), before_.end(), shape) == before_.end()) before_.push_back(shape); take(w); tell_screen(); next = 0; log("the picture is now %.4f wide for a height of 1", 1 / shape);
-        sf(m + 0x1A41580, shape); auto keep = std::make_unique<Ppu>(c); c.r[3] = ld32(m + 0x1A41510); guest(c, m, 0x6C02C0); c = *keep;      // the game's own way to divide the screen: it gives all views their shape
+        sf(m + AT(0x1A41580), shape); auto keep = std::make_unique<Ppu>(c); c.r[3] = ld32(m + AT(0x1A41510)); guest(c, m, AT(0x6C02C0)); c = *keep;      // the game's own way to divide the screen: it gives all views their shape
     }
     ORIGINAL(0065E838);
 }
@@ -70,9 +72,9 @@ static float pivot(float a, float b, float w) { return !edges || in_menu() ? w /
 // and hold the radar and the score. A thing over the border of two views (the clock) and the pause menu belong to the whole screen
 struct Piece { float from, wide; bool middle; float still(float a, float b) const { return from + (middle ? wide / 2 : pivot(a - from, b - from, wide)); } };      // middle: whatever hud says, things keep around the middle here. still: the point that stays, for a thing from a to b
 static Piece piece(u8* m, const float* lo, const float* hi, float from, float w) {
-    u32 n = (u32)ld32(m + 0x1A41514); if (n < 2 || n > 4 || in_menu()) return { from, w, false }; if (lf(m + kRect + 8) < kBig + 1279 || lf(m + kRect + 12) < kBig + 719) return { from, w, up != 0 }; float x = (lo[0] + hi[0]) / 2, y = (lo[1] + hi[1]) / 2; Piece best{ from, w, false };
+    u32 n = (u32)ld32(m + AT(0x1A41514)); if (n < 2 || n > 4 || in_menu()) return { from, w, false }; if (lf(m + kRect + 8) < kBig + 1279 || lf(m + kRect + 12) < kBig + 719) return { from, w, up != 0 }; float x = (lo[0] + hi[0]) / 2, y = (lo[1] + hi[1]) / 2; Piece best{ from, w, false };
     for (u32 i = 0; i < n; i++) {
-        float v[4]; for (u32 k = 0; k < 4; k++) v[k] = lf(m + 0x1A41520 + 16 * i + 4 * k) - kBig; float r = v[0] + v[2], b = v[1] + v[3]; for (float e : { v[1], b }) if (e > 0 && e < 720 && lo[1] < e - 6 && hi[1] > e + 6) return { from, w, false }; if (n > 2) for (float e : { v[0], r }) if (e > 0 && e < 1280 && lo[0] < e - 6 && hi[0] > e + 6) return { from, w, false };
+        float v[4]; for (u32 k = 0; k < 4; k++) v[k] = lf(m + AT(0x1A41520) + 16 * i + 4 * k) - kBig; float r = v[0] + v[2], b = v[1] + v[3]; for (float e : { v[1], b }) if (e > 0 && e < 720 && lo[1] < e - 6 && hi[1] > e + 6) return { from, w, false }; if (n > 2) for (float e : { v[0], r }) if (e > 0 && e < 1280 && lo[0] < e - 6 && hi[0] > e + 6) return { from, w, false };
         if (y < v[1] || y >= b) continue; if (up) { best = { v[1], v[3], true }; continue; } float a = v[0] > 0 && n == 2 ? v[0] + 12 : v[0], e = r < 1280 && n == 2 ? r - 12 : r; if (x >= a && x < e) return { v[0], v[2], false }; if (n == 2) best = x < a ? Piece{ 0, v[0], true } : Piece{ r, 1280 - r, true };
     } return best;
 }
@@ -80,23 +82,23 @@ static thread_local struct { int depth; bool set; float x, y; } spot; // drawing
 static float over(float x) { float d = spot.set ? x - spot.x : 0; if (!spot.set || fabsf(d) > 160) spot.set = true, spot.x = x; return spot.x; }
 struct At { At() { if (!spot.depth++) spot.set = false; } ~At() { spot.depth--; } };
 static float text_width(u8* m, u32 at, u32 n) {                       // the longest line, as 685B50 measures it: a letter is as wide as the sum of three numbers of its font
-    const u32 S = 0x196AFA0; bool plain_font = m[S + 4] & 1; u32 font = (u32)ld32(m + S); float line = 0, best = 0, one = lf(m + 0xF6BBEC), size = lf(m + 0x196AF34);
+    const u32 S = AT(0x196AFA0); bool plain_font = m[S + 4] & 1; u32 font = (u32)ld32(m + S); float line = 0, best = 0, one = lf(m + AT(0xF6BBEC)), size = lf(m + AT(0x196AF34));
     for (u32 i = 0; i < n && i < 255; i++) {
         u32 ch = (u32)ld16(m + at + 2 * i), p; if (!ch) break; if (ch == 10) { best = std::max(best, line); line = 0; continue; }
-        if (plain_font) p = 0x1970000 - 20506 - 2 + 10 * std::min(ch, 127u); else if (ch < 127) p = (u32)ld32(m + 0x1970000 - 19008 + 4 * ch + 508 * font);
-        else { u8* t = m + 0x1970000 - 19152 + 12 * font; u32 list = (u32)ld32(t), a = 0, b = (u32)ld32(t + 8); p = list + 12 * b; while (a < b) { u32 k = (a + b) / 2, v = (u32)ld16(m + list + 12 * k); if (v == ch) { p = list + 12 * k; break; } if (ch < v) b = k; else a = k + 1; } }
+        if (plain_font) p = AT(0x1970000) - 20506 - 2 + 10 * std::min(ch, 127u); else if (ch < 127) p = (u32)ld32(m + AT(0x1970000) - 19008 + 4 * ch + 508 * font);
+        else { u8* t = m + AT(0x1970000) - 19152 + 12 * font; u32 list = (u32)ld32(t), a = 0, b = (u32)ld32(t + 8); p = list + 12 * b; while (a < b) { u32 k = (a + b) / 2, v = (u32)ld16(m + list + 12 * k); if (v == ch) { p = list + 12 * k; break; } if (ch < v) b = k; else a = k + 1; } }
         line += ld16(m + p + 6) == 0xFFFF ? one : (float)((s16)ld16(m + p + 8) + (s32)ld16(m + p + 6) + (s16)ld16(m + p + 10)) * one * size;
     } return std::max(best, line);
 }
 static void black(Ppu& c, u8* m);
-static bool by_a_car(u32 lr) { return lr > 0xB4C98 && lr < 0xB6900; }      // B4C98 goes through the cars and draws at their places on the screen ([object + 96], [+ 100]); its text at B6AA0 is a message for the whole screen
+static bool by_a_car(u32 lr) { return lr > AT(0xB4C98) && lr < AT(0xB6900); }      // B4C98 goes through the cars and draws at their places on the screen ([object + 96], [+ 100]); its text at B6AA0 is a message for the whole screen
 template <int KIND> static void flat(Ppu& __restrict c, u8* __restrict m, Fn* f, u32 F) {
     u32 lr = (u32)c.lr; if (list_ && first(lr)) log("flat: %06X from %06X rect %.0f %.0f %.0f %.0f  %.1f %.1f %.1f %.1f %.2f %.2f%s", F, lr, lf(m + kRect) - kBig, lf(m + kRect + 4) - kBig, lf(m + kRect + 8) - kBig, lf(m + kRect + 12) - kBig, c.f[1], c.f[2], c.f[3], c.f[4], c.f[5], c.f[6], spot.depth ? "  in the level" : "");
-    c.pad0 = 1; if (squeeze == 1) return f(c, m); u8* r = m + kRect + 4 * up; float a = lf(r), b = lf(r + 8), from = a - kBig, w = b - kBig, lo[2] = { (float)c.f[1], (float)c.f[2] }, hi[2] = { lo[0], lo[1] }, &x0 = lo[up], &x1 = hi[up]; if (!(w > 0)) return f(c, m); if (lr >= 0x5D0000 && lr < 0x610000) menu_at = pictures.load();
+    c.pad0 = 1; if (squeeze == 1) return f(c, m); u8* r = m + kRect + 4 * up; float a = lf(r), b = lf(r + 8), from = a - kBig, w = b - kBig, lo[2] = { (float)c.f[1], (float)c.f[2] }, hi[2] = { lo[0], lo[1] }, &x0 = lo[up], &x1 = hi[up]; if (!(w > 0)) return f(c, m); if (lr >= AT(0x5D0000) && lr < AT(0x610000)) menu_at = pictures.load();
     if (KIND == BOX) for (int i = 0; i < 2; i++) hi[i] += (float)c.f[3 + i]; else if (KIND == WHOLE) x0 = from, x1 = from + w; else if (KIND == THREE) for (int i = 0; i < 2; i++) { float p = (float)c.f[3 + i], q = (float)c.f[5 + i]; hi[i] = std::max({ lo[i], p, q }); lo[i] = std::min({ lo[i], p, q }); }
-    else if (KIND == TEXT && !up && (edges || spot.depth || by_a_car(lr) || (u32)ld32(m + 0x1A41514) > 1)) { u32 how = (u32)ld32(m + 0x196AFA4) >> 28 & 3; float n = text_width(m, (u32)c.r[5], (u32)c.r[6]); x0 -= how == 1 ? n : how == 2 ? n / 2 : 0; x1 = x0 + n; }
+    else if (KIND == TEXT && !up && (edges || spot.depth || by_a_car(lr) || (u32)ld32(m + AT(0x1A41514)) > 1)) { u32 how = (u32)ld32(m + AT(0x196AFA4)) >> 28 & 3; float n = text_width(m, (u32)c.r[5], (u32)c.r[6]); x0 -= how == 1 ? n : how == 2 ? n / 2 : 0; x1 = x0 + n; }
     if (KIND == BOX && x0 <= from + 1 && x1 >= from + w - 1) {        // what covers the whole screen stays so, but pictures keep their shape: films (1DCBA4, 3DFC2C, 3E6BD8, 3EBDA8) and those shown while a level loads
-        bool film = lr == 0x1DCBA4 || lr == 0x3DFC2C || lr == 0x3E6BD8 || lr == 0x3EBDA8; if (!film && lr != 0x6BFB64 && lr != 0x359828) return f(c, m); if (film) { video_shown = true; c.pad0 = 0; black(c, m); c.pad0 = 1; }
+        bool film = lr == AT(0x1DCBA4) || lr == AT(0x3DFC2C) || lr == AT(0x3E6BD8) || lr == AT(0x3EBDA8); if (!film && lr != AT(0x6BFB64) && lr != AT(0x359828)) return f(c, m); if (film) { video_shown = true; c.pad0 = 0; black(c, m); c.pad0 = 1; }
     }
     Piece z = KIND == WHOLE ? Piece{ from, w, true } : piece(m, lo, hi, from, w); float p = spot.depth ? over((x0 + x1) / 2) : by_a_car(lr) ? (x0 + x1) / 2 : z.still(x0, x1); sf(r, kBig + p - (p - from) / squeeze); sf(r + 8, kBig + w / squeeze); f(c, m); sf(r, a); sf(r + 8, b);
 }
@@ -104,7 +106,7 @@ template <int KIND> static void flat(Ppu& __restrict c, u8* __restrict m, Fn* f,
 FLAT(006A6830, BOX) FLAT(006A6EC0, BOX) FLAT(006A92E8, BOX) FLAT(006A9A58, BOX) FLAT(006AA160, BOX) FLAT(006AA980, BOX) FLAT(006A76E0, THREE) FLAT(00685B50, TEXT) FLAT(00583F78, WHOLE)
 FLAT(006A5D40, SPOT) FLAT(006A6360, SPOT) FLAT(006A8668, SPOT) FLAT(006A8C78, SPOT) FLAT(006AB368, BOX) FLAT(006ABB00, SPOT) FLAT(006AC2D0, SPOT) FLAT(006ACFB0, SPOT) FLAT(006AED58, SPOT) FLAT(006BB1D0, SPOT)
 static void black(Ppu& c, u8* m) {                               // over the whole screen, before a film that does not fill it; 1A27750: the colour of flat things
-    auto keep = std::make_unique<Ppu>(c); u32 colour = (u32)ld32(m + 0x1A27750); st32(m + 0x1A27750, 0xFF); for (int i = 0; i < 4; i++) c.f[1 + i] = lf(m + kRect + 4 * i) - kBig; c.r[7] = 0; c.pad0 = 1; b_006A6830(c, m); st32(m + 0x1A27750, colour); c = *keep;
+    auto keep = std::make_unique<Ppu>(c); u32 colour = (u32)ld32(m + AT(0x1A27750)); st32(m + AT(0x1A27750), 0xFF); for (int i = 0; i < 4; i++) c.f[1 + i] = lf(m + kRect + 4 * i) - kBig; c.r[7] = 0; c.pad0 = 1; b_006A6830(c, m); st32(m + AT(0x1A27750), colour); c = *keep;
 }
 // Names, bars, arrows and marks of cars, and texts at places of the level
 #define LEVEL(a) HOOK(a) { At at; ORIGINAL(a); }
@@ -112,7 +114,7 @@ LEVEL(0009B8D0) LEVEL(000AD380) LEVEL(000AD7C0) LEVEL(000ADE88) LEVEL(000AE2B8) 
 LEVEL(001AA3A0) LEVEL(002F50A0) LEVEL(00338DD8) LEVEL(00363940) LEVEL(00363AD0) LEVEL(00363C80)
 LEVEL(000AF470) LEVEL(000B0D98) LEVEL(000B1C10) LEVEL(000B2070) LEVEL(000B2CB8)
 HOOK(00687008) { if (!by_a_car((u32)c.lr)) return (void)ORIGINAL(00687008); At at; ORIGINAL(00687008); }      // a text at a place: the name of a car
-HOOK(006C0694) { u32 lr = (u32)c.lr; ORIGINAL(006C0694); if (squeeze != 1 && (lr == 0xA9534 || lr == 0x35A114)) c.f[1] = 0.5625; }     // the radar and the gauges make up for the shape themselves: here that is done for everything at once
+HOOK(006C0694) { u32 lr = (u32)c.lr; ORIGINAL(006C0694); if (squeeze != 1 && (lr == AT(0xA9534) || lr == AT(0x35A114))) c.f[1] = 0.5625; }     // the radar and the gauges make up for the shape themselves: here that is done for everything at once
 HOOK(006C10B4) {                                                      // the part of the screen that is drawn to (the radar's): left, top, width, height
     u8* r = m + (u32)c.r[3]; u8 *s = r + 4 * up, *q = m + kRect + 4 * up; float x = lf(s) - kBig, w = lf(s + 8) - kBig, from = lf(q) - kBig, all = lf(q + 8) - kBig; if (squeeze == 1 || w >= all - 1) return (void)ORIGINAL(006C10B4);
     float lo[] = { lf(r) - kBig, lf(r + 4) - kBig }, hi[] = { lo[0] + lf(r + 8) - kBig, lo[1] + lf(r + 12) - kBig }; Piece z = piece(m, lo, hi, from, all); float p = z.still(x, x + w); u8 keep[16]; memcpy(keep, r, 16); sf(s, kBig + floorf(p + (x - p) * squeeze)); sf(s + 8, kBig + ceilf(w * squeeze) + 1); ORIGINAL(006C10B4); memcpy(r, keep, 16);
@@ -125,9 +127,9 @@ HOOK(000D6D60) { solid_from = (u32)c.lr; ORIGINAL(000D6D60); solid_from = 0; }
 HOOK(001381D0) { solid_from = (u32)c.lr; ORIGINAL(001381D0); solid_from = 0; }
 HOOK(006C08B8) {
     u32 lr = (u32)c.lr, view = (u32)c.r[3]; u8 *px = m + (u32)c.r[5], *py = m + (u32)c.r[6]; ORIGINAL(006C08B8); if (list_ && first(solid_from ? solid_from : lr)) log("solid: %06X from %06X", lr, solid_from); if (squeeze == 1) return;
-    float ax, ay; if (lr == 0x137C5C) { ax = (float)c.f[30]; ay = (float)c.f[31]; } else if (lr == 0xD6F60) { u8* o = m + (u32)c.r[31]; ax = lf(o + 72); ay = lf(o + 76); } else return;
-    if (up) { sf(px, lf(px) * k_); sf(py, lf(py) * k_); } if ((solid_from >= 0x2D93B8 && solid_from < 0x2D9800) || (solid_from >= 0xABAA8 && solid_from < 0xAE000)) return;     // the two ranges follow cars (names, the sight)
-    float edge = 1.7854f; bool many = (u32)ld32(m + 0x1A41514) > 1; if (many && view < 4) { u8* cam = m + (u32)ld32(m + 0x1A41570 + 4 * view); float a = tanf(lf(cam + 804) * 0.008726646f), v = lf(m + 0x1A41584); if (a > 0.1f && a < 5 && v > 0) edge *= v / shape * a / 0.91633f; if (list_ && first(view + 8)) log("view %u: angle %.2f, edge %.3f", view, lf(cam + 804), edge); }
+    float ax, ay; if (lr == AT(0x137C5C)) { ax = (float)c.f[30]; ay = (float)c.f[31]; } else if (lr == AT(0xD6F60)) { u8* o = m + (u32)c.r[31]; ax = lf(o + 72); ay = lf(o + 76); } else return;
+    if (up) { sf(px, lf(px) * k_); sf(py, lf(py) * k_); } if ((solid_from >= AT(0x2D93B8) && solid_from < AT(0x2D9800)) || (solid_from >= AT(0xABAA8) && solid_from < AT(0xAE000))) return;     // the two ranges follow cars (names, the sight)
+    float edge = 1.7854f; bool many = (u32)ld32(m + AT(0x1A41514)) > 1; if (many && view < 4) { u8* cam = m + (u32)ld32(m + AT(0x1A41570) + 4 * view); float a = tanf(lf(cam + 804) * 0.008726646f), v = lf(m + AT(0x1A41584)); if (a > 0.1f && a < 5 && v > 0) edge *= v / shape * a / 0.91633f; if (list_ && first(view + 8)) log("view %u: angle %.2f, edge %.3f", view, lf(cam + 804), edge); }
     if (up && many) { sf(py, lf(py) * squeeze); return; }                 // as in piece(): there things keep around the middle
     float at = fabsf(up ? ay : ax) / edge; u8* to = up ? py : px; sf(to, lf(to) * (edges && at > 0.3f ? (1 - (1 - at) * squeeze) / at : squeeze));
 }
@@ -135,7 +137,7 @@ HOOK(006C08B8) {
 // ---- the Flash player's films: menus, logos, fades. A film keeps its shape in the middle; what covers all of it (a black ground, a fade) is drawn over the whole picture
 static thread_local struct { u32 player, all[2], from[2], size[2], points, corners; u64 count; } film;     // the film that is being drawn: buffer, place in it, the last points and corners it handed over
 HOOK(007E4C10) {                                                      // "your viewport is" (r4: width and height of the buffer, left, top, width, height)
-    u32 lr = (u32)c.lr; if (squeeze != 1 && (lr == 0x5C3A78 || lr == 0x5C3D08)) { u8* v = m + (u32)c.r[4] + 4 * up; u32 w = (u32)ld32(v + 16); if (!ld32(v + 8) && w == (u32)ld32(v)) { u32 n = (u32)lroundf((float)w * squeeze) & ~1u; st32(v + 8, (w - n) / 2); st32(v + 16, n); } } ORIGINAL(007E4C10);
+    u32 lr = (u32)c.lr; if (squeeze != 1 && (lr == AT(0x5C3A78) || lr == AT(0x5C3D08))) { u8* v = m + (u32)c.r[4] + 4 * up; u32 w = (u32)ld32(v + 16); if (!ld32(v + 8) && w == (u32)ld32(v)) { u32 n = (u32)lroundf((float)w * squeeze) & ~1u; st32(v + 8, (w - n) / 2); st32(v + 16, n); } } ORIGINAL(007E4C10);
 }
 HOOK(009B9290) { u8* v = m + (u32)c.r[5]; film = {}; film.player = (u32)c.r[3]; for (int i = 0; i < 2; i++) film.all[i] = (u32)ld32(v + 4 * i), film.from[i] = (u32)ld32(v + 8 + 4 * i), film.size[i] = (u32)ld32(v + 16 + 4 * i); ORIGINAL(009B9290); }
 HOOK(009BA180) { film.points = (u32)c.r[4]; ORIGINAL(009BA180); }
@@ -151,7 +153,7 @@ static bool covers(u8* m, u32 o, u32 base, u32 start, u32 count) {    // do thes
     return false;
 }
 static void place_film(Ppu& c, u8* m, u32 o, u32 x, u32 n) {          // commands for the graphics chip: the film's place in the picture, in the direction that is squeezed
-    u8* q = m + (u32)ld32(m + o + 12); if ((u32)ld32(q + 8) + 32 > (u32)ld32(q + 4)) { auto keep = std::make_unique<Ppu>(c); c.r[3] = ld32(m + o + 12); c.r[4] = 8; guest(c, m, 0x7905EC); c = *keep; } u8* p = m + (u32)ld32(q + 8); float half = (float)n / 2;
+    u8* q = m + (u32)ld32(m + o + 12); if ((u32)ld32(q + 8) + 32 > (u32)ld32(q + 4)) { auto keep = std::make_unique<Ppu>(c); c.r[3] = ld32(m + o + 12); c.r[4] = 8; guest(c, m, AT(0x7905EC)); c = *keep; } u8* p = m + (u32)ld32(q + 8); float half = (float)n / 2;
     u32 w[] = { 0x40A00 + 4 * up, n << 16 | x, 0x408C0 + 4 * up, n << 16 | x, 0x40A20 + 4 * up, 0, 0x40A30 + 4 * up, 0 }; float at = (float)x + half; memcpy(&w[5], &at, 4); memcpy(&w[7], &half, 4); for (u32 i = 0; i < 8; i++) st32(p + 4 * i, w[i]); st32(q + 8, ld32(q + 8) + 32);
 }
 HOOK(009BAC00) {                                                      // triangles: r4 first point, r7 first corner, r8 how many
@@ -164,7 +166,7 @@ static bool understand(Asked& a, const std::string& name, const std::string& v) 
     if (name == "hud") { a.edges = v == "edges"; return v == "edges" || v == "centre"; } char* end; if (name == "fov") { float x = strtof(v.c_str(), &end); if (*end || v.empty() || !(x >= 0.5f && x <= 2)) return false; a.more = x; return true; }
     if (name != "aspect") return false; if (!_stricmp(v.c_str(), "auto")) { a.fixed = 0; return true; } float x, y; int n = 0; if (sscanf(v.c_str(), "%f:%f%n", &x, &y, &n) != 2 || n != (int)v.size() || !(x > 0 && y > 0)) return false; a.fixed = std::clamp(x / y, 1.f, 5.f); return true;
 }
-static void take_over() { if (taken_over) return; taken_over = true; for (auto& h : hooks()) { Fn*& e = g_code[(h.at - g_code_begin) / 4]; *h.before = e; std::atomic_ref(e).store(h.f); } }      // the game may be running: each function goes from one to the other in one step, and with 16:9 both do the same
+static void take_over() { if (taken_over) return; taken_over = true; for (auto& h : hooks()) { Fn*& e = g_code[(place_of(h.at) - g_code_begin) / 4]; *h.before = e; std::atomic_ref(e).store(h.f); } }      // the game may be running: each function goes from one to the other in one step, and with 16:9 both do the same
 bool wide_set(const std::string& name, const std::string& value) {    // aspect, fov or hud, with the words of settings.ini; false: not understood
     std::lock_guard l(asking); Asked a = asked; if (!understand(a, name, value)) return false; if (a.fixed == asked.fixed && a.more == asked.more && a.edges == asked.edges) return true; asked = a; take_over(); news = true; return true;
 }

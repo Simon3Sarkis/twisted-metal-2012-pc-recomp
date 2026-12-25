@@ -1,0 +1,22 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#define ANY
+#define GROUP 16
+#include "passes.glsl"
+// Program 17 at every other size than the console's, the first three steps in one (post_soft_down.comp, post_soft_blur.comp both ways): light * amount and amount over the piece of the picture that is 2x2 of the console's
+// pixels, blurred 1 6 15 20 15 6 1 across and down, light / amount. A group makes 16x16 pixels from the 22x22 around them; where nothing of them is unsharp no light is read
+layout(binding = 0) uniform sampler2D light; layout(binding = 1) uniform sampler2D amount; layout(binding = 8, rgba16f) uniform writeonly image2D o;
+const int N = 22; shared vec4 a[N * N]; shared uint some;
+vec4 kernel(vec4 a0, vec4 a1, vec4 a2, vec4 a3, vec4 a4, vec4 a5, vec4 a6) { return a3 * 20.0 + (a4 + a2) * 15.0 + (a5 + a1) * 6.0 + a6 + a0; }
+void load(int i) {
+    if (i >= N * N) return; ivec2 q = clamp(ivec2(gl_WorkGroupID.xy) * 16 - 3 + ivec2(i % N, i / N), ivec2(0), ivec2(glow_size.xy) - 1), end = ivec2(W, H) - 1; vec2 u = vec2(q) * 2.0 * S, v = u + 2.0 * S; vec4 s = vec4(0);
+    for (int y = int(u.y + 0.01); y < v.y - 0.01; y++) { float h = min(y + 1.0, v.y) - max(float(y), u.y); for (int x = int(u.x + 0.01); x < v.x - 0.01; x++) { ivec2 p = min(ivec2(x, y), end); float w = texelFetch(amount, p, 0).r; if (w > 0.0) s += vec4(texelFetch(light, p, 0).rgb, 1) * (w * h * (min(x + 1.0, v.x) - max(float(x), u.x))); } }
+    if (s.a > 0.0) atomicOr(some, 1u); a[i] = s;
+}
+void main() {
+    int i = int(gl_LocalInvocationIndex); ivec2 p = ivec2(gl_GlobalInvocationID.xy); if (i == 0) some = 0u; memoryBarrierShared(); barrier(); load(i); load(i + 256); memoryBarrierShared(); barrier();
+    bool in_ = all(lessThan(p, imageSize(o))); if (some == 0u) { if (in_) imageStore(o, p, vec4(0)); return; }
+    vec4 r[2]; for (int k = 0; k < 2; k++) { int j = i + 256 * k, y = j / 16, at = y * N + (j & 15); if (y < N) r[k] = kernel(a[at], a[at + 1], a[at + 2], a[at + 3], a[at + 4], a[at + 5], a[at + 6]) / 64.0; } barrier();
+    for (int k = 0; k < 2; k++) { int j = i + 256 * k; if (j / 16 < N) a[j] = r[k]; } memoryBarrierShared(); barrier();
+    if (!in_) return; vec4 s = kernel(a[i], a[i + 16], a[i + 32], a[i + 48], a[i + 64], a[i + 80], a[i + 96]); imageStore(o, p, vec4(s.a > 0.0 ? s.rgb / s.a : vec3(0), s.a / (64.0 * S * S)));
+}

@@ -64,6 +64,9 @@ void place_thread(bool spu) {
     auto& v = spu ? places.spu : places.other; if (!v.empty() && !SetThreadSelectedCpuSets(GetCurrentThread(), v.data(), (ULONG)v.size())) log("Windows does not place this thread (error %lu)", GetLastError());
 }
 
+// The sound engine works in bursts of a few milliseconds, and one that ends too late is a hole in the sound: Windows gives it a processor first. Its load is one thread's at most. TMX_SOUND_PRIORITY=0: like all others
+void place_sound() { static const char* const e = getenv("TMX_SOUND_PRIORITY"); if (!(e && *e == '0') && !SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST)) log("Windows does not let the sound go first (error %lu)", GetLastError()); }
+
 // ---- thread local storage: { 0x30 bytes for the system, the program's image, zeros }; r13 points 0x7000 behind the image's start
 void tls_layout(u32 image, u32 file_size, u32 memory_size) { tls_image = image; tls_file = file_size; tls_size = memory_size; }
 u32 tls_create() { u32 at = library_memory.take(tls_size + 0x30 + 0x80, 128); if (at) memcpy(g + at + 0x30, g + tls_image, tls_file); return at; }
@@ -78,7 +81,7 @@ Thread* thread_create(const char* name, u32 entry, u64 arg, s32 priority, u32 st
 }
 static DWORD WINAPI thread_main(void* p) { ULONG keep = 1 << 16; SetThreadStackGuarantee(&keep);      // so that a stack that is used up can still be told (failure.cpp: crash)
    
-    Thread& t = *(Thread*)p; mine = &t; enter_guest_float_mode(); wchar_t w[32]; swprintf_s(w, L"%hs", t.name); SetThreadDescription(GetCurrentThread(), w); if (!strcmp(t.name, "main") || !strcmp(t.name, "graphics") || !strcmp(t.name, "SpuPostFX")) place_thread(false);
+    Thread& t = *(Thread*)p; mine = &t; enter_guest_float_mode(); wchar_t w[32]; swprintf_s(w, L"%hs", t.name); SetThreadDescription(GetCurrentThread(), w); if (!strcmp(t.name, "main") || !strcmp(t.name, "graphics") || !strcmp(t.name, "SpuPostFX")) place_thread(false); if (!strncmp(t.name, "brb", 3)) place_sound();
     if (t.native) { t.native(t); thread_exit(t, 0); }
     t.cpu.r[2] = ld32(g + t.entry + 4); call(t.cpu, g, 0, (u32)ld32(g + t.entry)); thread_exit(t, t.cpu.r[3]);
 }

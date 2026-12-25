@@ -326,7 +326,7 @@ TM_INLINE V vctuxs(V b, u32 n) {
 }
 
 // Changes of the game that an option turns on while it runs (tools/ppu/patches.txt): one byte per group, 0 = the original instructions run. code_hook is the runtime's.
-enum PatchGroup : u32 { FPS, TEST, ALWAYS, PATCH_GROUPS };            // ALWAYS: mistakes of the game itself, at every rate
+enum PatchGroup : u32 { FPS, TEST, ALWAYS, RING, PATCH_GROUPS };            // ALWAYS: mistakes of the game itself, at every rate
 struct CodeState { u8 on[PATCH_GROUPS]; double part; u32 number; bool tick; };    // part: the time of this picture as a part of the 1/30 s the game was made for, at most 1; number: whole 1/30 s so far; tick: a new one began with this picture
 #ifdef TMX_MODULE
 extern CodeState* code_states; TM_INLINE CodeState& code_state() { return *code_states; }   // in tmx_code.dll: the runtime's

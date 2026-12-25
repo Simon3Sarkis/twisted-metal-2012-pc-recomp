@@ -3,6 +3,7 @@
 //   /dev_hdd0/game/BCUS98106        game/update     (read only)
 //   everything the game writes      user/dev_hdd0/..., user/dev_hdd1/...
 // A file in user/ hides the one with the same name in game/, so the originals are never changed.
+#include "places.h"
 #include "rt.h"
 #include "button_pictures.h"
 #include "game_menus.h"
@@ -24,7 +25,7 @@ static bool exists(const std::wstring& w) { return GetFileAttributesW(w.c_str())
 struct Places { std::string own, original; };                         // where it may be: written by the game, and in the copy of the disc or update
 static bool places(const std::string& guest, Places& p) {
     std::string s; if (!clean(guest, s)) return false; p = {};
-    if (starts(s, "/dev_bdvd")) p.original = paths.disc + s.substr(9); else if (starts(s, "/dev_hdd0") || starts(s, "/dev_hdd1")) { p.own = paths.user + s; if (starts(s, kGame)) p.original = paths.update + s.substr(kGame.size()); } else return false; return true;
+    if (starts(s, "/dev_bdvd")) p.original = paths.disc + s.substr(9); else if (starts(s, "/dev_hdd0") || starts(s, "/dev_hdd1")) { p.own = paths.user + s; if (!first_version && starts(s, kGame)) p.original = paths.update + s.substr(kGame.size()); } else return false; return true;
 }
 static void make_parents(const std::wstring& w) { for (size_t i = w.find(L'/'); i != std::wstring::npos; i = w.find(L'/', i + 1)) if (i) CreateDirectoryW(w.substr(0, i).c_str(), nullptr); }
 u64 host_path(const std::string& guest, bool to_write, std::wstring& out) {

@@ -7,7 +7,7 @@ SRC = os.environ.get('TMX_SRC', 'runtime/src'); O = Path(os.environ.get('TMX_OUT
 names = 'namespace tmx { extern const char* const kImportNames[] = {\n' + ''.join(f'"{known.get(n, "")}", // {lib} {n:08X}\n' for lib, n, _ in imports.imports()) + '}; }\n#include <tmx/ppu.h>\nnamespace tmx::rt { const char* library_name(u32 n) { switch (n) {\n' + ''.join(f'case 0x{n:08X}: return "{x}";\n' for n, x in sorted(known.items())) + 'default: return ""; } } }\n'
 if not (O / 'names.cpp').exists() or (O / 'names.cpp').read_text() != names: (O / 'names.cpp').write_text(names, newline='\n')
 src = sorted(Path(SRC).glob('*.cpp')) + [O / 'names.cpp']; libs = [p for l in ('libsre', 'libspurs_jq') for p in sorted(Path('generated', l).glob('*.cpp'))]
-flags = '-nologo -std:c++20 -O2 -Z7 -EHsc -W4 -arch:AVX2 -clang:-ffp-contract=off -clang:-frounding-math -D_CRT_SECURE_NO_WARNINGS -Iruntime/include -Ithird_party -Wno-unused-function'
+flags = '-nologo -std:c++20 -O2 -Z7 -EHsc -W4 -arch:AVX2 -clang:-ffp-contract=off -clang:-frounding-math -D_CRT_SECURE_NO_WARNINGS -Iruntime/include -Ithird_party -Ithird_party/fsr3/made -Wno-unused-function'
 n = f'''ninja_required_version = 1.10
 builddir = {O.as_posix()}
 rule cc
@@ -33,6 +33,6 @@ if 'LIB' not in env:                                                  # lld-link
     env.update(l.split('=', 1) for l in out.splitlines() if '=' in l)
 for d in (Path('C:/msys64/ucrt64/bin/libshaderc_shared.dll'),):          # the compiler for the game's shaders lies beside the program (Apache 2.0)
     if not (O / d.name).exists() and d.exists(): shutil.copy2(d, O / d.name)
-if 'overlay_start' in Path(SRC, 'main.cpp').read_text('utf8'):          # launcher/connect.py was here: the menu over the game and its settings belong in too
+if 'overlay_start' in Path(SRC, 'main.cpp').read_text('utf8'):          # launcher/connect.py was here: the performance overlay and the settings belong in too
     sys.exit(subprocess.call([sys.executable, 'launcher/build.py', 'developer', *(['--input-layer'] if Path(SRC, 'input.cpp').exists() else []), '--runtime-source', str(Path(SRC).parent), '--out', str(O), '--jobs', sys.argv[1] if len(sys.argv) > 1 else '16']))
 sys.exit(subprocess.call([NINJA, '-f', O / 'build.ninja', '-j', sys.argv[1] if len(sys.argv) > 1 else '16', '-k', '0'], env=env))

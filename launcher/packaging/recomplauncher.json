@@ -23,8 +23,9 @@
     {
       "id": "update",
       "role": "update",
-      "label": "Update 1.06",
-      "help": "RPCS3's folder, the folder BCUS98106 in its dev_hdd0/game, or a folder with the update's five packages (.pkg, 1.01 to 1.06).",
+      "label": "Update 1.06 (recommended)",
+      "optional": true,
+      "help": "All fixes and options of the port are tested with it. Without it the game plays as it came on the disc, version 1.00; it can be added later. RPCS3's folder, the folder BCUS98106 in its dev_hdd0/game, or a folder with the update's five packages (.pkg, 1.01 to 1.06).",
       "formats": [
         {
           "type": "folder"
@@ -35,7 +36,7 @@
       "id": "decrypt",
       "role": "other",
       "label": "Your RPCS3 (rpcs3.exe), to decrypt the game",
-      "help": "With the PS3 system software 4.92 installed in it. Or a folder with the decrypted files (see README.txt).",
+      "help": "With the PS3 system software installed in it: 4.93 or 4.92 are tested, another version may not work. Or a folder with the decrypted files (see README.txt).",
       "formats": [
         {
           "type": "file",
@@ -57,8 +58,8 @@
       "--prepare",
       "--game",
       "{input:game}",
-      "--update",
-      "{input:update}",
+      "--update={input:update}",
+      "--without-update",
       "--decrypt",
       "{input:decrypt}",
       "--data",
@@ -142,6 +143,12 @@
       "id": "Graphics"
     },
     {
+      "id": "Effects"
+    },
+    {
+      "id": "Performance"
+    },
+    {
       "id": "Audio"
     },
     {
@@ -175,7 +182,7 @@
     {
       "id": "window_size",
       "label": "Window size",
-      "help": "How big the window is when the game starts.",
+      "help": "How big the window is.",
       "group": "Display",
       "choices": [
         {
@@ -243,6 +250,146 @@
       }
     },
     {
+      "id": "aspect",
+      "label": "Aspect ratio",
+      "help": "Wider shapes show more of the arena.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "16:9 (original)",
+          "set": {
+            "picture/aspect": "16:9"
+          }
+        },
+        {
+          "label": "Auto (your display)",
+          "set": {
+            "picture/aspect": "auto"
+          }
+        },
+        {
+          "label": "16:10",
+          "set": {
+            "picture/aspect": "16:10"
+          }
+        },
+        {
+          "label": "21:9",
+          "set": {
+            "picture/aspect": "21:9"
+          }
+        },
+        {
+          "label": "32:9",
+          "set": {
+            "picture/aspect": "32:9"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/aspect": "16:9"
+      }
+    },
+    {
+      "id": "fov",
+      "label": "Field of view",
+      "help": "How much the camera sees.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "80%",
+          "set": {
+            "picture/fov": "0.8"
+          }
+        },
+        {
+          "label": "90%",
+          "set": {
+            "picture/fov": "0.9"
+          }
+        },
+        {
+          "label": "100% (original)",
+          "set": {
+            "picture/fov": "1"
+          }
+        },
+        {
+          "label": "110%",
+          "set": {
+            "picture/fov": "1.1"
+          }
+        },
+        {
+          "label": "120%",
+          "set": {
+            "picture/fov": "1.2"
+          }
+        },
+        {
+          "label": "130%",
+          "set": {
+            "picture/fov": "1.3"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/fov": "1"
+      }
+    },
+    {
+      "id": "hud",
+      "label": "HUD position",
+      "help": "Where map, weapons and health stand in a wide picture.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Centre (original)",
+          "set": {
+            "picture/hud": "centre"
+          }
+        },
+        {
+          "label": "Edges",
+          "set": {
+            "picture/hud": "edges"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/hud": "centre"
+      }
+    },
+    {
+      "id": "camera",
+      "label": "Camera behind the car",
+      "help": "Where the ground or a rock is in its way.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Stays outside",
+          "set": {
+            "picture/camera": "free"
+          }
+        },
+        {
+          "label": "Above the ground",
+          "set": {
+            "picture/camera": "ground"
+          }
+        },
+        {
+          "label": "As on the console (original)",
+          "set": {
+            "picture/camera": "console"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/camera": "free"
+      }
+    },
+    {
       "id": "overlay",
       "label": "Performance overlay",
       "help": "Basic: frame rate. Advanced: also frame time, CPU, GPU, memory.",
@@ -272,38 +419,464 @@
       }
     },
     {
-      "id": "supersampling",
-      "label": "Supersampling",
-      "help": "Draws the 3D scene bigger and averages it: smoother edges, no sharper picture. Costs graphics card time.",
+      "id": "language",
+      "label": "Language",
+      "help": "The language of texts and voices. These pages follow at once, the game's own texts and voices need a new start.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Automatic (Windows)",
+          "set": {
+            "game/language": "auto"
+          }
+        },
+        {
+          "label": "English",
+          "set": {
+            "game/language": "english"
+          }
+        },
+        {
+          "label": "French",
+          "set": {
+            "game/language": "french"
+          }
+        },
+        {
+          "label": "Spanish",
+          "set": {
+            "game/language": "spanish"
+          }
+        }
+      ],
+      "defaults": {
+        "game/language": "auto"
+      }
+    },
+    {
+      "id": "pause_background",
+      "label": "Pause in the background",
+      "help": "When another window comes to the front.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "game/pause_background": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "game/pause_background": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "game/pause_background": "1"
+      }
+    },
+    {
+      "id": "resolution",
+      "label": "Resolution",
+      "help": "The size everything is drawn at. The 3D scene needs \"Effects on the graphics card\" for it, menus and signs don't.",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "1280 x 720 (original)",
+          "set": {
+            "picture/resolution": "1280x720"
+          }
+        },
+        {
+          "label": "1920 x 1080 (1080p)",
+          "set": {
+            "picture/resolution": "1920x1080"
+          }
+        },
+        {
+          "label": "2560 x 1440 (1440p)",
+          "set": {
+            "picture/resolution": "2560x1440"
+          }
+        },
+        {
+          "label": "3840 x 2160 (4K)",
+          "set": {
+            "picture/resolution": "3840x2160"
+          }
+        },
+        {
+          "label": "Display",
+          "set": {
+            "picture/resolution": "display"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/resolution": "1280x720"
+      }
+    },
+    {
+      "id": "upscaling",
+      "label": "Upscaling",
+      "help": "The 3D scene is drawn smaller and made large again from several pictures: more pictures a second, smooth edges.",
       "group": "Graphics",
       "choices": [
         {
           "label": "Off (original)",
           "set": {
+            "picture/upscaling": "off"
+          }
+        },
+        {
+          "label": "FSR 3",
+          "set": {
+            "picture/upscaling": "fsr3"
+          }
+        },
+        {
+          "label": "FSR 4",
+          "set": {
+            "picture/upscaling": "fsr4"
+          }
+        },
+        {
+          "label": "DLSS",
+          "set": {
+            "picture/upscaling": "dlss"
+          }
+        },
+        {
+          "label": "XeSS",
+          "set": {
+            "picture/upscaling": "xess"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/upscaling": "off"
+      }
+    },
+    {
+      "id": "upscaling_quality",
+      "label": "Upscaling quality",
+      "help": "How much smaller the scene is drawn. The steps are the maker's own.",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "Native AA",
+          "set": {
+            "picture/upscaling_quality": "native"
+          }
+        },
+        {
+          "label": "Ultra Quality Plus",
+          "set": {
+            "picture/upscaling_quality": "ultra_quality_plus"
+          }
+        },
+        {
+          "label": "Ultra Quality",
+          "set": {
+            "picture/upscaling_quality": "ultra_quality"
+          }
+        },
+        {
+          "label": "Quality",
+          "set": {
+            "picture/upscaling_quality": "quality"
+          }
+        },
+        {
+          "label": "Balanced",
+          "set": {
+            "picture/upscaling_quality": "balanced"
+          }
+        },
+        {
+          "label": "Performance",
+          "set": {
+            "picture/upscaling_quality": "performance"
+          }
+        },
+        {
+          "label": "Ultra Performance",
+          "set": {
+            "picture/upscaling_quality": "ultra_performance"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/upscaling_quality": "quality"
+      }
+    },
+    {
+      "id": "supersampling",
+      "label": "Internal resolution",
+      "help": "How large the 3D scene is drawn. Below 100%: much less work for weak graphics cards, signs and menus stay sharp. Above: finer, smoother edges, costs graphics card time.",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "25%",
+          "set": {
+            "picture/scale": "0.25"
+          }
+        },
+        {
+          "label": "50%",
+          "set": {
+            "picture/scale": "0.5"
+          }
+        },
+        {
+          "label": "75%",
+          "set": {
+            "picture/scale": "0.75"
+          }
+        },
+        {
+          "label": "100% (original)",
+          "set": {
             "picture/scale": "1"
           }
         },
         {
-          "label": "2x",
+          "label": "125%",
+          "set": {
+            "picture/scale": "1.25"
+          }
+        },
+        {
+          "label": "150%",
+          "set": {
+            "picture/scale": "1.5"
+          }
+        },
+        {
+          "label": "175%",
+          "set": {
+            "picture/scale": "1.75"
+          }
+        },
+        {
+          "label": "200%",
           "set": {
             "picture/scale": "2"
-          }
-        },
-        {
-          "label": "3x",
-          "set": {
-            "picture/scale": "3"
-          }
-        },
-        {
-          "label": "4x",
-          "set": {
-            "picture/scale": "4"
           }
         }
       ],
       "defaults": {
         "picture/scale": "1"
+      }
+    },
+    {
+      "id": "gpu_effects",
+      "label": "Effects on the graphics card",
+      "help": "Light, smoke, glow, blur and edges.",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "Off (original)",
+          "set": {
+            "picture/effects": "cpu"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "picture/effects": "gpu"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/effects": "cpu"
+      }
+    },
+    {
+      "id": "antialiasing",
+      "label": "Anti-aliasing",
+      "help": "Smooths jagged edges.",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "picture/edges": "0"
+          }
+        },
+        {
+          "label": "MLAA (original)",
+          "set": {
+            "picture/edges": "1"
+          }
+        },
+        {
+          "label": "Finer",
+          "set": {
+            "picture/edges": "2"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/edges": "1"
+      }
+    },
+    {
+      "id": "draw_distance",
+      "label": "Draw distance",
+      "help": "How far away buildings, trees, grass and cars are drawn in full. Costs processor time.",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "100% (original)",
+          "set": {
+            "picture/draw_distance": "100"
+          }
+        },
+        {
+          "label": "150%",
+          "set": {
+            "picture/draw_distance": "150"
+          }
+        },
+        {
+          "label": "200%",
+          "set": {
+            "picture/draw_distance": "200"
+          }
+        },
+        {
+          "label": "300%",
+          "set": {
+            "picture/draw_distance": "300"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/draw_distance": "100"
+      }
+    },
+    {
+      "id": "motion_blur",
+      "label": "Motion blur",
+      "help": "",
+      "group": "Effects",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "picture/motion_blur": "0"
+          }
+        },
+        {
+          "label": "On (original)",
+          "set": {
+            "picture/motion_blur": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/motion_blur": "1"
+      }
+    },
+    {
+      "id": "depth_of_field",
+      "label": "Depth of field",
+      "help": "",
+      "group": "Effects",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "picture/distance_blur": "0"
+          }
+        },
+        {
+          "label": "On (original)",
+          "set": {
+            "picture/distance_blur": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/distance_blur": "1"
+      }
+    },
+    {
+      "id": "bloom",
+      "label": "Bloom",
+      "help": "The glow around bright things.",
+      "group": "Effects",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "picture/glow": "0"
+          }
+        },
+        {
+          "label": "On (original)",
+          "set": {
+            "picture/glow": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/glow": "1"
+      }
+    },
+    {
+      "id": "frame_rate",
+      "label": "Frame rate",
+      "help": "The game keeps its normal speed.",
+      "group": "Performance",
+      "choices": [
+        {
+          "label": "30 FPS (as on the console)",
+          "set": {
+            "picture/fps": "30"
+          }
+        },
+        {
+          "label": "60 FPS",
+          "set": {
+            "picture/fps": "60"
+          }
+        },
+        {
+          "label": "90 FPS",
+          "set": {
+            "picture/fps": "90"
+          }
+        },
+        {
+          "label": "120 FPS",
+          "set": {
+            "picture/fps": "120"
+          }
+        },
+        {
+          "label": "144 FPS",
+          "set": {
+            "picture/fps": "144"
+          }
+        },
+        {
+          "label": "Display",
+          "set": {
+            "picture/fps": "display"
+          }
+        },
+        {
+          "label": "Unlocked",
+          "set": {
+            "picture/fps": "unlimited"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/fps": "30"
       }
     },
     {
@@ -327,6 +900,75 @@
       ],
       "defaults": {
         "sound/on": "1"
+      }
+    },
+    {
+      "id": "night_mode",
+      "label": "Night mode",
+      "help": "Quiet and loud closer together.",
+      "group": "Audio",
+      "choices": [
+        {
+          "label": "Off (original)",
+          "set": {
+            "sound/night_mode": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "sound/night_mode": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "sound/night_mode": "0"
+      }
+    },
+    {
+      "id": "sound_loops",
+      "label": "Fast sound engine",
+      "help": "Prevents short gaps in the sound during big fights.",
+      "group": "Audio",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "sound/loops": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "sound/loops": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "sound/loops": "1"
+      }
+    },
+    {
+      "id": "sound_reserve",
+      "label": "Sound reserve",
+      "help": "For PCs on which the sound still has gaps.",
+      "group": "Audio",
+      "choices": [
+        {
+          "label": "Normal (original)",
+          "set": {
+            "sound/reserve": "8"
+          }
+        },
+        {
+          "label": "Large",
+          "set": {
+            "sound/reserve": "16"
+          }
+        }
+      ],
+      "defaults": {
+        "sound/reserve": "8"
       }
     },
     {
@@ -630,7 +1272,7 @@
     {
       "id": "keyboard_player",
       "label": "Keyboard plays as",
-      "help": "Which player the keyboard and mouse belong to.",
+      "help": "Which player drives with keyboard and mouse. In menus they always work.",
       "group": "Controls",
       "choices": [
         {
@@ -927,6 +1569,82 @@
           {
             "label": "Open doors",
             "key": "keys/doors"
+          },
+          {
+            "label": "Detonate remote bombs",
+            "key": "keys/detonate"
+          },
+          {
+            "label": "Wheelie, zoom out",
+            "key": "keys/lean_back"
+          },
+          {
+            "label": "Take off, zoom in",
+            "key": "keys/lean_forward"
+          },
+          {
+            "label": "Cross",
+            "key": "buttons/cross"
+          },
+          {
+            "label": "Circle",
+            "key": "buttons/circle"
+          },
+          {
+            "label": "Square",
+            "key": "buttons/square"
+          },
+          {
+            "label": "Triangle",
+            "key": "buttons/triangle"
+          },
+          {
+            "label": "L1",
+            "key": "buttons/l1"
+          },
+          {
+            "label": "R1",
+            "key": "buttons/r1"
+          },
+          {
+            "label": "L2",
+            "key": "buttons/l2"
+          },
+          {
+            "label": "R2",
+            "key": "buttons/r2"
+          },
+          {
+            "label": "L3",
+            "key": "buttons/l3"
+          },
+          {
+            "label": "R3",
+            "key": "buttons/r3"
+          },
+          {
+            "label": "Select",
+            "key": "buttons/select"
+          },
+          {
+            "label": "Start",
+            "key": "buttons/start"
+          },
+          {
+            "label": "Up",
+            "key": "buttons/up"
+          },
+          {
+            "label": "Right",
+            "key": "buttons/right"
+          },
+          {
+            "label": "Down",
+            "key": "buttons/down"
+          },
+          {
+            "label": "Left",
+            "key": "buttons/left"
           }
         ],
         "names": {
@@ -967,7 +1685,26 @@
         "keys/camera": "V",
         "keys/pause": "Esc",
         "keys/lights": "Z",
-        "keys/doors": "X"
+        "keys/doors": "X",
+        "keys/detonate": "B",
+        "keys/lean_back": "F",
+        "keys/lean_forward": "T",
+        "buttons/cross": "Pad bottom",
+        "buttons/circle": "Pad right",
+        "buttons/square": "Pad left",
+        "buttons/triangle": "Pad top",
+        "buttons/l1": "Pad L1",
+        "buttons/r1": "Pad R1",
+        "buttons/l2": "Pad L2",
+        "buttons/r2": "Pad R2",
+        "buttons/l3": "Pad left stick press",
+        "buttons/r3": "Pad right stick press",
+        "buttons/select": "Pad select, Pad touchpad",
+        "buttons/start": "Pad start",
+        "buttons/up": "Pad d-pad up",
+        "buttons/right": "Pad d-pad right",
+        "buttons/down": "Pad d-pad down",
+        "buttons/left": "Pad d-pad left"
       }
     }
   ]

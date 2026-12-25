@@ -9,4 +9,5 @@
     ('rate', 'if (u32 e = ldv32(m + queue + 0xF00)) {', 'if (u32 e = 0) {', 'blend'),
     ('rate', 'c.r[4] += 0x800; return;', 'return;', 'blend'),
     ('rate', 'if (!queue || !port || stopped) return;', 'if (stopped) return;', 'blend'),
+    ('rate', 'ld32(m + AT(0x17DFD44))', 'ld32(m + 0x17DFD44)', 'blend'), ('rate', 'ld32(m + AT(0x17DFD48))', 'ld32(m + 0x17DFD48)', 'blend'),
 ]

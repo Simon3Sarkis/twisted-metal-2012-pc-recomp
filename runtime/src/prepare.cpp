@@ -5,6 +5,7 @@
 //     The launcher may say the same with variables: TMX_BUILD_SHADERS=1, TMX_SHADER_PROGRESS=FILE, TMX_CHECK_SHADERS=1
 //     TMX_SHADER_STOP=NAME: ends with 2 as soon as the event of this name is set; what is being made is finished and written first
 //   tmx [EBOOT.elf] --check_shaders=true        ends with 0: nothing to do, 3: the step is needed (never done, or another graphics card, driver or version of the port)
+#include "places.h"
 #include "rt.h"
 #include "pipes.h"
 #include <algorithm>
@@ -18,7 +19,7 @@ static void write_progress(const std::string& file, u32 done, u32 all, int left)
     if (FILE* f = _wfopen(wide(part).c_str(), L"wb")) { fprintf(f, "%u %u\n%d\n", done, all, left); fclose(f); for (int i = 0; i < 10 && !MoveFileExW(wide(part).c_str(), wide(file).c_str(), MOVEFILE_REPLACE_EXISTING); i++) Sleep(2); }
 }
 int prepare_shaders(int argc, char** argv) {                          // -1: not asked for, the game starts
-    bool build = false, check = false; std::string file, program = "exe/v106/EBOOT.elf"; u32 threads = std::max(1u, std::thread::hardware_concurrency());
+    bool build = false, check = false; std::string file, program = std::string("exe/") + game_version().folder + "/EBOOT.elf"; u32 threads = std::max(1u, std::thread::hardware_concurrency());
     auto value = [](const char* a, const char* name) -> const char* { size_t n = strlen(name); return !strncmp(a, name, n) ? a[n] == '=' ? a + n + 1 : a[n] ? nullptr : "true" : nullptr; }; auto yes = [](const char* v) { return !strcmp(v, "true") || !strcmp(v, "1"); };
     for (int i = 1; i < argc; i++) { if (const char* v = value(argv[i], "--build_shaders")) build = yes(v); else if (const char* c = value(argv[i], "--check_shaders")) check = yes(c); else if (const char* p = value(argv[i], "--shader_build_progress_file")) file = p; else if (const char* t = value(argv[i], "--shader_build_threads")) threads = std::clamp(atoi(t), 1, 256); else if (argv[i][0] != '-') program = argv[i]; }
     if (const char* v = getenv("TMX_BUILD_SHADERS")) build |= yes(v); if (const char* v = getenv("TMX_CHECK_SHADERS")) check |= yes(v); if (const char* v = getenv("TMX_SHADER_PROGRESS")) if (file.empty()) file = v;

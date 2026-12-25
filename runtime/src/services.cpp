@@ -1,4 +1,5 @@
 // Small system libraries: modules, game data and PARAM.SFO, system settings and events, the clock library.
+#include "places.h"
 #include "rt.h"
 #include "menu_texts.h"
 #include <algorithm>
@@ -15,7 +16,7 @@ LIB(cellSysmoduleIsLoaded) { return loaded[A(0) & 0xFFFF] ? OK : 0xFFFFFFFF80012
 // ---- game data
 static std::map<std::string, std::string> sfo_text; static std::map<std::string, u32> sfo_number; static std::string title; static bool sfo_read;
 static void read_sfo() {
-    if (sfo_read) return; sfo_read = true; std::vector<u8> d; FILE* f = fopen((paths.update + "/PARAM.SFO").c_str(), "rb"); if (!f) stop("%s/PARAM.SFO is missing", paths.update.c_str()); u8 b[4096]; size_t n; while ((n = fread(b, 1, sizeof b, f))) d.insert(d.end(), b, b + n); fclose(f);
+    if (sfo_read) return; sfo_read = true; const std::string sfo = (first_version ? paths.disc + "/PS3_GAME" : paths.update) + "/PARAM.SFO"; std::vector<u8> d; FILE* f = fopen(sfo.c_str(), "rb"); if (!f) stop("%s is missing", sfo.c_str()); u8 b[4096]; size_t n; while ((n = fread(b, 1, sizeof b, f))) d.insert(d.end(), b, b + n); fclose(f);
     auto u = [&](size_t i) { u32 x = 0; if (i + 4 <= d.size()) memcpy(&x, &d[i], 4); return x; }; u32 keys = u(8), data = u(12), count = u(16); d.push_back(0);
     for (u32 i = 0; i < count; i++) { size_t e = 20 + 16 * i, k = keys + (u(e) & 0xFFFF), v = data + u(e + 12); if (e + 16 > d.size() || k >= d.size() || v >= d.size()) stop("PARAM.SFO is damaged"); if (u(e) >> 16 == 0x404) sfo_number[(char*)&d[k]] = u(v); else sfo_text[(char*)&d[k]] = (char*)&d[v]; }
     title = sfo_text["TITLE_ID"];
@@ -23,8 +24,8 @@ static void read_sfo() {
 static void put_text(u8* m, u32 at, const std::string& s, u32 size) { if (!at || !size) return; memset(m + at, 0, size); memcpy(m + at, s.data(), std::min<size_t>(s.size(), size - 1)); }
 static void put_size(u8* m, u32 at) { if (!at) return; ULARGE_INTEGER n{}; GetDiskFreeSpaceExA(".", &n, nullptr, nullptr); st32(m + at, (u32)std::min<u64>(n.QuadPart >> 10, 100u << 20)); st32(m + at + 4, 0); st32(m + at + 8, 4); }  // { free, used by the game, used by the system }, KB
 static std::string content;
-LIB(cellGameBootCheck) { read_sfo(); if (A(0)) st32(m + A(0), 1); if (A(1)) st32(m + A(1), 1); put_size(m, A(2)); if (A(3)) put_text(m, A(3), "", 32); content = "/dev_bdvd/PS3_GAME"; return OK; }  // from the disc, with an update installed
-LIB(cellGamePatchCheck) { read_sfo(); put_size(m, A(0)); content = "/dev_hdd0/game/" + title; return OK; }
+LIB(cellGameBootCheck) { read_sfo(); if (A(0)) st32(m + A(0), 1); if (A(1)) st32(m + A(1), first_version ? 0 : 1); put_size(m, A(2)); if (A(3)) put_text(m, A(3), "", 32); content = "/dev_bdvd/PS3_GAME"; return OK; }  // from the disc, with an update installed
+LIB(cellGamePatchCheck) { read_sfo(); if (first_version) return 0xFFFFFFFF8002CB27ull; put_size(m, A(0)); content = "/dev_hdd0/game/" + title; return OK; }
 // Data the game keeps for itself: a folder counts from the moment it has a PARAM.SFO, which is written when the game says that the folder is complete
 static std::string wanted; static bool creating, nothing_there; static std::map<std::string, std::string> created;
 static void write_sfo(const std::string& dir) {
@@ -62,7 +63,7 @@ LIB(cellSysutilCheckCallback) {
     for (;;) { AcquireSRWLockExclusive(&event_lock); if (events.empty()) { ReleaseSRWLockExclusive(&event_lock); return OK; } auto e = events.front(); events.pop_front(); Callback k[4]; memcpy(k, callbacks, sizeof k); ReleaseSRWLockExclusive(&event_lock); for (auto& x : k) if (x.f) guest_call(c, x.f, { e.first, e.second, x.user }); }
 }
 LIB(cellSysutilGetSystemParamInt) {
-    static const std::map<u32, u32> k{ { 0x111, 1 + (u32)menus::language() }, { 0x112, 1 }, { 0x114, 2 }, { 0x115, 0 }, { 0x116, 0 }, { 0x117, 0 }, { 0x121, 0 }, { 0x123, 0 }, { 0x141, 0 }, { 0x151, 4 }, { 0x152, 1 }, { 0x154, 0 }, { 0x155, 0 }, { 0x156, 0 }, { 0x157, 0 }, { 0x158, 0 } };
+    static const std::map<u32, u32> k{ { 0x111, 1 + (u32)menus::game_language() }, { 0x112, 1 }, { 0x114, 2 }, { 0x115, 0 }, { 0x116, 0 }, { 0x117, 0 }, { 0x121, 0 }, { 0x123, 0 }, { 0x141, 0 }, { 0x151, 4 }, { 0x152, 1 }, { 0x154, 0 }, { 0x155, 0 }, { 0x156, 0 }, { 0x157, 0 }, { 0x158, 0 } };
     auto i = k.find(A(0)); if (i == k.end()) stop("cellSysutilGetSystemParamInt: setting %X is not known", A(0)); st32(m + A(1), i->second); return OK;   // US English, French or Spanish, cross confirms, month/day/year, no parental lock, vibration on
 }
 LIB(cellSysutilGetSystemParamString) { if (A(0) != 0x113 && A(0) != 0x131) stop("cellSysutilGetSystemParamString: setting %X is not known", A(0)); put_text(m, A(1), "Player", A(2)); return OK; }

@@ -1,7 +1,20 @@
 ; ADDRESS OLD NEW GROUP ; why        (all numbers hexadecimal; see tools/ppu/main.cpp)
 ; ---- mistakes of the game itself: always on, at 30 too
+6989B4 7C632014 first ALWAYS ; an effect gives out bits that are born and dead within one picture, if that lasts longer than they live (type 93: half a second): none is left, but their number is still noted (+1666) and was added here. Bits that are not there were then taken out of the list of sorted bits a second time, its anchor broke, and the next bit walked round in it for ever (695E9C): the game stood still. Seen at 30; above 30 a picture counts 1/20 s at most
+695FA0 7C04E000 first ALWAYS ; the net under it: the place for a new bit in the sorted list is found here, in at most as many steps as there are bits. A broken list is set up anew: the bits of this effect vanish for a moment
+69CA94 54861838 first ALWAYS ; a bit is taken out of the list only if it is in it
+69A53C 54861838 first ALWAYS ; the same
+6991BC 54A91838 first ALWAYS ; the same
+6986CC 55081838 first ALWAYS ; a bit that changes its number: the same
+69F0B4 7C64182E first ALWAYS ; whoever draws the bits asks here for their list and walks through it to the end: a broken one is set up anew before that
 4EE04C 80830014 first ALWAYS ; the only place where the two blocks of per-picture memory change hands. Before that the game waits for its job queues 1, 2, 3 and 5 (65EF34), but not for the sixth (car textures are blended while a level loads): a job that came late found other data, the queue stopped, and the game stood still for ever
 4EE4A4 4BFFF285 first ALWAYS ; the ring of a job queue needs 800 bytes behind its jobs for threads that wait for room; the game gives none, and a thread that waits writes over the queue's head
+57641C 60770000 first ALWAYS ; the flame of boss 3 asks for a new smoke object (type 124) when the old one is full, and reads from address 1665 if there is none (the store has 128). At its other request (5768F0) the game looks: no smoke this time, asked for again next time. The same here
+; ---- the sound's ring with 16 blocks (group RING, [sound] reserve = 16): always the way for more than 8, and there 16 instead of 32
+9EB7F8 2B800008 2B800000 RING ; more than 8 needed?
+9EB9FC 2B800008 2B800000 RING ; the same, for sizes that are not a power of two
+9EBA6C 38C00020 38C00010 RING ; how many blocks
+9EBA8C 3DE04600 3DE04580 RING ; 4096.0 samples in the ring
 ; ---- the picture's own clock
 65EF58 807F0254 38600000 FPS ; picture loop: 0 instead of 2 vertical syncs between two pictures; the runtime keeps the distance (rate.cpp)
 65F19C 386003E8 38600000 FPS ; the main loop sleeps 1 ms after every picture (1.3 ms measured), to let the console's less urgent threads work: only a yield
@@ -22,11 +35,24 @@
 87CBC FC1AD800 4C210A42 FPS ; car camera
 9D094 EC5F1024 first FPS ; the brakes of a car: shorter pictures brake harder, each kind of car gets as much less as it needs
 2DE610 4E9E0421 tick FPS ; a beam (BulletAltSp) hits once per picture the target is touched: once per 1/30 s, as often as in the original
-2DE334 4E9E0421 tick FPS ; the same, what stands close to the place it hits
+2DE334 4E9E0421 hit FPS ; the same, what stands close to the place it hits. On the ground a hit cuts the stream and is there for one picture, 4 times a second at every rate: with `tick` half of them were lost at 60, four of five at 144
 317684 4E9E0421 tick FPS ; the beam of a boss (SweetToothSp), the same
-3174C8 4E9E0421 tick FPS ; the same, what stands close
+3174C8 4E9E0421 hit FPS ; the same, what stands close: as at 2DE334
+578520 4BFFF929 first FPS ; a flame or stream (emitters 18C5570: boss 3, a special, type 110) is a line of points that live 1.5 s, and each picture added one: 45 at 30, 90 at 60, and above 64 the list of 96 was full and the flame had holes. Now one stays for each 1/30 s; between them the last one is only the end at the nozzle
+577ED4 C02800A0 *f1 FPS ; the same: where a new point was one picture ago (13.3 units in 1/30 s)
+578098 807F0080 first FPS ; the same: it bends back by (its length)^2 * the angle that the nozzle turned since the last picture: half as much at 60, a fifth at 144, so it went further. The nozzle of 1/30 s ago is put there for the sum
+578180 EF9C02F2 first FPS ; the same: and the one of the last picture back again
+578630 4BFFDBE1 tick FPS ; the same: its smoke. Every point younger than 1.2 s gives one bit per picture, and every picture took a new object of the 128: 28 a second at 30, 58 at 60. After 2 s none was left and the game stopped
+576298 EFE107F2 EFFFF824 FPS ; the same: how fast a bit of smoke ages was multiplied by the length of the picture of its birth (30 * dt, 1 at 30): at 60 it lived twice as long. 30 / 30 instead
+576520 8B57143A first FPS ; the same: smoke gets a share of the way its point went in this picture: as if that had been 1/30 s
+5785B0 4BFFE391 tick FPS ; the same: the bits along the stream (types 62 and 131) of the other two kinds, and of all where it hits
+5787D8 4BFFE169 tick FPS ; the same, where it hits nothing
+576C64 EC42D1BA first FPS ; the same: how fast the nozzle moves, from its way in this picture
+576EEC 408200F4 first FPS ; the same: the speed of a bit, from the way of its point in this picture
+5785A4 4BFFED25 hit FPS ; the same: 4 sparks per picture where the stream hits (r3: the emitter)
+577680 FC20E210 first FPS ; the same: their speed
 321868 4E9E0421 tick FPS ; a stream (type 110), the same
-321618 4E9E0421 tick FPS ; the same, what stands close
+321618 4E9E0421 hit FPS ; the same, what stands close: as at 2DE334
 3218C4 4BEA131D tick FPS ; the same: sets on fire
 2FD304 2C040000 first FPS ; a special that counts pictures: 3 to the next shot, 10 to the next missile, 150 in all
 2FD400 3063FFFF tick FPS ; the same: what is left of the 150
@@ -42,11 +68,11 @@
 30A2D0 30630001 tick FPS ; the same
 30AE28 30630001 tick FPS ; the same
 181114 48039CC5 tick FPS ; electric cage: a car outside loses 0.1875 per picture
-914A0 48129939 tick FPS ; ground that hurts (material 1161): 0.375 per wheel and picture
-CDE30 480ECFA9 tick FPS ; the same, bike
-12E778 4808C661 tick FPS ; the same, helicopter
-62F8C 48157E4D tick FPS ; the same, vehicles without the wheels of a car
-18C720 4802E6B9 tick FPS ; the same
+914A0 48129939 hit FPS ; ground that hurts (material 1161): 0.375 per touch and picture. The touches are those of the physics since the last picture: a car that bounces has one now and then
+CDE30 480ECFA9 hit FPS ; the same, bike
+12E778 4808C661 hit FPS ; the same, helicopter
+62F8C 48157E4D hit FPS ; the same, vehicles without the wheels of a car
+18C720 4802E6B9 hit FPS ; the same
 9CA40 4811E399 tick FPS ; a boss drives over a car: 0.5 per wheel and picture
 41838 481795A1 tick FPS ; boss 3: 0.75 per picture in one part of a movement
 4308C 48177D4D tick FPS ; boss 3: 0.25 per picture outside the ring
@@ -58,9 +84,9 @@ CDE30 480ECFA9 tick FPS ; the same, bike
 3089D8 4BFFF191 tick FPS ; a special that holds and drags a car: pushes, spins and lifts it in every picture
 1CF744 EC6100F2 first FPS ; shaking free from ice: what a press gives is made with the length of the picture, twice
 1D01D4 EC6100F2 first FPS ; putting out the fire: the same
-12E97C 4808C45D tick FPS ; the ram of boss 3 against the helicopter: 1 per picture
-12E9B4 4808C425 tick FPS ; the same while it swings: 10 per picture
-10ACF0 480C14B9 tick FPS ; electric wall: 2.5 of the health and a push in every picture in it
+12E97C 4808C45D hit FPS ; the ram of boss 3 against the helicopter: 1 per picture it touches
+12E9B4 4808C425 hit FPS ; the same while it swings: 10 per picture
+10ACF0 480C14B9 hit FPS ; electric wall: 2.5 of the health and a push in every picture a car touches it
 320EA8 EC2100B2 *f1 FPS ; flying weapon of a boss (types 91 to 113): thrust per picture, up
 320F6C EC4200F2 *f2 FPS ; the same, forward
 321100 EC2100B2 *f1 FPS ; the same, up
@@ -103,6 +129,7 @@ D0818 30A50001 tick FPS ; the same, bike
 93974 2805012C first FPS ; a car may come to rest from the 300th picture of a match on
 10B35C 2803001E first FPS ; a task from the 30th picture on
 F5560 3063FFFF tick FPS ; things that break: effects every 20 pictures
+6BD0C4 38600060 first FPS ; types 52, 53, 65, 73, 98, 99, 115, 127, 134 and 155 give rate * time bits per picture, rounded, and what is left over was thrown away: 1 of 1 at 30, none at 60. The rest is kept for each object
 1AA7AC 30E7FFFF tick FPS ; training: the list waits 5, 15, 30 pictures
 1AAC74 314AFFFF tick FPS ; the same
 1ABA94 EC21F82A tick FPS ; training: a headline comes and goes by pictures
@@ -204,6 +231,9 @@ FEA60 D03F0078 first FPS ; a thrown weapon with an aiming line flies a path of 1
 2D8214 C0659640 *f3 FPS ; faster, 3 * stick (weapon 2D8170)
 2D8434 C0659644 *f3 FPS ; slower
 2D8254 EC6320B8 *f3 FPS ; turbo, a tenth of the way
+5C09C0 F821FF71 first FPS ; a pad is looked at: the runtime notes when each button went down and up
+5C0BF0 F821FFB1 first FPS ; a button pressed twice (turbo, quick reverse): the game allows 9 pictures for the first press and 17 for the gap. Which button is asked for
+5C0DDC EBE10048 first FPS ; the same: the answer, by the time
 2D9994 C0639640 *f3 FPS ; faster (2D93B8)
 2D9A20 C0639644 *f3 FPS ; slower
 2CE1E4 C084934C *f4 FPS ; faster (2CD840)
@@ -448,11 +478,16 @@ D54E0 ED230272 *f9 FPS ; a camera of the script turns by a twentieth of its limi
 5202C 3063FFFE tick FPS ; its opacity falls by 2 of 255 per picture
 144EE8 C024F82C *f1 FPS ; zoom of the free camera: 0.75 per picture
 145018 C026F82C *f1 FPS ; the same, back
+60364C 2C030000 first FPS ; sounds of an arena, thrown for with dice in every picture (1 of 11): at 144 they began five times as often. Between two 1/30 s nothing is thrown
+6042C8 2C030000 first FPS ; the same, 1 of 6
+6042F4 2C030000 first FPS ; the same, 1 of 5
+60490C 2C030000 first FPS ; one of five sounds, chosen in every picture, begins if it is silent: also once per 1/30 s
+604978 2C030000 first FPS ; the same, the other five
 6171EC 2C030000 first FPS ; sound of a car: means over the last 10 pictures of its movement; the whole update runs once per 1/30 s
 617630 FC63202A first FPS ; and takes the time since its last run
 617688 FC21182A first FPS ; the same
 617D8C FFA308BA first FPS ; the same
-622194 EC210172 first FPS ; low pass over all sound goes half of its way per picture
+10DC20 485142D9 tick FPS ; the whole update of the sound manager: once per 1/30 s, as in the original (3D positions, volumes, the low pass, which sounds start, wait and end)
 ; ---- tasks after N pictures
 4EEB1C 7CC93014 first FPS ; tasks that wait for a number of pictures (ActionDispatch 10564, Destructible wait task F189C): the runtime counts the time instead, right also when the rate changes meanwhile
 4EEBB0 7CEA3814 first FPS ; the same

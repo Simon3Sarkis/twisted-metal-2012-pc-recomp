@@ -2,7 +2,7 @@
 #include "rt.h"
 #include <functional>
 namespace tmx { Fn** g_code; u32 g_code_begin, g_code_words; }
-namespace tmx::rt { u8* g; static double now = 100; double seconds() { return now; } void log(const char*, ...) {} void camera_start(); }
+namespace tmx::rt { u8* g; static double now = 100; double seconds() { return now; } void log(const char*, ...) {} void camera_start(); bool camera_set(const std::string&); }
 #include "camera.h"
 using namespace tmx; using camera::P; static int bad; static const char* name;
 #define CHECK(x, ...) do { if (!(x)) { bad++; printf("%s: ", name); printf(__VA_ARGS__); printf("  [%s]\n", #x); } } while (0)
@@ -74,6 +74,9 @@ int main(int argc, char** argv) {
     rt::g = (u8*)VirtualAlloc(nullptr, 0x2000000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE); g_code_begin = 0x10000; g_code_words = 0x300000; g_code = (Fn**)calloc(g_code_words, 8); auto set = [&](u32 a, Fn* f) { g_code[(a - g_code_begin) / 4] = f; };
     set(0x642738, cast); set(0x680C60, original); if (argc > 1) { SetEnvironmentVariableA("TMX_CAMERA", argv[1]); _putenv((std::string("TMX_CAMERA=") + argv[1]).c_str()); } rt::camera_start();
     if (argc > 1 && !strcmp(argv[1], "ground")) { name = "ground"; level = { flat(0), { { -10, 0, 0 }, { 1, 0, 0 }, everywhere } }; level[0].inside = [](P p) { return p.x > -10; }; camera_at({ -50, 0, 14 }, { 0, 0, 4 }); CHECK(in == 0, "rocks as on the console"); fresh(); CHECK(camera_at({ -50, 0, 3 }, { 0, 0, 4 }) == 0, "a wall is not the ground"); level = { flat(0) }; fresh(); CHECK(camera_at({ -20, 0, -5 }, { 0, 0, 4 }) > 5, "but above the ground"); } else
-    if (argc > 1 && !strcmp(argv[1], "console")) { name = "console"; CHECK(g_code[(0x680C60 - g_code_begin) / 4] == original, "nothing is taken over"); } else for (auto& t : all) { name = t.name; int b = bad; t.f(); printf("%s: %s\n", t.name, bad == b ? "right" : "WRONG"); }
+    if (argc > 1 && !strcmp(argv[1], "console")) { name = "console"; CHECK(g_code[(0x680C60 - g_code_begin) / 4] == original, "nothing is taken over"); level = { flat(0) }; CHECK(rt::camera_set("free"), "a word it knows"); fresh(); CHECK(camera_at({ -20, 0, -5 }, { 0, 0, 4 }) > 5, "chosen while the game runs"); } else for (auto& t : all) { name = t.name; int b = bad; t.f(); printf("%s: %s\n", t.name, bad == b ? "right" : "WRONG"); }
+    if (argc < 2) {                                                    // changed while the game runs
+        name = "live"; level = { flat(0) }; rt::camera_set("console"); fresh(); CHECK(camera_at({ -20, 0, -5 }, { 0, 0, 4 }) == 0 && !casts, "as on the console"); CHECK(!rt::camera_set("sideways"), "no such word"); fresh(); CHECK(camera_at({ -20, 0, -5 }, { 0, 0, 4 }) == 0, "and nothing changes by it");
+        level = { flat(0), { { -10, 0, 0 }, { 1, 0, 0 }, everywhere } }; level[0].inside = [](P p) { return p.x > -10; }; rt::camera_set("ground"); fresh(); camera_at({ -50, 0, 14 }, { 0, 0, 4 }); CHECK(in == 0, "rocks as on the console"); rt::camera_set("free"); fresh(); camera_at({ -50, 0, 14 }, { 0, 0, 4 }); CHECK(in > 0, "out of the rock again"); printf("live: %s\n", bad ? "WRONG" : "right"); }
     printf("%s\n", bad ? "WRONG" : "all right"); return bad != 0;
 }

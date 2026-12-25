@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 R = Path(os.environ.get('TMX_PROJECT', Path(__file__).resolve().parents[2])); os.chdir(R); SRC = Path(os.environ.get('TMX_SRC', R / 'runtime/src')); T = Path(os.environ.get('TMX_TESTS', R / 'tests/gpu')); HERE = Path(__file__).resolve().parent; O = Path(os.environ.get('TMX_TEST_OUT', 'build/tests/prepare')).resolve()
-POST = ' passes passes_a passes_b post_game'                            # rsx.cpp calls the picture effects, off here
+POST = ' passes passes_a passes_b passes_up post_game upscale'                            # rsx.cpp calls the picture effects, off here
 CL = r'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\Llvm\x64\bin\clang-cl.exe'; MSYS = 'C:/msys64/ucrt64/bin'; CAP = Path('build/capture')
 ENV = dict(os.environ, TMX_SHADERC=MSYS + '/libshaderc_shared.dll', TMX_GPU='RTX', __GL_SHADER_DISK_CACHE_PATH=str(O / 'driver'))      # never the driver's own store
 FLAGS = '-nologo -std:c++20 -O2 -EHsc -arch:AVX2 -clang:-ffp-contract=off -clang:-frounding-math -D_CRT_SECURE_NO_WARNINGS -Iruntime/include -Ithird_party -w'.split()
@@ -173,6 +173,6 @@ def mutate(first, last):
 if __name__ == '__main__':
     a = sys.argv[1:]; e = build()
     if e: sys.exit(e)
-    if a[:1] == ['--mutate'] and os.environ.get('TMX_MAY_HANG') != '1': sys.exit('planted mistakes run on the real graphics card, which can reset it; TMX_MAY_HANG=1 allows it, only on the word of the owner')
+    if a[:1] == ['--mutate'] and os.environ.get('TMX_MAY_HANG') != '1': sys.exit('planted mistakes run on the real graphics card, which can reset it; TMX_MAY_HANG=1 allows it, only if a frozen PC does not matter')
     if a[:1] == ['--mutate']: sys.exit(mutate(int(a[1]) if len(a) > 1 else 0, int(a[2]) if len(a) > 2 else len(MISTAKES)) and 1)
     sys.exit(go(a or list(TESTS), O) and 1)

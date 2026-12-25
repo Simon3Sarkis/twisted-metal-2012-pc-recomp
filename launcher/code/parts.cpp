@@ -16,7 +16,7 @@ static const CodeSide& code() {
         wchar_t at[1024]; DWORD n = GetEnvironmentVariableW(L"TMX_CODE", at, 1024); if (!n || n >= 1024) { GetModuleFileNameW(nullptr, at, 1024); wchar_t* e = wcsrchr(at, L'\\'); wcscpy_s(e ? e + 1 : at, 32, L"tmx_code.dll"); }
         HMODULE d = LoadLibraryW(at); if (!d) rt::stop("tmx_code.dll is missing or damaged (error %lu). It is made from your copy of the game: choose Repair, or start \"Twisted Metal.exe\" with --repair.", GetLastError());
         auto f = (const CodeSide * (*)(const RuntimeSide*, u32))(void*)GetProcAddress(d, "tmx_game_code"); static RuntimeSide r{ bad_call, bad_instruction, trap, import_call, system_call, timebase, store_conditional, jump_buffer, long_jump,
-            spu_bad, spu_channel_count, spu_event_due, spu_read_channel, spu_stop, spu_write_channel, spu_call_outside, spu_odd, spu_interrupt, spu::holds_all, (void*)spu_cull,
+            spu_bad, spu_channel_count, spu_event_due, spu_read_channel, spu_stop, spu_write_channel, spu_call_outside, spu_odd, spu_interrupt, spu::holds_all, (void*)spu_cull, spu_functions(),
 #ifdef TMX_SPU_MFC
             spu_command,
 #endif
