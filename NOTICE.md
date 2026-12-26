@@ -13,4 +13,4 @@ The project's own code is under the GPL-3.0 (`LICENSE`), with an additional perm
 | Table of SPU opcodes for a test, from the Linux kernel (`arch/powerpc/xmon/spu-insns.h`, Copyright 2006 Free Software Foundation) | `tests/spu/opcodes.py` | GPL-2.0-or-later |
 
 `launcher/packaging/LICENCES.txt` lists what a built package would contain in addition (LLVM, Python, shaderc).
-On Linux the films are decoded by the system's FFmpeg (LGPL), which is loaded at run time and not included.
+On the Steam Deck the films are decoded by the system's FFmpeg (LGPL), which is loaded at run time. For other Linux the download brings FFmpeg 4.4 with nothing but its H.264 decoder (LGPL 2.1 or later) and its source; `linux-setup/game/top/licenses/READ-ME-FIRST.txt` lists everything in that download.

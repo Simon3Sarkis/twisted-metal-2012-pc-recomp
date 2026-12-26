@@ -67,9 +67,14 @@ your own copy.
 - Very rarely an explosion has a straight edge
 - No online play. Only the US disc (BCUS98106)
 
-## Steam Deck
+## Steam Deck and Linux
 
-There is a native version; its source is in `steam-deck/`. It is made on your PC from your own copy and then copied to the Deck.
+There is a native version, with a setup of its own: `TwistedMetal2012-v1.0.0-SteamDeck-Linux.tar.gz` on the releases page makes and installs the game on the Deck itself,
+from your own copy. No Windows PC and no Proton. On the Deck's desktop put it, your copy, RPCS3 for Linux and the PlayStation 3 system software into one folder, double click
+*Install Twisted Metal* and press INSTALL. It takes 15 to 20 minutes, once. The guide with pictures is inside. An installation made with the earlier add-on is found and goes on; saves and settings stay.
+Its source is in `steam-deck/` (the game) and `linux-setup/` (the setup). Other Linux: glibc 2.38 or newer and Vulkan 1.3. On Ubuntu 24.04 the installation, menus and films were tried, matches with a real
+graphics card were not: reports are welcome.
+
 Two arenas were measured at 60 FPS; the heaviest one makes 48 to 56 with many cars. With the internal resolution at 75 % it is faster and uses less power.
 It has the setup, the settings, the draw distance, night mode and the choice of the sound output. HDR, the photo mode, skipping and the trophy page are only in
 the Windows version for now. It needs your copy with update 1.06 or as it is on the disc (1.00), not 1.01 to 1.05.
@@ -96,6 +101,7 @@ The port is not in the launcher's catalog yet. Until then: unpack the release, t
 | `tests/` | tests, most of them with planted mistakes that they have to notice |
 | `docs/` | `TECHNICAL.md` (commands, files, two rare freezes and their cures), `frame.md` (how a picture is made) |
 | `steam-deck/` | the source of the native Steam Deck version |
+| `linux-setup/` | the setup for Steam Deck and other Linux |
 
 ## Building
 

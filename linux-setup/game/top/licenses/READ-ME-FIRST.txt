@@ -1,0 +1,51 @@
+Twisted Metal for Steam Deck and Linux: what is in it, and under which licence
+=============================================================================
+
+It contains no program code, no sounds, no films and no shaders of the game "Twisted Metal" (2012). The game's program is
+translated and compiled on your device from your own copy. What there is of the game: the picture in the icon (see below);
+pictures in the guide, which show it; in the tables of changes (setup/tools/ppu/patches*.txt) single instruction words, the
+old one and the new one; and in setup/profile.profdata how often which function of the game runs: addresses and counts.
+"Twisted Metal" and "PlayStation" are trademarks of Sony Interactive Entertainment. This port has nothing to do with Sony,
+or with Valve, and is not approved by them.
+
+The port's own code and art ............ GNU General Public License, version 3 ........... GPL-3.0.txt
+                                         sources: github.com, twisted-metal-2012-pc-recomp
+The icon ............................... made by LittleMissGhostess, from SteamGridDB
+                                         https://www.steamgriddb.com/game/5246667/icons
+                                         It shows artwork of the game, which belongs to Sony Interactive
+                                         Entertainment. It is not under the GPL.
+
+Inside the game's program (setup/files/twisted-metal) and the window of the setup (setup/window):
+  rexglue SDK (changed) ................ BSD 3-Clause, Copyright (c) 2026, Tom Clay. Portions are derived from the
+                                         Xenia project, BSD 3-Clause, Copyright (c) 2022, Ben Vanik and
+                                         contributors ..................................... rexglue-sdk.txt
+  Dear ImGui ........................... MIT, Copyright (c) 2014-2025 Omar Cornut ......... imgui.txt
+  SDL 3 ................................ zlib, Copyright (c) 1997-2026 Sam Lantinga ....... SDL3.txt
+  libc++ and libc++abi ................. Apache License 2.0 with LLVM exceptions .......... LLVM.txt
+  Anton (font) ......................... SIL Open Font License 1.1 ........................ Anton-font-OFL-1.1.txt
+  Inter (font) ......................... SIL Open Font License 1.1, Copyright (c) 2016
+                                         The Inter Project Authors ........................ (same licence text)
+Next to them:
+  gamecontrollerdb.txt ................. zlib, the community's SDL_GameControllerDB ....... gamecontrollerdb.txt
+  pictures for Steam ................... our own
+  setup/llvm (Clang and LLD 20.1.8) .... Apache License 2.0 with LLVM exceptions .......... LLVM.txt
+                                         as apt.llvm.org gives them out for Ubuntu 24.04
+  setup/python (Python 3.12) ........... Python Software Foundation License ............... Python.txt
+  the libraries in setup/llvm/lib and setup/python/lib ... as Ubuntu 24.04 has them (names for debugging taken out); whose they are and under
+                                         which licence stands in the folder "libraries of Ubuntu 24.04". Their sources:
+                                         packages.ubuntu.com/noble
+  setup/files/lib/shaders .............. our own small library on top of glslang .......... glslang.txt
+                                         used only where a Linux has no shaderc of its own
+  setup/files/lib/films ................ FFmpeg 4.4 (libavcodec, libavutil), only its H.264 decoder,
+                                         GNU Lesser General Public License 2.1 or later ... FFmpeg-LGPL-2.1.txt
+                                         used on every Linux but SteamOS (libavcodec.so.62 is the name the game looks for). The sources it was
+                                         built from: source/ffmpeg-4.4-h264.tar.xz. You may replace the two files.
+                                         built with: configure --disable-everything --enable-decoder=h264 --enable-shared
+                                         --disable-static --disable-autodetect --disable-programs --disable-doc
+
+Not included, but used: RPCS3 (GPL 2.0), which decrypts the program of your own copy. It is your own, or the setup downloads
+it when you press DOWNLOAD, unchanged, from its project's page: https://github.com/RPCS3/rpcs3-binaries-linux
+Its source and licence: https://github.com/RPCS3/rpcs3
+Not included either: the PS3 system software and the update of the game. When you press that button, the setup downloads them
+from Sony's own servers. Sony's terms of use apply to them.
+And what your own system has: the C library, Vulkan and the driver of your graphics card, PipeWire, PulseAudio or ALSA.

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Install Twisted Metal
+Name[fr]=Installer Twisted Metal
+Name[es]=Instalar Twisted Metal
+Comment=Makes the game on this device from your own copy, or brings it up to date
+Comment[fr]=Crée le jeu sur cet appareil à partir de votre copie, ou le met à jour
+Comment[es]=Crea el juego en este dispositivo a partir de tu copia, o lo actualiza
+Icon=applications-games
+Terminal=false
+Exec=bash -c "d=\\$(dirname \\"\\$1\\"); [ -f \\"\\$d/setup/setup.sh\\" ] && exec bash \\"\\$d/setup/setup.sh\\"; kdialog --title \\"Twisted Metal\\" --error \\"Unpack the whole download first, then start this in the new folder.\\"" bash %k
+Categories=Game;
