@@ -1,33 +1,53 @@
-# Twisted Metal (2012): PC port
+<div align="center">
 
-A huge thanks to the [K2XPC](https://github.com/dodoflump/K2XPC) project. This couldn't have been possible without the idea of using a native renderer.
+<img src="docs/pictures/icon.png" width="96" alt="">
+
+# Twisted Metal (2012) on PC
+
+**A native Windows, Steam Deck and Linux port of the PlayStation 3 game, made from your own copy.**
+
+[**Download**](https://github.com/Simon3Sarkis/twisted-metal-2012-pc-recomp/releases/latest) · [How to install](#install) · [What works](#what-works) · [Steam Deck and Linux](#steam-deck-and-linux) · [Known problems](#known-problems) · [Report a problem](../../issues)
+
+<img src="docs/pictures/hero.jpg" alt="Sweet Tooth fires his rockets, 4K">
+
+</div>
 
 A native Windows port of Twisted Metal (Eat Sleep Play / Sony, 2012, PlayStation 3), made by static recompilation.
 The game's program is translated into C++ and compiled on your own PC, from your own copy of the game.
 It is not an emulator, and it is not based on ps3recomp, RPCS3 or another port: the translators for the main processor
 (PPU) and the helper processors (SPU), the system layer and the Vulkan renderer were written for this project.
 
+A huge thanks to the [K2XPC](https://github.com/dodoflump/K2XPC) project. This couldn't have been possible without the idea of using a native renderer.
+
 > **Looking for the port to play?** Have a look at [Calypso](https://github.com/TheEvilMF/Calypso) first. It is made by a friend, and it is
 > the one I recommend: it has online play, a paint shop, new cars and more. This repository is a second, independent port. I had already
 > done a lot of work on it, so I'm releasing it as another option.
 
-**Version 1.0.3.** Downloads are on the [releases page](https://github.com/Simon3Sarkis/twisted-metal-2012-pc-recomp/releases).
+## Pictures
 
-## Bring your own game
-
-**No game files are in this repository**, no code generated from them, no system software and no keys. (The exceptions: 16 bytes in
-`runtime/src/files.cpp` that mend a known fault in some copies of the disc, and single instruction words in the patch lists, to check the right place.) You need:
-
-- your own copy of the disc, US edition BCUS98106, as a folder or a decrypted `.iso`
-- your own [RPCS3](https://rpcs3.net), as it is downloaded or installed, and the PlayStation 3 system software from playstation.com. RPCS3
-  decrypts your copy once; the game does not run in it. The setup can get both from their makers when you press a button
-- optional: update 1.06 of the game
-
-Put everything into one folder, start `Twisted Metal.exe`, press INSTALL. The guide with pictures (PDF, in English, French and Spanish) lies
-in the download. From the second start on the game asks this page on GitHub once at each start whether there is a newer version ("Notify me of updates" turns that off).
-Everything else goes to the internet only when you press a button that says so.
+<table>
+<tr>
+<td width="50%"><img src="docs/pictures/city.jpg" alt="Sweet Tooth above the city"><br><sub>Sweet Tooth above the city</sub></td>
+<td width="50%"><img src="docs/pictures/castle.jpg" alt="Merlin's Castle"><br><sub>Merlin's Castle</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/pictures/explosion.jpg" alt="An explosion in the lobby"><br><sub>An explosion in the lobby</sub></td>
+<td width="50%"><img src="docs/pictures/suburb.jpg" alt="The suburb"><br><sub>The suburb</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/pictures/match1.jpg" alt="In a match"><br><sub>In a match</sub></td>
+<td width="50%"><img src="docs/pictures/garage.jpg" alt="Choosing a car"><br><sub>Choosing a car</sub></td>
+</tr>
+</table>
 
 ## What works
+
+<table>
+<tr>
+<td width="50%"><img src="docs/pictures/menu.jpg" alt="The game's own main menu, with keyboard and mouse"><br><sub>The game's own main menu, with keyboard and mouse</sub></td>
+<td width="50%"><img src="docs/pictures/settings.jpg" alt="PC settings inside the game, in the game's own look"><br><sub>PC settings inside the game, in the game's own look</sub></td>
+</tr>
+</table>
 
 - **Setup:** one folder, one button. It finds everything by itself, usually takes 5 to 15 minutes, updates older versions, repairs damaged files
 - **The game:** story, bosses, challenge matches, training, two to four players on one screen, saving, films, trophies. Saved games from RPCS3 can
@@ -50,12 +70,67 @@ Everything else goes to the internet only when you press a button that says so.
 
 Played and tested on one PC (Ryzen 9 9950X3D, RTX 4090), much of it by an automatic player and by scripts.
 
-## How some parts were made
+## Install
 
-This is not clean-room work. The picture effects (`runtime/src/effects_*.cpp`, `runtime/src/shaders/post_*`), the work on vertices and
-particles (`effects_geometry.cpp`) and functions of the sound engine (`effects_sound.cpp`) were rewritten for the PC after studying the game's own programs, and the patch lists come from reading
-the game. They do the same arithmetic in the same order; none of the program's code is copied, and the sound's tables are read from
-your own copy.
+**No game files are in this repository.** You bring your own copy: the US disc, BCUS98106.
+
+1. Take the newest version from [Releases](https://github.com/Simon3Sarkis/twisted-metal-2012-pc-recomp/releases/latest) and unpack it.
+2. Put your copy, RPCS3 and the PlayStation 3 system software into the same folder. The setup can fetch the last two from their makers.
+3. Start `Twisted Metal.exe` and press INSTALL.
+
+A guide with pictures lies in the download, in English, French and Spanish:
+
+<p align="center"><a href="https://github.com/Simon3Sarkis/twisted-metal-2012-pc-recomp/releases/latest"><img src="docs/pictures/guide.png" alt="The first pages of the guide" width="900"></a></p>
+
+<details>
+<summary><b>What exactly is needed, and what goes to the internet</b></summary>
+
+**No game files are in this repository**, no code generated from them, no system software and no keys. (The exceptions: 16 bytes in
+`runtime/src/files.cpp` that mend a known fault in some copies of the disc, and single instruction words in the patch lists, to check the right place.) You need:
+
+- your own copy of the disc, US edition BCUS98106, as a folder or a decrypted `.iso`
+- your own [RPCS3](https://rpcs3.net), as it is downloaded or installed, and the PlayStation 3 system software from playstation.com. RPCS3
+  decrypts your copy once; the game does not run in it. The setup can get both from their makers when you press a button
+- optional: update 1.06 of the game
+
+Put everything into one folder, start `Twisted Metal.exe`, press INSTALL. The guide with pictures (PDF, in English, French and Spanish) lies
+in the download. From the second start on the game asks this page on GitHub once at each start whether there is a newer version ("Notify me of updates" turns that off).
+Everything else goes to the internet only when you press a button that says so.
+
+</details>
+
+<details>
+<summary><b>Settings outside the game: Twisted Metal Configuration (Windows)</b></summary>
+
+All PC settings can also be changed without starting the game.<br><br><img src="docs/pictures/configuration.jpg" width="720" alt="Twisted Metal Configuration">
+
+</details>
+
+<details>
+<summary><b>RecompLauncher</b></summary>
+
+The Windows release is made for [RecompLauncher](https://recomplauncher.com): `recomplauncher.json` lies in it beside the program. Easy Setup asks for three things:
+
+1. **The game**: your own disc, USA edition BCUS98106, as a decrypted `.iso` or a folder with `PS3_GAME`.
+2. **Update 1.06** (may be left out): the folder with its five packages, or RPCS3's folder if it is installed there.
+3. **Your RPCS3** (`rpcs3.exe`) with the PS3 system software in it, to decrypt the game once. Or a folder with the decrypted files.
+
+It then translates and compiles the game from your copy, which takes from a minute to a quarter of an hour. After that, Play starts the game directly. The settings are on the game's page and in the game. Everything the port writes stays in the game's folder (`recompdata`); it makes no shortcuts and does not update itself. **Set Up Again** adds the update later and repairs damaged files; saved games stay.
+
+The port is not in the launcher's catalog yet. Until then: unpack the release, then in RecompLauncher Settings > Developers > Developer tools > Add a build, and choose the folder.
+
+</details>
+
+## Steam Deck and Linux
+
+There is a native version, with a setup of its own: `TwistedMetal2012-v1.0.3-Linux-x64.tar.gz` on the releases page makes and installs the game on the Deck itself,
+from your own copy. No Windows PC and no Proton. On the Deck's desktop put it, your copy, RPCS3 for Linux and the PlayStation 3 system software into one folder, double click
+*Install Twisted Metal* and press INSTALL. It takes 15 to 20 minutes, once. The guide with pictures is inside. An installation made with the earlier add-on is found and goes on; saves and settings stay.
+Its source is in `steam-deck/` (the game) and `linux-setup/` (the setup). Other Linux: glibc 2.38 or newer and Vulkan 1.3. On Ubuntu 24.04 the installation, menus and films were tried, matches with a real
+graphics card were not: reports are welcome.
+
+Two arenas were measured at 60 FPS; the heaviest one makes 48 to 56 with many cars. With the internal resolution at 75 % it is faster and uses less power.
+It has what the Windows version has, also the photo mode, skipping and the trophy page. The upscalers (FSR, DLSS, XeSS) are missing. HDR is offered where the system offers it, but it could not be tried yet. It needs your copy with update 1.06 or as it is on the disc (1.00), not 1.01 to 1.05.
 
 ## Known problems
 
@@ -71,30 +146,20 @@ your own copy.
 - Very rarely an explosion has a straight edge
 - No online play. Only the US disc (BCUS98106)
 
-## Steam Deck and Linux
+## For the curious
 
-There is a native version, with a setup of its own: `TwistedMetal2012-v1.0.3-Linux-x64.tar.gz` on the releases page makes and installs the game on the Deck itself,
-from your own copy. No Windows PC and no Proton. On the Deck's desktop put it, your copy, RPCS3 for Linux and the PlayStation 3 system software into one folder, double click
-*Install Twisted Metal* and press INSTALL. It takes 15 to 20 minutes, once. The guide with pictures is inside. An installation made with the earlier add-on is found and goes on; saves and settings stay.
-Its source is in `steam-deck/` (the game) and `linux-setup/` (the setup). Other Linux: glibc 2.38 or newer and Vulkan 1.3. On Ubuntu 24.04 the installation, menus and films were tried, matches with a real
-graphics card were not: reports are welcome.
+<details>
+<summary><b>How some parts were made</b></summary>
 
-Two arenas were measured at 60 FPS; the heaviest one makes 48 to 56 with many cars. With the internal resolution at 75 % it is faster and uses less power.
-It has what the Windows version has, also the photo mode, skipping and the trophy page. The upscalers (FSR, DLSS, XeSS) are missing. HDR is offered where the system offers it, but it could not be tried yet. It needs your copy with update 1.06 or as it is on the disc (1.00), not 1.01 to 1.05.
+This is not clean-room work. The picture effects (`runtime/src/effects_*.cpp`, `runtime/src/shaders/post_*`), the work on vertices and
+particles (`effects_geometry.cpp`) and functions of the sound engine (`effects_sound.cpp`) were rewritten for the PC after studying the game's own programs, and the patch lists come from reading
+the game. They do the same arithmetic in the same order; none of the program's code is copied, and the sound's tables are read from
+your own copy.
 
-## RecompLauncher
+</details>
 
-The Windows release is made for [RecompLauncher](https://recomplauncher.com): `recomplauncher.json` lies in it beside the program. Easy Setup asks for three things:
-
-1. **The game**: your own disc, USA edition BCUS98106, as a decrypted `.iso` or a folder with `PS3_GAME`.
-2. **Update 1.06** (may be left out): the folder with its five packages, or RPCS3's folder if it is installed there.
-3. **Your RPCS3** (`rpcs3.exe`) with the PS3 system software in it, to decrypt the game once. Or a folder with the decrypted files.
-
-It then translates and compiles the game from your copy, which takes from a minute to a quarter of an hour. After that, Play starts the game directly. The settings are on the game's page and in the game. Everything the port writes stays in the game's folder (`recompdata`); it makes no shortcuts and does not update itself. **Set Up Again** adds the update later and repairs damaged files; saved games stay.
-
-The port is not in the launcher's catalog yet. Until then: unpack the release, then in RecompLauncher Settings > Developers > Developer tools > Add a build, and choose the folder.
-
-## Where things are
+<details>
+<summary><b>Where things are</b></summary>
 
 | Folder | What |
 |---|---|
@@ -106,7 +171,10 @@ The port is not in the launcher's catalog yet. Until then: unpack the release, t
 | `steam-deck/` | the source of the native Steam Deck version |
 | `linux-setup/` | the setup for Steam Deck and other Linux |
 
-## Building
+</details>
+
+<details>
+<summary><b>Building it yourself</b></summary>
 
 There is no comfortable way yet. This is the order; [docs/TECHNICAL.md](docs/TECHNICAL.md) has the details.
 
@@ -125,10 +193,12 @@ console's buttons) and the test of the button texts.
 
 **Never set `TMX_MAY_HANG=1`:** the tests behind it have hung a graphics card.
 
+</details>
+
 ## Legal
 
 "Twisted Metal" and "PlayStation" are trademarks of Sony Interactive Entertainment. This project has nothing to do with Sony and is not
-approved by it.
+approved by it. The screenshots show the game, which belongs to Sony Interactive Entertainment.
 
 License: GPL-3.0 for the project's own code (see [LICENSE](LICENSE)), with an [additional permission](LICENSE-ADDITIONAL-PERMISSION.txt) for use with NVIDIA DLSS, Intel XeSS and AMD FSR. Parts of other projects keep their own licences, see [NOTICE.md](NOTICE.md).
 
