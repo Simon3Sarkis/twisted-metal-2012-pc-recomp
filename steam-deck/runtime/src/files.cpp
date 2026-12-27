@@ -3,6 +3,7 @@
 //   /dev_hdd0/game/BCUS98106        game/update     (read only)
 //   everything the game writes      user/dev_hdd0/..., user/dev_hdd1/...
 // A file in user/ hides the one with the same name in game/, so the originals are never changed.
+#include "tape.h"
 #include "places.h"
 #include "rt.h"
 #include "button_pictures.h"
@@ -69,7 +70,7 @@ static u64 open_file(const std::string& name, u32 flags, u32& fd) {
     if (h == INVALID_HANDLE_VALUE) { DWORD e = GetLastError(); static std::set<std::string> told; static SRWLOCK l = SRWLOCK_INIT; AcquireSRWLockExclusive(&l); if (told.insert(name).second) log("open %s: not there (%lu)", name.c_str(), e); ReleaseSRWLockExclusive(&l); return from_windows(e); }
     auto f = std::make_shared<File>(); f->h = h; f->append = flags & 02000; f->write = write; f->disc = p.own.empty(); f->path = name;
     if (!write) for (auto& d : kDamage) if (name == d.file) { u8 b[16]; u64 n; if (transfer(*f, false, b, 16, d.at, n) == OK && n == 16 && !memcmp(b, d.wrong, 16)) { f->damage = &d; log("%s: 16 bytes at %llX are damaged in this copy of the disc, the right ones are known and used", name.c_str(), d.at); } }
-    fd = add(f); log("open %s as %u%s", name.c_str(), fd, write ? " for writing" : ""); return OK;
+    fd = add(f); if (!write) tape_file(name.c_str()); log("open %s as %u%s", name.c_str(), fd, write ? " for writing" : ""); return OK;
 }
 static u64 transfer(File& f, bool write, u8* data, u64 size, u64 at, u64& done) {
     done = 0; while (done < size) {

@@ -15,11 +15,13 @@
 #include <thread>
 #include <immintrin.h>
 #include "rsx.h"
+#include "hdr.h"
 #include <immintrin.h>
 #include "shelf.h"
 #include "mirror.h"
 #include "post_game.h"
 #include "upscale.h"
+#include "photo_hooks.h"
 #include "pipes.h"
 #pragma clang diagnostic ignored "-Wmissing-field-initializers"          // Vulkan's structures begin with their type, the rest is zero
 
@@ -146,6 +148,13 @@ static void target_key(Chip& c, PipeKey& k) {                         // as rend
     for (u32 i = 0; i < kTargets; i++) if (c.bound.colour[i]) { k.targets = i + 1; k.formats[i] = c.bound.colour[i]->format; } if (const Image* z = c.bound.depth) { k.depth_format = z->format; k.stencil_format = z->aspects & VK_IMAGE_ASPECT_STENCIL_BIT ? z->format : VK_FORMAT_UNDEFINED; }
 }
 static u32 polygon_mode(const State& s) { bool front_gone = s(0x183C) & 1 && s(0x1830) == 0x404; u32 m = s(front_gone ? 0x182C : 0x1828); return m == 0x1B01 ? VK_POLYGON_MODE_LINE : m == 0x1B00 ? VK_POLYGON_MODE_POINT : VK_POLYGON_MODE_FILL; }   // Vulkan has one mode for both sides: that of the side that is seen
+// A draw on the finished picture while the window has HDR (hdr.h): alpha is multiplied by what the draw leaves of the colours beneath it. Nothing else of the draw changes
+static void sign_key(PipeKey& k) {
+    if (k.logic) return; if (!(k.mask[0] & 7)) { k.mask[0] = 0; return; } if (!k.blend[0]) { k.blend[0] = 1; k.factors = 1; k.factors2 = 0; k.equations = 0x8006; }
+    auto none = [](u32 f) { return f == 0x304 ? 0u : f == 0x305 ? 1u : f == 0x308 ? 0x302u : f; }; k.factors = none(k.factors & 0xFFFF); k.factors2 = none(k.factors2 & 0xFFFF);      // on the console the alpha beneath is 0
+    u32 left = k.factors2; switch (left) { case 0x300: left = 0x302; break; case 0x301: left = 0x303; break; case 0x306: left = 1; break; case 0x307: left = 1; break; case 0x8001: left = 0x8003; break; case 0x8002: left = 0x8004; break; default: break; }      // a factor of colours: its like for alpha
+    k.mask[0] |= 8; k.factors2 |= left << 16; k.equations = (k.equations & 0xFFFF) | 0x8006u << 16;
+}
 static void pipe_key(Chip& c, const State& s, PipeKey& k) {
     memset(&k, 0, sizeof k); k.vertex = c.vertex_now; k.fragment = c.fragment_now; target_key(c, k); k.topology = topology_class(c.geo.topology);
     if (k.topology == VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST && c.can.fillModeNonSolid) k.polygon = polygon_mode(s);
@@ -154,6 +163,7 @@ static void pipe_key(Chip& c, const State& s, PipeKey& k) {
     u32 on = (s(0x310) & 1) | (s(0x36C) & 0xE); if (k.logic) on = 0; bool any = false;
     for (u32 i = 0; i < k.targets; i++) if (k.formats[i]) { k.mask[i] = (u8)colour_mask(s, i); k.blend[i] = (on >> i & 1) && k.mask[i]; any |= k.blend[i]; }
     if (any) { k.factors = s(0x314); k.factors2 = s(0x318); k.equations = s(0x320); }
+    if (hdr_tracks(c.bound.colour[0])) sign_key(k);
     if (s(0x208) >> 12 & 15 && (s(0x1D7C) & 0x110 || s(0x1D7C) >> 16 != 0xFFFF)) ONCE("rsx: sample masks and alpha to coverage (%X) are not done", s(0x1D7C));   // a target with several samples is an image with that many pixels
 }
 
@@ -327,11 +337,21 @@ static u32 fill_fragment(Chip& c, const State& s) {                   // returns
     u32 w = s(0x1D88); bool bottom = w >> 12 & 1; float whole = w >> 16 & 1 ? 0.5f : 0.0f; f.position_scale[0] = 1 / sx; f.position_scale[1] = (bottom ? -1 : 1) / sy; f.position_scale[2] = -whole; f.position_scale[3] = (bottom ? (float)(w & 0xFFF) : 0) - whole;   // height, where row 0 is, whether pixels sit at whole numbers
     f.fog[0] = (float)s(0x8CC); f.fog[1] = s.f(0x8D0); f.fog[2] = s.f(0x8D4); u32 a = s(0x30C), t = s(0x208) & 31; f.alpha_reference = t == 11 ? half(a & 0xFFFF) : float_target(t) ? s.f(0x30C) : (a & 0xFF) / 255.0f; f.stipple = s(0x147C) & 1; return n;
 }
-static void draw(Chip& c, State& s) {
-    if (c.parts.empty() && c.inline_data.empty() && c.inline_indices.empty()) return; chip_stats.draws++; if (c.condition == Chip::NEVER) { chip_stats.skipped++; return; }
-    if (!targets(c, s, looks_at_depth(s)) || !shaders(c, s)) { chip_stats.lost++; return; } send_early(c);
+// The draw was a filter over the finished picture (hdr_filter in hdr_window.h): the same draw once more, for the light
+static bool draw(Chip& c, State& s, bool again = false);
+static void light_too(Chip& c, State& s, u32 used) {
+    Image* target = nullptr; VkDescriptorImageInfo light{}; u32 which = 0; for (u32 m = used & 0xFFFF; m && !which; m &= m - 1) { const u32 i = (u32)std::countr_zero(m); if (hdr_filter(c.bound, c.unit[i].image.imageView, target, light)) which = 1u << i; } if (!which) return; bool made = false;
+    if (target) {
+        const VkImageView scene = c.unit[std::countr_zero(which)].image.imageView; const Bound was = c.bound; leave_pass(c); c.bound.colour[0] = target; for (u32 m = used & 0xFFFF; m; m &= m - 1) if (VkDescriptorImageInfo& u = c.unit[std::countr_zero(m)].image; u.imageView == scene) { u.imageView = light.imageView; u.imageLayout = light.imageLayout; }
+        c.new_pictures = true; c.dirty |= STATE; made = draw(c, s, true); leave_pass(c); c.bound = was;
+    }
+    leave_pass(c); hdr_filtered(made); c.new_pictures = true; c.unit_bound = 0; c.dirty |= TARGETS | STATE;
+}
+static bool draw(Chip& c, State& s, bool again) {
+    if (c.parts.empty() && c.inline_data.empty() && c.inline_indices.empty()) return false; chip_stats.draws++; if (c.condition == Chip::NEVER) { chip_stats.skipped++; return false; }
+    if (!targets(c, s, looks_at_depth(s)) || !shaders(c, s)) { chip_stats.lost++; return false; } send_early(c);
     const bool shelf = shelf_begin(); c.geo.find = shelf ? shelf_find : nullptr; c.geo.narrow = !shelf;
-    if (!geometry(s, c.primitive, c.indexed, c.parts, c.inline_data, c.inline_indices, c.geo)) { ONCE("rsx: vertices of a draw (primitive %u) cannot be read", c.primitive); chip_stats.lost++; return; } if (!c.geo.count) { chip_stats.empty++; return; }
+    if (!geometry(s, c.primitive, c.indexed, c.parts, c.inline_data, c.inline_indices, c.geo)) { ONCE("rsx: vertices of a draw (primitive %u) cannot be read", c.primitive); chip_stats.lost++; return false; } if (!c.geo.count) { chip_stats.empty++; return false; }
     u32 used = units_used(c); textures(c, s, used); if (s(0x17CC) & 1) room_for_query(c);
     fill_vertex(c, s); u32 n = fill_fragment(c, s); constexpr u32 tail = sizeof(FragmentBlock) - sizeof(FragmentBlock::constants), at_tail = sizeof(FragmentBlock::constants);
 
@@ -353,7 +373,7 @@ static void draw(Chip& c, State& s) {
 
     VkCommandBuffer b = open_pass(c); c.recorded = c.touched = true;
     const bool all = fresh(c), other = all || c.dirty & STATE || !c.pipe || c.key.vertex != c.vertex_now || c.key.fragment != c.fragment_now || c.sent.topology != (u32)c.geo.topology || c.restart != c.geo.restart;      // otherwise nothing that pipe_key() and dynamic_state() look at is new
-    if (other) { PipeKey k; pipe_key(c, s, k); if (!c.pipe || !(k == c.key)) { c.pipe = pipe_of(k, s, std::span<const TextureKind, kTextures>(c.kinds), c.vs, c.fs); c.key = k; } } const VkPipeline now = c.pipe->now.load(std::memory_order_acquire); if (!now) { chip_stats.lost++; return; }     // it may become another one: the exact one, made in the background
+    if (other) { PipeKey k; pipe_key(c, s, k); if (!c.pipe || !(k == c.key)) { c.pipe = pipe_of(k, s, std::span<const TextureKind, kTextures>(c.kinds), c.vs, c.fs); c.key = k; } } const VkPipeline now = c.pipe->now.load(std::memory_order_acquire); if (!now) { chip_stats.lost++; return false; }     // it may become another one: the exact one, made in the background
     if (all || c.sent_pipe != now) { bind_pipe(b, *c.pipe, now); c.sent_pipe = now; chip_stats.binds++; }
     if (other) {
         Dynamic d; dynamic_state(c, s, d); send_dynamic(c, b, d, all); c.restart = c.geo.restart; c.dirty &= ~STATE;
@@ -365,7 +385,7 @@ static void draw(Chip& c, State& s) {
     if (all) c.sent_index_buffer = VK_NULL_HANDLE;                    // also when this draw has no indices: the next one must not take it for bound
     if (c.geo.indexed) { const VkBuffer indices_in = c.geo.ready ? shelf_memory().buffer : r.buffer; const VkIndexType type = c.geo.as_shorts ? VK_INDEX_TYPE_UINT16 : VK_INDEX_TYPE_UINT32; if (indices_in != c.sent_index_buffer || type != c.sent_index_type) { vkCmdBindIndexBuffer(b, indices_in, 0, type); c.sent_index_buffer = indices_in; c.sent_index_type = type; } vkCmdDrawIndexed(b, c.geo.count, 1, (u32)((c.geo.ready ? c.geo.got.at : index_at) / (c.geo.as_shorts ? 2 : 4)), c.geo.as_shorts ? -(s32)c.geo.lowest : 0, 0); } else vkCmdDraw(b, c.geo.count, 1, 0, 0);
     if (c.condition == Chip::ASK) c.end_condition(b);
-    after_drawing(c, c.what, c.sent.scissor); if (chip_watch) chip_watch(0, c.bound);
+    if (again) return true; after_drawing(c, c.what, c.sent.scissor); if (chip_watch) chip_watch(0, c.bound); if (hdr::active) light_too(c, s, used); return true;
 }
 
 // ---- clears
@@ -379,10 +399,10 @@ static void clear_colour(const State& s, float (&to)[4]) {            // 0x1D90 
 static void clear(Chip& c, const State& s, u32 x) {                         // 1 depth, 2 stencil, 0x10 red, 0x20 green, 0x40 blue, 0x80 alpha
     if (!(x & 0xF3) || !targets(c, s, x & 3)) return; Dynamic d{}; s32 (&r)[4] = d.scissor; scissor(c, s, false, r); if (r[2] <= 0 || r[3] <= 0) return;
     if (s(0x1D98) >> 16 && s(0x1D98) >> 16 != 0x1000) ONCE("rsx: a clear rectangle (%X, %X) is not used", s(0x1D98), s(0x1D9C)); VkCommandBuffer b = open_pass(c); c.recorded = c.touched = true; chip_stats.clears++; end_query(c);
-    u32 mask = (x >> 4 & 1 ? VK_COLOR_COMPONENT_R_BIT : 0) | (x >> 5 & 1 ? VK_COLOR_COMPONENT_G_BIT : 0) | (x >> 6 & 1 ? VK_COLOR_COMPONENT_B_BIT : 0) | (x >> 7 & 1 ? VK_COLOR_COMPONENT_A_BIT : 0), z = s(0x1D8C); bool d16 = (s(0x208) >> 5 & 7) == 1; VkClearAttachment a[5]; u32 n = 0;
+    u32 mask = (x >> 4 & 1 ? VK_COLOR_COMPONENT_R_BIT : 0) | (x >> 5 & 1 ? VK_COLOR_COMPONENT_G_BIT : 0) | (x >> 6 & 1 ? VK_COLOR_COMPONENT_B_BIT : 0) | (x >> 7 & 1 ? VK_COLOR_COMPONENT_A_BIT : 0), z = s(0x1D8C); const bool signs = mask && hdr_tracks(c.bound.colour[0]); if (signs) mask = mask & 7 ? mask | 8 : 0; bool d16 = (s(0x208) >> 5 & 7) == 1; VkClearAttachment a[5]; u32 n = 0;
     VkClearDepthStencilValue ds = d16 ? VkClearDepthStencilValue{ (z & 0xFFFF) / 65535.f, 0 } : VkClearDepthStencilValue{ (float)((z >> 8) / 16777215.0), z & 0xFF }; VkImageAspectFlags aspects = (x & 1 && c.bound.depth ? VK_IMAGE_ASPECT_DEPTH_BIT : 0) | (x & 2 && has_stencil(c) ? VK_IMAGE_ASPECT_STENCIL_BIT : 0);
     u32 write = s(0x32C) & 0xFF; bool part_stencil = aspects & VK_IMAGE_ASPECT_STENCIL_BIT && write && write != 0xFF; if (write != 0xFF) aspects &= ~VK_IMAGE_ASPECT_STENCIL_BIT;   // the stencil's write mask holds for clears too, with the test on or off (the game sets FF before them); colour masks do not
-    if (aspects) { a[n] = {}; a[n].aspectMask = aspects; a[n++].clearValue.depthStencil = ds; } VkClearValue colour; clear_colour(s, colour.color.float32); bool part_colour = mask && mask != 15 && (s(0x208) & 31) != 9 && (s(0x208) & 31) != 10;
+    if (aspects) { a[n] = {}; a[n].aspectMask = aspects; a[n++].clearValue.depthStencil = ds; } VkClearValue colour; clear_colour(s, colour.color.float32); if (signs) colour.color.float32[3] = 0;      /* nothing of the scene is left there */ bool part_colour = mask && mask != 15 && (s(0x208) & 31) != 9 && (s(0x208) & 31) != 10;
     if (mask && !part_colour) for (u32 i = 0; i < kTargets; i++) if (c.bound.colour[i]) { a[n] = {}; a[n].aspectMask = VK_IMAGE_ASPECT_COLOR_BIT; a[n].colorAttachment = i; a[n++].clearValue = colour; }
     if (n) { VkClearRect q{ { { r[0], r[1] }, { (u32)r[2], (u32)r[3] } }, 0, 1 }; vkCmdClearAttachments(b, n, a, 1, &q); }
     if (part_colour || part_stencil) {                                // Vulkan's clears know no masks: a triangle over everything
@@ -506,7 +526,7 @@ void chip_method(State& s, u32 method, u32 value) {
     }
     if (method >= 0xA400) { if (method < 0xC000) { c.words.push_back(value); return; } }                    // the registers of the pixels themselves are never read
     switch (method) {
-    case 0x1808: if (value) { c.primitive = value; c.indexed = false; c.parts.clear(); c.inline_data.clear(); c.inline_indices.clear(); s.set(method, value); } else { draw(c, s); s.set(method, value); } return;
+    case 0x1808: if (value) { c.primitive = value; c.indexed = false; c.parts.clear(); c.inline_data.clear(); c.inline_indices.clear(); s.set(method, value); } else { if (auto* p = photo::hooks.load(std::memory_order_relaxed); !p || !p->skips(s, false)) draw(c, s); s.set(method, value); } return;
     case 0x1814: case 0x1824: c.indexed = method == 0x1824; c.parts.push_back({ value & 0xFFFFFF, (value >> 24) + 1 }); return;
     case 0x1818: c.inline_data.push_back(value); return;
     case 0x180C: c.indexed = true; c.inline_indices.push_back(value & 0xFFFF); c.inline_indices.push_back(value >> 16); return;
@@ -519,12 +539,13 @@ void chip_method(State& s, u32 method, u32 value) {
     case 0x17CC: if (!(value & 1)) end_query(c); break;
     case 0x17C8: end_query(c); c.span.clear(); break;                                                       // counting starts anew
     case 0x1800: { end_query(c); Report& r = c.reports[value & 0xFFFFFF]; if (!r.slots.empty()) resolve(c, r, false); r.slots = c.span; r.pixels = c.scale[0] * c.scale[1]; r.number = c.span_number; r.known = false; if (r.slots.empty()) { r.known = r.ever = true; r.value = 0; } chip_stats.reports++; break; }
-    case 0x1D94: clear(c, s, value); break;
+    case 0x1D94: if (auto* p = photo::hooks.load(std::memory_order_relaxed); p && p->skips(s, true)) break; clear(c, s, value); break;
     case 0x1E98: set_condition(c, value); break;
     case 0x2328: buffer_copy(c, s); break;
     case 0xC40C: scaled_copy(c, s); break;
     }
 }
+void chip_tell(u32 method) { kind_of[method >> 2] |= TOLD; }
 void chip_waited(State&) { if (!chip) return; memory_may_have_changed(); changed_outside(*chip); }
 void chip_before_label(State& s) {
     if (!chip) return; Chip& c = *chip; if (!c.words.empty()) inline_pixels(c, s); if (c.to_cpu.empty()) { reads_done(); return; } end_query(c); render_end();

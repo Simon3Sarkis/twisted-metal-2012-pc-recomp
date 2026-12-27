@@ -2,6 +2,7 @@
 #include "options.h"
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstring>
 #include <filesystem>
 #include <map>
@@ -24,8 +25,13 @@ static const Option* find(std::string_view key) { for (auto& o : ui::options()) 
 static std::string low(std::string v) { for (char& c : v) if (c >= 'A' && c <= 'Z') c += 32; return v; }
 // Choices that only the running game knows (sound outputs). The table itself is never changed: others read it without a lock
 struct Given { size_t keep; std::vector<Choice> more; Choice gone; }; static std::map<std::string, Given> given;
+static bool is_number(const Option& o, const std::string& v) {       // 57 or 57.5, within what the row allows
+    if (!(o.from < o.to) || v.empty() || v.size() > 7 || v.find_first_not_of("0123456789.") != v.npos) return false; char* end; const double x = strtod(v.c_str(), &end); const size_t dot = v.find('.'); return !*end && x >= o.from && x <= o.to && (dot == v.npos || dot + 2 >= v.size());
+}
 static std::vector<Settings::Row> rows_now() {                        // m held
     auto r = model().rows();
+    for (auto& x : r) if (const std::string v = x.option->from < x.option->to ? model().value(*x.option) : ""; is_number(*x.option, v) && x.index == (int)x.option->values.size()) {      // a number that is none of the row's own ones: at its place between them
+        size_t i = 0; while (i < x.option->values.size() && atof(x.values[i].value.c_str()) < atof(v.c_str())) i++; const bool percent = !x.option->values.empty() && x.option->values[0].label.find('%') != std::string::npos; x.values.pop_back(); x.values.insert(x.values.begin() + (ptrdiff_t)i, { v + (percent ? "%" : ""), v, "" }); x.index = (int)i; }
     for (auto& x : r) if (auto g = given.find(x.option->key); g != given.end()) {
         x.values = x.option->values; x.values.resize(std::min(g->second.keep, x.values.size())); for (auto& c : g->second.more) x.values.push_back({ c.label, c.value, c.tip, c.unavailable });
         const std::string now = model().value(*x.option); x.index = -1; for (size_t i = 0; i < x.values.size(); i++) if (low(x.values[i].value) == low(now)) x.index = (int)i;
@@ -65,21 +71,27 @@ std::string suits(const Option& o, const Pc& p) {
 }
 // ---- reading
 std::vector<std::string> pages() { std::lock_guard l(m); model(); std::vector<std::string> r; for (auto& o : ui::options()) if ((o.ready || ui::show_unready) && std::find(r.begin(), r.end(), o.page) == r.end()) r.push_back(o.page); return r; }
-static Row make(const Settings::Row& x) { Row r; auto& o = *x.option; r.key = o.key; r.page = o.page; r.label = o.label; r.help = o.help; r.live = o.live; r.is_key = o.is_key; r.index = x.index; r.original = -1; std::string own = o.is_key ? o.otherwise : suits(o, this_pc()); for (size_t i = 0; i < x.values.size(); i++) { auto& v = x.values[i]; r.choices.push_back({ v.label, v.value, v.tip, v.unavailable }); if (r.original < 0 && low(v.value) == low(own)) r.original = (int)i; } return r; }
+static Row make(const Settings::Row& x) { Row r; auto& o = *x.option; r.key = o.key; r.page = o.page; r.label = o.label; r.help = o.help; r.live = o.live; r.is_key = o.is_key; r.from = o.from; r.to = o.to; r.index = x.index; r.original = -1; std::string own = o.is_key ? o.otherwise : suits(o, this_pc()); for (size_t i = 0; i < x.values.size(); i++) { auto& v = x.values[i]; r.choices.push_back({ v.label, v.value, v.tip, v.unavailable }); if (r.original < 0 && low(v.value) == low(own)) r.original = (int)i; } return r; }
 static std::map<std::string, std::function<void(Row&)>, std::less<>> dresses; static void dressed(Row& r) { std::function<void(Row&)> f; { std::lock_guard l(m); if (auto i = dresses.find(r.key); i != dresses.end()) f = i->second; } if (f) f(r); }
 void dress(std::string key, std::function<void(Row&)> how) { { std::lock_guard l(m); dresses[std::move(key)] = std::move(how); } count++; }
 static std::string why_grey(std::string_view key) { std::function<std::string()> f; { std::lock_guard l(m); if (auto i = greys.find(key); i != greys.end()) f = i->second; } return f ? f() : std::string(); }
 void grey(std::string key, std::function<std::string()> why) { { std::lock_guard l(m); greys[std::move(key)] = std::move(why); } count++; }
-std::vector<Row> rows(std::string_view page) { std::vector<Row> r; { std::lock_guard l(m); for (auto& x : rows_now()) if (page.empty() || x.option->page == page) r.push_back(make(x)); } for (auto& x : r) x.grey = why_grey(x.key), dressed(x); return r; }
+static std::map<std::string, std::function<bool()>, std::less<>> hides; static bool hidden(const std::string& key) { std::function<bool()> f; { std::lock_guard l(m); if (auto i = hides.find(key); i != hides.end()) f = i->second; } return f && f(); }
+void hide(std::string key, std::function<bool()> when) { { std::lock_guard l(m); hides[std::move(key)] = std::move(when); } count++; }
+std::vector<Row> rows(std::string_view page) { std::vector<Row> r; { std::lock_guard l(m); for (auto& x : rows_now()) if (page.empty() || x.option->page == page) r.push_back(make(x)); } std::erase_if(r, [](const Row& x) { return hidden(x.key); }); for (auto& x : r) x.grey = why_grey(x.key), dressed(x); return r; }
 bool row(std::string_view key, Row& out) { { std::lock_guard l(m); bool there = false; for (auto& x : rows_now()) if (x.option->key == key) { out = make(x); there = true; } if (!there) return false; } out.grey = why_grey(key); dressed(out); return true; }
 std::string value(std::string_view key) { std::lock_guard l(m); const Option* o = find(key); return o ? model().value(*o) : std::string(); }
 // ---- changing
 static void tell(const std::vector<std::pair<const Option*, std::string>>& changed) { std::vector<std::function<void(const std::string&, const std::string&, const std::string&)>> to; { std::lock_guard l(m); to = listeners; } for (auto& [o, v] : changed) if (o->live) for (auto& f : to) f(o->part, o->name, v); }
 static bool put(const Option& o, const std::string& v) { if (low(model().value(o)) == low(v)) return false; model().choose_value(o.key, v); count++; return true; }       // m held
 bool set_value(std::string_view key, const std::string& v) {
-    const Option* o; bool changed = false; { std::lock_guard l(m); model(); o = find(key); if (!o || v.find_first_of(";=\r\n[]") != v.npos) return false; if (!o->is_key) { bool there = false; for (auto& r : rows_now()) if (r.option == o) for (auto& x : r.values) there |= low(x.value) == low(v) && x.unavailable.empty(); if (!there) return false; } changed = put(*o, v); } if (changed) tell({ { o, v } }); return true;
+    const Option* o; bool changed = false; { std::lock_guard l(m); model(); o = find(key); if (!o || v.find_first_of(";=\r\n[]") != v.npos) return false; if (!o->is_key) { bool there = false; for (auto& r : rows_now()) if (r.option == o) for (auto& x : r.values) there |= low(x.value) == low(v) && x.unavailable.empty(); if (!there && !is_number(*o, v)) return false; } changed = put(*o, v); } if (changed) tell({ { o, v } }); return true;
 }
 bool set(std::string_view key, int i) { if (!why_grey(key).empty()) return false; { bool has; { std::lock_guard l(m); has = dresses.count(std::string(key)) != 0; } if (Row r; has) return row(key, r) && !r.is_key && i >= 0 && i < (int)r.choices.size() && r.choices[(size_t)i].unavailable.empty() && set_value(key, r.choices[(size_t)i].value); } std::string v; { std::lock_guard l(m); bool ok = false; for (auto& r : rows_now()) if (r.option->key == key && !r.option->is_key && i >= 0 && i < (int)r.values.size() && r.values[(size_t)i].unavailable.empty()) { v = r.values[(size_t)i].value; ok = true; } if (!ok) return false; } return set_value(key, v); }
+bool step(std::string_view key, int by, double now) {
+    static std::string last; static int way, many; static double at; Row r; if (!row(key, r) || !(r.from < r.to) || !by) return false; by = by > 0 ? 1 : -1; many = last == key && way == by && now - at < 0.35 ? many + 1 : 0; last = key; way = by; at = now;
+    const double s = many > 24 ? 25 : many > 12 ? 10 : many > 5 ? 5 : 1, was = atof(value(key).c_str()), to = by > 0 ? std::floor(was / s + 1.0001) * s : std::ceil(was / s - 1.0001) * s; char b[32]; snprintf(b, sizeof b, "%g", std::clamp(to, r.from, r.to)); return atof(b) != was && set_value(key, b);
+}
 bool set_keys(std::string_view key, const std::string& names) {
     bool pad; { std::lock_guard l(m); const Option* o = find(key); if (!o || !o->is_key) return false; pad = o->page == "Buttons"; } auto is_pad = [](const std::string& n) { for (auto& x : ui::pad_names()) if (low(x) == low(n)) return true; return false; }; if (low(names) != "none") for (size_t a = 0; a <= names.size() && !names.empty();) { size_t b = std::min(names.find(',', a), names.size()), i = names.find_first_not_of(' ', a), j = names.find_last_not_of(' ', b - 1); std::string n = i >= b || i == names.npos ? "" : names.substr(i, j - i + 1); if (pad ? !is_pad(n) : !ui::vk_from_key(n) && low(n) != "wheel up" && low(n) != "wheel down") return false; a = b + 1; } return set_value(key, names);
 }
@@ -89,15 +101,30 @@ static bool differs(const Option& o) { return (o.ready || ui::show_unready) && l
 bool unsaved(std::string_view key) { std::lock_guard l(m); if (!s) return false; for (auto& o : ui::options()) if ((key.empty() || o.key == key) && differs(o)) return true; return false; }
 static bool write(const std::wstring& file, const std::string& text) { std::error_code e; if (auto up = std::filesystem::path(file).parent_path(); !up.empty()) std::filesystem::create_directories(up, e); return ui::write_file(file, text); }
 static std::mutex writing;                                             // APPLY and Alt+Enter may come at the same moment, from two threads: one after the other, each with what the other has written. Taken before m, never while others are told of a change
-bool save() {                                                         // the drive may take its time, so nobody waits for the lock m meanwhile
-    std::lock_guard one(writing); ui::Ini now; std::wstring file; { std::lock_guard l(m); if (!s || s->file.empty()) return false; now = s->ini; file = s->file; } if (!write(file, now.text())) return false; { std::lock_guard l(m); kept = now; } count++; return true;
+static bool damaged(const std::string& t) { if (t.find('\0') != t.npos) return true; ui::Ini i; i.parse(t); std::string v; for (auto& o : ui::options()) if (i.find(o.part, o.name, v)) return false; return true; }      // zeros after a power cut, or not one setting in it (as launcher/config/config.cpp has it)
+static std::string of(const ui::Ini& i, const Option& o) { std::string v; return i.find(o.part, o.name, v) ? v : o.otherwise; }
+static bool known(const Option& o, const std::string& v) { if (o.is_key || is_number(o, v)) return true; for (auto& x : o.values) if (low(x.value) == low(v)) return true; if (auto g = given.find(o.key); g != given.end()) for (auto& x : g->second.more) if (low(x.value) == low(v)) return true; return false; }      // m held
+// Only what the player has changed here goes into the file, as it is now: somebody else may have written into it since (RecompLauncher's page of settings), and that stays, lines that nobody knows too. What was changed outside and not here counts
+// here from now on. only: this row with this value; else all that is not saved. A missing or damaged file is written whole
+static bool write_down(const Option* only = nullptr, const std::string& value = {}) {
+    std::vector<std::pair<const Option*, std::string>> mine, news; bool ok; {
+        std::lock_guard one(writing); ui::Ini was, now; std::wstring file; { std::lock_guard l(m); if (!s || s->file.empty()) return false; file = s->file; was = only ? kept : s->ini; if (only) mine.push_back({ only, value }); else for (auto& o : ui::options()) if (differs(o)) mine.push_back({ &o, model().value(o) }); }
+        std::string t; const bool there = GetFileAttributesW(file.c_str()) != INVALID_FILE_ATTRIBUTES || (GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND);
+        if (there && !ui::read_file(file, t)) return false;            // it is there, and somebody holds it: what stands in it is not known, so nothing is written over it. The menu says that it could not be saved
+        now = there && !damaged(t) ? Settings::read(t) : was; for (auto& [o, v] : mine) now.set(o->part, o->name, v);      // the drive may take its time, so nobody waits for the lock m meanwhile
+        ok = write(file, now.text()); if (ok) { std::lock_guard l(m); const ui::Ini here = s->ini; kept = s->ini = now; for (auto& o : ui::options()) if (o.ready || ui::show_unready) { const std::string v = of(here, o), f = of(now, o); if (low(v) == low(f)) continue; if (low(v) != low(of(was, o))) s->ini.set(o.part, o.name, v); else if (known(o, f)) news.push_back({ &o, f }); } }      // changed here and not saved, or changed here while the file was written: that stays
+    } count++; tell(news); return ok;
 }
+bool save() { return write_down(); }
 void revert() { std::vector<std::pair<const Option*, std::string>> c; { std::lock_guard l(m); if (!s) return; for (auto& o : ui::options()) if (differs(o)) c.push_back({ &o, saved_value(o) }); s->ini = kept; } count++; tell(c); }
-bool keep(std::string_view key, const std::string& v) { if (!set_value(key, v)) return false; std::lock_guard one(writing); const Option* o = find(key); ui::Ini now; std::wstring file; { std::lock_guard l(m); if (!s || s->file.empty()) return false; now = kept; file = s->file; } now.set(o->part, o->name, v); const bool ok = write(file, now.text()); if (ok) { std::lock_guard l(m); kept = now; } count++; return ok; }
+bool keep(std::string_view key, const std::string& v) { return set_value(key, v) && write_down(find(key), v); }
 bool restart_needed(std::string_view key) { std::lock_guard l(m); const Option* o = find(key); if (!o || o->live) return false; auto i = at_start.find(o->key); return i != at_start.end() && low(i->second) != low(model().value(*o)); }
 bool restart_needed() { for (auto& o : ui::options()) if (restart_needed(o.key)) return true; return false; }
 // ---- keys
-std::string key_name(int vk) { return ui::key_from_vk(vk); }
+std::string key_name(int vk) {                                        // a button of a controller too (input.h: PAD_CODE and on; its two triggers stand behind 32 buttons): the page that asks for a new button takes the name from here
+    if (vk >= 0x200) { const auto& v = ui::pad_names(); const size_t i = (size_t)(vk - 0x200), n = i >= 32 ? v.size() - 2 + (i - 32) : i; return n < v.size() && (i < 32 ? n < v.size() - 2 : i < 34) ? v[n] : ""; }
+    return ui::key_from_vk(vk);
+}
 std::vector<std::string> key_used_by(const std::string& name, std::string_view except) {
     std::vector<std::string> r; std::lock_guard l(m); for (auto& o : ui::options()) if (o.is_key && (o.ready || ui::show_unready) && o.key != except) { std::string v = low(model().value(o)) + ","; for (size_t a = 0, b; (b = v.find(',', a)) != v.npos; a = b + 1) { size_t i = v.find_first_not_of(' ', a), j = v.find_last_not_of(' ', b - 1); if (i < b && v.substr(i, j - i + 1) == low(name)) { r.push_back(o.label); break; } } } return r;
 }

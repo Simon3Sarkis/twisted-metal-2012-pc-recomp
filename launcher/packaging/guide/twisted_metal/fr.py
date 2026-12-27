@@ -68,8 +68,8 @@ TEXTS = {
         "à la page GRAPHISMES choisit quel modèle de NVIDIA fait l'image. Par défaut, c'est le choix de NVIDIA. Si la NVIDIA App impose un préréglage, c'est lui qui compte, et le menu le dit.",
     '**APPLY** appears as soon as something is changed: at the end of the page, and with its button in the last line.':
         '**APPLIQUER** apparaît dès que quelque chose a changé : à la fin de la page, et avec sa touche à la dernière ligne.',
-    'Only when you press a button that says so: "Get what is missing", or a download in the menu of the game. It sends nothing about you. With DLSS installed, NVIDIA\'s own software may fetch newer DLSS files by itself.':
-        "Seulement quand vous appuyez sur un bouton qui le dit : « Get what is missing », ou un téléchargement dans le menu du jeu. Il n'envoie rien sur vous. Avec DLSS, les logiciels de NVIDIA peuvent en chercher eux-mêmes une version plus récente.",
+    "From the second start on the game asks the page of this port on GitHub once at each start whether there is a newer version. **Notify me of updates** in PC SETTINGS, SYSTEM, turns that off. Everything else only when you press a button that says so. We send nothing about you; like every page that you open, GitHub sees your internet address. With DLSS installed, NVIDIA's own software may fetch newer DLSS files by itself.":
+        "À partir du deuxième démarrage, le jeu demande une fois à chaque démarrage à la page de ce portage sur GitHub s'il y a une version plus récente. **Signaler mises à jour**, dans PARAMÈTRES PC, SYSTÈME, désactive cela. Tout le reste seulement quand vous appuyez sur un bouton qui le dit. Nous n'envoyons rien sur vous ; comme toute page que vous ouvrez, GitHub voit votre adresse internet. Avec DLSS installé, le logiciel de NVIDIA peut aller chercher lui-même des fichiers DLSS plus récents.",
     'This port is free software under the GPL, version 3. The icon is by LittleMissGhostess, from SteamGridDB. It shows artwork of the game, which belongs to Sony Interactive Entertainment. RPCS3 is made by its own team and is not part of this program. All licences: `bin\\licenses\\READ-ME-FIRST.txt`.':
         "Ce portage est libre (GPL 3). L'icône est de LittleMissGhostess, sur SteamGridDB. Elle montre une image du jeu, qui appartient à Sony Interactive Entertainment. RPCS3 est fait par sa propre équipe et ne fait pas partie de ce programme. Toutes les licences : `bin\\licenses\\READ-ME-FIRST.txt`.",
     'Delete the folder of the game and the shortcuts. Your saved games are in it (`data\\user`): copy that folder first if you want to keep them. There is nothing else: no entries in Windows, no services.':
@@ -262,16 +262,16 @@ TEXTS = {
         "Windows montre le contenu d'un fichier zip sans le décompresser. Le programme ne fonctionne pas depuis là : décompressez-le d'abord.",
     'C: &rsaquo; Games &rsaquo; My game':
         'C: &rsaquo; Games &rsaquo; My game',
-    'TwistedMetal-1.0.2-windows-x64.zip':
-        'TwistedMetal-1.0.2-windows-x64.zip',
+    'TwistedMetal-1.0.3-windows-x64.zip':
+        'TwistedMetal-1.0.3-windows-x64.zip',
     'Open':
         'Ouvrir',
     'Extract All...':
         'Extraire tout...',
     'Copy':
         'Copier',
-    'TwistedMetal-1.0.2-windows-x64':
-        'TwistedMetal-1.0.2-windows-x64',
+    'TwistedMetal-1.0.3-windows-x64':
+        'TwistedMetal-1.0.3-windows-x64',
     'bin':
         'bin',
     'Twisted Metal - Guide.pdf':
@@ -476,16 +476,16 @@ TEXTS = {
         "Sur la même page : **VERSION DU JEU** ajoute la mise à jour plus tard, et **RELANCER L'INSTALLATION** rouvre la fenêtre d'installation.",
     'A new version of this program':
         'Une nouvelle version de ce programme',
-    'Download it, unpack it, start it. It finds the installed version by itself. Your copy of the game, and an RPCS3 that you have chosen, should still be where they were.':
-        'Téléchargez-la, décompressez-la, lancez-la. Elle trouve elle-même la version installée. Votre copie du jeu, et un RPCS3 que vous avez choisi, doivent être restés à leur place.',
+    'In the game: PC SETTINGS, SYSTEM, **CHECK FOR UPDATES**. The same button is in **Twisted Metal Configuration**. It shows what is new. On your yes the game closes, the new version is downloaded and checked, and this window opens.':
+        "Dans le jeu : PARAMÈTRES PC, SYSTÈME, **CHERCHER UNE MISE À JOUR**. Le même bouton est dans **Twisted Metal Configuration**. Il montre les nouveautés. Si vous dites oui, le jeu se ferme, la nouvelle version est téléchargée et vérifiée, et cette fenêtre s'ouvre.",
     'It says which version is installed and which one it will be.':
         'Ici se lit la version installée et celle qui la remplace.',
     'Press **UPDATE**. Only what is new is made again.':
         'Appuyez sur **UPDATE**. Seul ce qui est nouveau est refait.',
     'Your saved games and settings stay as they are.':
         'Vos sauvegardes et vos réglages restent comme ils sont.',
-    '**Close the game** before you do this.':
-        '**Fermez le jeu** avant de le faire.',
+    '**By hand:** close the game, unpack the new download anywhere and start it. Your copy of the game, and an RPCS3 that you have chosen, should still be where they were.':
+        '**À la main :** fermez le jeu, décompressez le nouveau téléchargement où vous voulez et lancez-le. Votre copie du jeu, et un RPCS3 que vous avez choisi, devraient être toujours à leur place.',
     '**The update of the game itself** (1.06) is something else. You can add it at any time in the game: PC SETTINGS, SYSTEM, GAME VERSION.':
         "**La mise à jour du jeu lui-même** (1.06) est autre chose. Vous pouvez l'ajouter à tout moment dans le jeu : PARAMÈTRES PC, SYSTÈME, VERSION DU JEU.",
     'If you like to do it yourself: RPCS3':
@@ -580,6 +580,8 @@ TEXTS = {
         "J'ai des sauvegardes dans RPCS3.",
     'At its first start the game asks whether you want to go on with one of them. It is copied; nothing in RPCS3 is changed. Later: PC SETTINGS, SYSTEM, SAVED GAMES FROM RPCS3.':
         "Au premier démarrage, le jeu demande si vous voulez continuer avec l'une d'elles. Elle est copiée ; rien n'est modifié dans RPCS3. Plus tard : PARAMÈTRES PC, SYSTÈME, SAUVEGARDES DE RPCS3.",
+    'About this port':
+        'À propos de ce portage',
     'Good to know':
         'Bon à savoir',
     'Where is the game?':

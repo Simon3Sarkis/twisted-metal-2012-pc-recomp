@@ -1,5 +1,6 @@
 // sys_io: the console's controllers, filled by the input layer (input.h) with whatever is plugged in, and a console keyboard that is never connected.
 #include "pads.h"
+#include "tape.h"
 #include "input.h"
 #include "button_pictures.h"
 #include "menu_texts.h"
@@ -8,7 +9,7 @@
 #include <cstring>
 
 namespace tmx::rt {
-void notice(const std::string& text, u32 colour);                     // dialogs.cpp
+void notice(const std::string& text, u32 colour); void notice_stays(const std::string& text);      // dialogs.cpp
 static const u64 PAD_BAD = 0xFFFFFFFF80121102ull, PAD_ALREADY = 0xFFFFFFFF80121103ull, PAD_NOT_STARTED = 0xFFFFFFFF80121104ull, PAD_NO_DEVICE = 0xFFFFFFFF80121107ull;
 enum : u32 { CONNECTED = 1, ASSIGN_CHANGES = 2, PRESS_ON = 2, SENSOR_ON = 4, INTERCEPTED = 1, CAPABILITY = 0x1F, MOST_PADS = 127, PORTS = 7, VALUES = 24 };   // capability: like a DualShock 3, with pressure, motion and motors
 static bool own_window_in_front() { DWORD id = 0; HWND w = GetForegroundWindow(); return w && GetWindowThreadProcessId(w, &id) && id == GetCurrentProcessId(); }
@@ -24,7 +25,7 @@ struct Port { bool there, news, resend; u32 setting; u64 sent_at; u16 last[VALUE
 static Port ports[PORTS]; static u32 most; static bool was_in_front;
 
 static_assert((int)PAD_SQUARE == input::SQUARE && (int)PAD_L2 == input::L2 && (int)PAD_RIGHT_Y_PLUS == input::RY_PLUS);
-void pads_quiet() { input::quiet(); }                                 // without the lock: whoever holds it may be the thread that stops the program
+void pads_quiet(bool close) { input::quiet(close); }                                 // without the lock: whoever holds it may be the thread that stops the program
 static void hush() { for (u32 p = 0; p < PORTS; p++) input::rumble(p, 0, 0); }
 // Buttons without hands, for automatic runs: TMX_PRESS="12:start,14.5:cross/0.3,20:lx-/2" = { seconds since the start : name / seconds held (0.2) }. TMX_PRESS=@file: the file may grow while
 // the game runs, and what is new in it counts from the moment it is read. They work with any window in front.
@@ -38,7 +39,7 @@ static void add_presses(const std::string& s, double since) {
 static std::atomic<u32> send_mask; static u32 sending; static double send_until;       // pads_send: what is asked for, what is just pressed
 void pads_send(PadInput i) { send_mask |= 1u << i; }
 static std::atomic<u32> guard_mask, guard_seen; static std::atomic<double> guard_until; static u32 guard_held;       // guard_held: for two ports, 16 bits each
-void pads_guard(u32 mask) { guard_mask = mask; guard_until = seconds() + 0.3; } u32 pads_guarded() { return guard_seen.exchange(0); }
+void pads_guard(u32 mask) { guard_mask = mask; guard_until = seconds() + 0.3; } u32 pads_guarded() { const u32 s = guard_seen.exchange(0); return seconds() < guard_until + 0.7 ? s : 0; }      // nobody asked for a second: another page stood there (EXIT GAME?), and what was pressed then is not for now
 static void read_presses() {
     static bool first = true; static u64 next; static long seen; if (!press_text) return; if (*press_text != '@') { if (first) add_presses(press_text, 0); first = false; return; } u64 now = micros(); if (now < next) return; next = now + 100000;
     if (FILE* f = fopen(press_text + 1, "rb")) { std::string s; fseek(f, 0, SEEK_END); long n = ftell(f); if (n > seen) { s.resize(n - seen); fseek(f, seen, SEEK_SET); s.resize(fread(s.data(), 1, s.size(), f)); size_t end = s.rfind('\n'); s.resize(end == s.npos ? 0 : end + 1); seen += (long)s.size(); } fclose(f); add_presses(s, seconds()); }   // whole lines only
@@ -51,6 +52,7 @@ static void look() {                                                  // what is
 // Until a window of ours has been in front for the first time there is nothing to compare with, and controllers count. Later another program in front is like the console's own menu: the game gets nothing.
 static bool taken, letting_go; static u64 let_go_since;               // the press that answered a question must not reach the game
 void pads_take(bool on) { Lock l; if (taken && !on) { letting_go = true; let_go_since = micros(); } taken = on; }
+void pads_let_go() { Lock l; if (!taken) letting_go = true, let_go_since = micros(); }
 static bool anything_held();
 static bool intercepted() {
     if (letting_go && (!anything_held() || micros() - let_go_since > 2000000)) { letting_go = false; input::forget(); }
@@ -61,11 +63,15 @@ static u32 held_now(bool keys) {                                      // lock he
     input::Pad p; input::look(p, keys); u32 r = 0; for (u32 i = 0; i < 16; i++) if (p.press[i] > (i == PAD_L2 || i == PAD_R2 ? 128 : 0)) r |= 1u << i; static const u8 kFirst[4] = { PAD_RIGHT_X_MINUS, PAD_RIGHT_Y_MINUS, PAD_LEFT_X_MINUS, PAD_LEFT_Y_MINUS }; for (u32 i = 0; i < 4; i++) r |= (u32)(p.stick[i] < 66) << kFirst[i] | (u32)(p.stick[i] > 190) << (kFirst[i] + 1);
     if (press_text) { read_presses(); double now = seconds(); for (auto& x : presses) if (now >= x.from && now < x.to) r |= 1u << x.input; } return r;
 }
-u32 pads_held() { Lock l; return held_now(false); }
+void (*pads_photo)() = nullptr;
+void pads_hands(input::Hands& o) {                                     // input::hands and what TMX_PRESS holds
+    Lock l; input::hands(o); if (!press_text) return; u32 r = held_now(false); static double last; const double now = seconds(); for (auto& x : presses) if (x.from <= now && x.to > last) r |= 1u << x.input; last = now;      /* also one that has come and gone since the last look */ for (u32 i = 0; i < 16; i++) if (r >> i & 1) o.pad.press[i] = 255; for (u32 a = 0; a < 4; a++) for (u32 k = 0; k < 2; k++) if (r >> (PAD_LEFT_X_MINUS + 2 * a + k) & 1) o.stick[a] = k ? 1.f : -1.f;
+}
+u32 pads_held(bool keys) { Lock l; return held_now(keys); }
 static bool anything_held() { return held_now(true) || input::anything_down(); }
 static void read_port(u32 port, u32 setting, u16* b) {  // the console's order: two button words, right and left stick, pressure, motion
     static const PadInput kPressure[12] = { PAD_RIGHT, PAD_LEFT, PAD_UP, PAD_DOWN, PAD_TRIANGLE, PAD_CIRCLE, PAD_CROSS, PAD_SQUARE, PAD_L1, PAD_R1, PAD_L2, PAD_R2 };
-    input::Pad x; input::read(port, x); u32 press[16], axis[4]; for (u32 i = 0; i < 16; i++) press[i] = x.press[i]; for (u32 i = 0; i < 4; i++) axis[i] = x.stick[i];   // axis: right x, right y, left x, left y
+    input::Pad x; input::read(port, x); if (input::asked_photo() && pads_photo) pads_photo(); u32 press[16], axis[4]; for (u32 i = 0; i < 16; i++) press[i] = x.press[i]; for (u32 i = 0; i < 4; i++) axis[i] = x.stick[i];   // axis: right x, right y, left x, left y
     if (press_text && port == 0) {                                    // both ways at once is the middle
         int push[4]{}; read_presses(); double now = seconds(); for (auto& p : presses) if (now >= p.from && now < p.to) { if (p.input < 16) press[p.input] = 255; else { static const u8 kAxis[4] = { 2, 3, 0, 1 }; int i = p.input - 16; push[kAxis[i >> 1]] |= i & 1 ? 2 : 1; } }
         std::erase_if(presses, [&](const Press& p) { return now >= p.to; }); for (int a = 0; a < 4; a++) if (push[a]) axis[a] = push[a] == 1 ? 0 : push[a] == 2 ? 255 : 128;
@@ -77,6 +83,7 @@ static void read_port(u32 port, u32 setting, u16* b) {  // the console's order: 
     memset(b, 0, VALUES * 2); for (u32 i = 0; i < 16; i++) if (press[i]) b[2 + (i >> 3)] |= (u16)(1 << (i & 7)); for (u32 i = 0; i < 4; i++) b[4 + i] = (u16)axis[i];
     if (setting & PRESS_ON) for (u32 i = 0; i < 12; i++) b[8 + i] = (u16)press[kPressure[i]];
     if (setting & SENSOR_ON) for (u32 i = 0; i < 4; i++) b[20 + i] = x.motion[i];
+    tape_port(port, b);
 }
 
 static_assert((int)ButtonSet::XBOX == input::XBOX && (int)ButtonSet::SWITCH == input::NINTENDO && (int)ButtonSet::KEYBOARD == input::KEYBOARD);
@@ -86,13 +93,13 @@ static void show_pictures() {                                         // the pic
 }
 
 static void controller_lost(uint32_t, bool gone) {                    // the thread of the devices
-    if (gone) { log("the player's controller is gone: the game waits"); notice(menus::tr("The controller is gone. Any controller or key goes on."), 0); }
-    else if (pause_holds() || pause_host.paused()) { pads_take(true); pads_take(false); }      // the press that goes on is an answer to us: in the pause menu it would choose something
+    if (gone) { log("the player's controller is gone: the game waits"); const u32 who = input::game_players(); const std::string t = menus::tr("The controller is gone. Any controller or key goes on."); if (who && !(who & (who - 1))) notice_stays(t); else notice(t, 0); }      // with one player the game waits, and the message with it; else it plays on
+    else { notice_stays(""); if (pause_holds() || pause_host.paused()) pads_let_go(); }      // the press that goes on is an answer to us: in the pause menu it would choose something
     pause_self(PAUSE_CONTROLLER, gone);
 }
 LIB(cellPadInit) {
     Lock l; if (most) return PAD_ALREADY; if (!A(0) || A(0) > MOST_PADS) return PAD_BAD;
-    input::host = { [] { return pad_host.in_front(); }, input::game_where, input::game_scheme, input::game_first_port, [](const char* s) { log("%s", s); }, input::host.menu, controller_lost, [] { static const std::string f = paths.user + "/controllers.txt"; return f.c_str(); }, input::host.leads, input::game_players, input::game_happens }; if (!input::start()) log("controllers and keys do not work: no thread");
+    input::host = { [] { return pad_host.in_front(); }, input::game_where, input::game_scheme, input::game_first_port, [](const char* s) { log("%s", s); }, input::host.menu, controller_lost, [] { static const std::string f = paths.user + "/controllers.txt"; return f.c_str(); }, input::host.leads, input::game_players, input::game_triggers, input::game_happens }; if (!input::start()) log("controllers and keys do not work: no thread");
     most = A(0); for (auto& p : ports) p = Port{}; return OK;
 }
 LIB(cellPadEnd) { Lock l; if (!most) return PAD_NOT_STARTED; most = 0; hush(); return OK; }

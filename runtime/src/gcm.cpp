@@ -32,6 +32,7 @@ struct FlipStatus {
     operator u32() { if (is && micros() - since > 100000) sleep_micros(1000); return is; }
 }; static FlipStatus flip_status;
 static std::atomic<u32> vblank_handler{ 0 }, user_handler{ 0 }, flip_mode{ 2 }, flips{ 0 }, vblanks{ 0 }; struct Screen { u32 offset, pitch, width, height; }; static Screen screens[8];
+u32 pictures_so_far() { return flips; }
 static HANDLE vblank_event;
 // A flip is done for the game only when the reader has read on behind it. The console's chip queues a flip and reads on at once, so when the game sees it done, the rest of that picture's commands (a label, the jump to
 // the next buffer) was read long ago, and the game writes the next picture over them. Here the flip is done on the spot and that label can take longer than the game needs: the reader then met zeros or half a command.
@@ -106,7 +107,7 @@ static void statistics(u32 n) {
     before = now; memcpy(w, waited, sizeof w); memcpy(w2, spent, sizeof w2); ticks = t; c = x; y = z;
 }
 static std::atomic<bool> match_seen; static void look_for_match() { if (!match_seen) for (u32 p = 0; p < 7; p++) if (input::game_vehicle(p)) { match_seen = true; log("the first match begins to load: somebody has a vehicle"); return; } }      // somebody here has a vehicle
-static void flip(u32 id) { look_for_match(); say_flipped(); static const bool counted = getenv("TMX_STATS") != nullptr; { const u64 since = counted ? own_time() : 0; rate_wait(); if (counted) idled += own_time() - since; } if (flip_mode == 2 && rate_now() == 30) { u64 since = micros(); ResetEvent(vblank_event); WaitForSingleObject(vblank_event, 100); waited[ON_SCREEN] += micros() - since; } u32 n = ++flips; if (n <= 3 || !(n % 300)) log("flip %u, screen %u (%ux%u)", n, id, screens[id].width, screens[id].height); statistics(n); for (u32 i = 0; i < 16; i += 4) st32(g + labels + 0x10 + i, 0); st32(g + device + 0x10, 0); flip_unsaid = true; }   // the library's own wait for a flip is label 1
+static void flip(u32 id) { timeline_picture(); look_for_match(); say_flipped(); static const bool counted = getenv("TMX_STATS") != nullptr; { const u64 since = counted ? own_time() : 0; rate_wait(); if (counted) idled += own_time() - since; } if (flip_mode == 2 && rate_now() == 30) { u64 since = micros(); ResetEvent(vblank_event); WaitForSingleObject(vblank_event, 100); waited[ON_SCREEN] += micros() - since; } u32 n = ++flips; if (n <= 3 || !(n % 300)) log("flip %u, screen %u (%ux%u)", n, id, screens[id].width, screens[id].height); statistics(n); for (u32 i = 0; i < 16; i += 4) st32(g + labels + 0x10 + i, 0); st32(g + device + 0x10, 0); flip_unsaid = true; }   // the library's own wait for a flip is label 1
 // Recording of whole frames, as test material for the renderer: TMX_CAPTURE=folder, TMX_CAPTURE_AT=flip,flip,... Everything as the chip sees it, in the host's byte order,
 // memory in the console's. "TMXF", version, number of commands; registers, vertex program, constants at the frame's start; { method, value }...; screens; { address space, offset, size }, bytes... until space = ~0
 static struct Capture { bool on; const char* folder = getenv("TMX_CAPTURE"); std::vector<u32> at, commands; std::unique_ptr<gpu::State> start; } capture;

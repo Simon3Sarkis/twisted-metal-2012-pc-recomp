@@ -56,6 +56,7 @@ static const Setting kSettings[] = {
     { "sound", "speakers", "TMX_SPEAKERS", "auto", "auto: as many as the PC's output has. stereo. 5.1: the game's own surround sound. 7.1: the same, with the rear sound shared between sides and back, because the game has no 7.1 of its own. Counts from the next start on: auto, stereo, 5.1, 7.1", 3, 0, 0 },
     { "sound", "night_mode", "TMX_NIGHT_MODE", "0", "1: quiet and loud come closer together, for playing at a low volume", 0, 0, 0 },
     { "game", "pause_background", "TMX_PAUSE_BACKGROUND", "1", "1: the game pauses when another window comes to the front. 0: it plays on", 0, 0, 0 },
+    { "game", "notify_updates", "TMX_NOTIFY_UPDATES", "1", "1: the game asks the page of the port once at each start whether there is a newer version, and says so in the main menu. Nothing about you is sent, nothing is loaded. 0: only when you choose Check for updates", 0, 0, 0 },
     { "game", "skip_intro", "TMX_SKIP_INTRO", "0", "1: no logos at the start, straight to the main menu; the warning about health and the legal notices are only seen for a moment. 0: as on the console; a button skips each of them", 0, 0, 0 },
     { "game", "language", "TMX_LANGUAGE", "auto", "texts and voices. auto = as Windows, if the game has that language, else English: auto, english, french, spanish", 3, 0, 0 },
 };

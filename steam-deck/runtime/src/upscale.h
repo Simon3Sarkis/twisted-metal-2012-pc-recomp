@@ -11,9 +11,13 @@ using u32 = uint32_t;
 enum Maker : uint32_t { OFF, FSR3, FSR4, DLSS, XESS, MAKERS };
 struct Step { const char *word, *name; double ratio; };                // for settings.ini; the maker's own name; how many times fewer pixels across and down, the maker's own number
 int steps(Maker, const Step*& list);                                   // from the finest to the fastest
-struct Choice { Maker maker = OFF; uint32_t step = 0; bool operator==(const Choice&) const = default; };
-bool set(const std::string& name, const std::string& value);           // [picture] upscaling = off, fsr3, fsr4, dlss, xess and upscaling_quality = one of the words, from any thread. false: no such value
+struct Model { const char *word, *name; uint32_t number; };           // the makers' own neural networks where one can choose (NVIDIA: "presets"): for settings.ini, the maker's name, the maker's number. The first is the maker's own choice
+struct Truth { char model = 0; bool forced = false; }; Truth model_now();      // what the maker itself says: the letter of the preset that makes the picture, 0: not known; forced: NVIDIA's app or driver has set it, whatever we ask for
+int models(Maker, const Model*& list);                                 // 0: this maker has no choice
+struct Choice { Maker maker = OFF; uint32_t step = 0, model = 0; bool operator==(const Choice&) const = default; };
+bool set(const std::string& name, const std::string& value);           // [picture] upscaling = off, fsr3, fsr4, dlss, xess and upscaling_quality = one of the words, dlss_preset = one of the models, from any thread. false: no such value
 extern std::atomic<bool> effects;                                       // post_game.cpp: the graphics card makes the effects. Without that no upscaler gets anything to work on
+void rest(bool);                                                       // the photo mode takes a picture: none until it is over, what was chosen stays chosen
 Choice wanted(), now();                                                // what the player asked for, and what is used: another one when that one cannot be had here (why_not says why)
 Maker running();                                                       // what really made the last picture: not what was chosen, when that cannot be used here
 bool card_can(Maker);                                                  // is it a card for this maker, whatever else may be missing?

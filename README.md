@@ -11,7 +11,7 @@ It is not an emulator, and it is not based on ps3recomp, RPCS3 or another port: 
 > the one I recommend: it has online play, a paint shop, new cars and more. This repository is a second, independent port. I had already
 > done a lot of work on it, so I'm releasing it as another option.
 
-**Version 1.0.2.** Downloads are on the [releases page](https://github.com/Simon3Sarkis/twisted-metal-2012-pc-recomp/releases).
+**Version 1.0.3.** Downloads are on the [releases page](https://github.com/Simon3Sarkis/twisted-metal-2012-pc-recomp/releases).
 
 ## Bring your own game
 
@@ -24,7 +24,8 @@ It is not an emulator, and it is not based on ps3recomp, RPCS3 or another port: 
 - optional: update 1.06 of the game
 
 Put everything into one folder, start `Twisted Metal.exe`, press INSTALL. The guide with pictures (PDF, in English, French and Spanish) lies
-in the download. Nothing goes to the internet unless you press a button that says so.
+in the download. From the second start on the game asks this page on GitHub once at each start whether there is a newer version ("Notify me of updates" turns that off).
+Everything else goes to the internet only when you press a button that says so.
 
 ## What works
 
@@ -40,7 +41,8 @@ in the download. Nothing goes to the internet unless you press a button that say
 - **Skipping:** hold the button for a second in any film; "Skip intro" goes straight to the main menu
 - **Trophies** with messages in the game and a page of their own; the names and pictures come from your copy. 27 of 40 can be earned: the others, and
   with them the platinum, need Sony's old servers
-- **Settings** in the game's own menus, nearly all of them at once, with APPLY; and outside the game in *Twisted Metal Configuration*
+- **Updates:** PC SETTINGS, SYSTEM, "Check for updates" shows what is new, downloads it, checks it and installs it; on Windows also in *Twisted Metal Configuration*
+- **Settings** in the game's own menus, nearly all of them at once, with APPLY; on Windows also outside the game in *Twisted Metal Configuration*
 - **Controllers:** Xbox, PlayStation, Nintendo, 8BitDo and many others; an unknown one can be taught. Keyboard and mouse, also in the menus.
   Adaptive triggers on the DualSense, trigger vibration on Xbox One controllers and newer. Haptics for a DualSense on its cable (Windows) and the Switch Pro
 - **Sound:** the game's own 5.1 in matches and films, choice of the output, night mode
@@ -63,7 +65,7 @@ your own copy.
 - The controllers were mostly tested as pretended ones, not with every real kind
 - Photo mode: in one machine room of the rooftops arena a wall is missing when your car is not in it
 - When the game stalls for a longer moment (80 ms and more), the sound can have a short gap
-- 5.1 was measured, not heard: nobody here has such speakers. The game has no 7.1 of its own, "7.1 (simulated)" shares its rear sound
+- 5.1 was measured here, not heard; a player with such speakers says that it works. The game has no 7.1 of its own, "7.1 (simulated)" shares its rear sound
 - Haptics: a DualSense by Bluetooth or on Linux, and Joy-Cons used as a pair, keep their normal vibration
 - Above 30 FPS the computer's cars may hurt you more than on the console (not measured)
 - Very rarely an explosion has a straight edge
@@ -71,15 +73,14 @@ your own copy.
 
 ## Steam Deck and Linux
 
-There is a native version, with a setup of its own: `TwistedMetal2012-v1.0.2-SteamDeck-Linux.tar.gz` on the releases page makes and installs the game on the Deck itself,
+There is a native version, with a setup of its own: `TwistedMetal2012-v1.0.3-Linux-x64.tar.gz` on the releases page makes and installs the game on the Deck itself,
 from your own copy. No Windows PC and no Proton. On the Deck's desktop put it, your copy, RPCS3 for Linux and the PlayStation 3 system software into one folder, double click
 *Install Twisted Metal* and press INSTALL. It takes 15 to 20 minutes, once. The guide with pictures is inside. An installation made with the earlier add-on is found and goes on; saves and settings stay.
 Its source is in `steam-deck/` (the game) and `linux-setup/` (the setup). Other Linux: glibc 2.38 or newer and Vulkan 1.3. On Ubuntu 24.04 the installation, menus and films were tried, matches with a real
 graphics card were not: reports are welcome.
 
 Two arenas were measured at 60 FPS; the heaviest one makes 48 to 56 with many cars. With the internal resolution at 75 % it is faster and uses less power.
-It has the setup, the settings, the draw distance, night mode and the choice of the sound output. HDR, the photo mode, skipping and the trophy page are only in
-the Windows version for now. It needs your copy with update 1.06 or as it is on the disc (1.00), not 1.01 to 1.05.
+It has what the Windows version has, also the photo mode, skipping and the trophy page. The upscalers (FSR, DLSS, XeSS) are missing. HDR is offered where the system offers it, but it could not be tried yet. It needs your copy with update 1.06 or as it is on the disc (1.00), not 1.01 to 1.05.
 
 ## RecompLauncher
 

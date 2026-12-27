@@ -10,6 +10,7 @@
 #include "gpu.h"
 #include "rsx.h"
 #include "upscale.h"
+#include "photo_hooks.h"
 #include "post_game.h"
 #include "programs.h"
 #include "mirror.h"
@@ -32,6 +33,7 @@ struct FlipStatus {
     operator u32() { if (is && micros() - since > 100000) sleep_micros(1000); return is; }
 }; static FlipStatus flip_status;
 static std::atomic<u32> vblank_handler{ 0 }, user_handler{ 0 }, flip_mode{ 2 }, flips{ 0 }, vblanks{ 0 }; struct Screen { u32 offset, pitch, width, height; }; static Screen screens[8];
+u32 pictures_so_far() { return flips; }
 static HANDLE vblank_event;
 // A flip is done for the game only when the reader has read on behind it. The console's chip queues a flip and reads on at once, so when the game sees it done, the rest of that picture's commands (a label, the jump to
 // the next buffer) was read long ago, and the game writes the next picture over them. Here the flip is done on the spot and that label can take longer than the game needs: the reader then met zeros or half a command.
@@ -76,12 +78,12 @@ static bool drawing;                                                  // false: 
 static u64 waited[3]; enum { ON_LABEL, ON_COMMANDS, ON_SCREEN };      // microseconds
 static u32 number(const char* name, u32 otherwise) { const char* x = getenv(name); return x && *x ? (u32)atoi(x) : otherwise; }
 // The end. Whoever is inside the graphics driver when a program ends can leave it hanging there, so the thread "graphics" gives everything back first. WM_QUIT for the caller: it is the window's thread, and device_stop is waiting for it, the card is done with
-namespace gpu { void pipes_halt(); extern std::atomic<bool> card_lost; } bool card_lost_early(); bool saves_running(); extern void (*card_quiet)();
+namespace gpu { void pipes_halt(); extern std::atomic<bool> card_lost; } bool card_lost_early(); bool saves_running(); extern void (*card_quiet)(); void pads_quiet(bool close);
 enum { UNUSED, USED, GIVEN_BACK, NEVER }; static std::atomic<int> card{ UNUSED }; static std::atomic<bool> over; static DWORD card_thread;      // over: another thread ends the program
 bool card_unused() { int x = UNUSED; return card.compare_exchange_strong(x, NEVER) || x == NEVER; }      // true: and it stays so
 static void quiet() { if (card_unused() || card == GIVEN_BACK || GetCurrentThreadId() == card_thread) return; over = true; gpu::pipes_halt(); MSG quit; for (int i = 0; i < 500 && card != GIVEN_BACK; i++) { if (PeekMessageW(&quit, nullptr, WM_QUIT, WM_QUIT, PM_NOREMOVE | PM_QS_POSTMESSAGE)) return; Sleep(10); } if (card != GIVEN_BACK) log("the graphics card is still busy after 5 seconds"); }
 static void close_when_asked() {                                      // before the first picture there is nothing the game would have to end
-    if (!drawing || !(over || gpu::window_closed() || (gpu::window_asked() && !gpu::window_drawn() && !saves_running()))) return; bool others = over; gpu::pipes_halt(); gpu::chip_stop(); gpu::device_stop(); drawing = false; card = GIVEN_BACK; if (others) for (;;) Sleep(1000); finish(0, "the window was closed");
+    if (!drawing || !(over || gpu::window_closed() || (gpu::window_asked() && !gpu::window_drawn() && !saves_running()))) return; bool others = over; pads_quiet(true); gpu::pipes_halt(); gpu::chip_stop(); gpu::device_stop(); drawing = false; card = GIVEN_BACK; if (others) for (;;) Sleep(1000); finish(0, "the window was closed");
 }
 template <class F> static void wait_a_little(u32 round, u32 at, F ready) { if (round < (real_sleeps & 2 ? 2u : 1000u)) rest_until(g + at, real_sleeps & 2 ? 20 : 50, ready); else sleep_roughly(real_sleeps & 2 ? round < 40 ? 40 : 100 : 100); }   // for a word of guest memory; after 0.05 s without news the thread really sleeps
 struct Waiting { u32 what, rounds = 0; u64 since = 0; ~Waiting() { if (since) waited[what] += micros() - since; } template <class F> void a_little(u32 at, F ready) { if (!since) { since = micros(); say_flipped(); } wait_a_little(rounds++, at, ready); if (!(rounds & 63)) close_when_asked(); } };   // for the reader of the queue
@@ -106,7 +108,7 @@ static void statistics(u32 n) {
     before = now; memcpy(w, waited, sizeof w); memcpy(w2, spent, sizeof w2); ticks = t; c = x; y = z;
 }
 static std::atomic<bool> match_seen; static void look_for_match() { if (!match_seen) for (u32 p = 0; p < 7; p++) if (input::game_vehicle(p)) { match_seen = true; log("the first match begins to load: somebody has a vehicle"); return; } }      // somebody here has a vehicle
-static void flip(u32 id) { look_for_match(); say_flipped(); static const bool counted = getenv("TMX_STATS") != nullptr; { const u64 since = counted ? own_time() : 0; rate_wait(); if (counted) idled += own_time() - since; } if (flip_mode == 2 && rate_now() == 30) { u64 since = micros(); ResetEvent(vblank_event); WaitForSingleObject(vblank_event, 100); waited[ON_SCREEN] += micros() - since; } u32 n = ++flips; if (n <= 3 || !(n % 300)) log("flip %u, screen %u (%ux%u)", n, id, screens[id].width, screens[id].height); statistics(n); for (u32 i = 0; i < 16; i += 4) st32(g + labels + 0x10 + i, 0); st32(g + device + 0x10, 0); flip_unsaid = true; }   // the library's own wait for a flip is label 1
+static void flip(u32 id) { timeline_picture(); look_for_match(); say_flipped(); static const bool counted = getenv("TMX_STATS") != nullptr; { const u64 since = counted ? own_time() : 0; rate_wait(); if (counted) idled += own_time() - since; } if (flip_mode == 2 && rate_now() == 30) { u64 since = micros(); ResetEvent(vblank_event); WaitForSingleObject(vblank_event, 100); waited[ON_SCREEN] += micros() - since; } u32 n = ++flips; if (n <= 3 || !(n % 300)) log("flip %u, screen %u (%ux%u)", n, id, screens[id].width, screens[id].height); statistics(n); for (u32 i = 0; i < 16; i += 4) st32(g + labels + 0x10 + i, 0); st32(g + device + 0x10, 0); flip_unsaid = true; }   // the library's own wait for a flip is label 1
 // Recording of whole frames, as test material for the renderer: TMX_CAPTURE=folder, TMX_CAPTURE_AT=flip,flip,... Everything as the chip sees it, in the host's byte order,
 // memory in the console's. "TMXF", version, number of commands; registers, vertex program, constants at the frame's start; { method, value }...; screens; { address space, offset, size }, bytes... until space = ~0
 static struct Capture { bool on; const char* folder = getenv("TMX_CAPTURE"); std::vector<u32> at, commands; std::unique_ptr<gpu::State> start; } capture;
@@ -140,6 +142,7 @@ static void tour() {                                                  // TMX_PIC
 static void method(Thread& t, u32 at, u32 x) {
     if (capture.on) { capture.commands.push_back(at); capture.commands.push_back(x); } if (at == 0x1808 && !x) { gpu::Ticks t{ spent[0] }; gpu::chip_method(chip, at, x); } else gpu::chip_method(chip, at, x);
     switch (at) {
+    case 0x0100: if (auto* p = photo::hooks.load(); p && x == photo::kFlat) { p->flat(chip); } break;
     case 0x0050: before_label(); _ReadWriteBarrier(); st32(g + control + 8, x); break;
     case 0x0068: { u32 a = semaphore_place(chip(0x60), chip(0x64)); t.on = a; Waiting w{ ON_LABEL }; for (u32 i = 0; rd(a) != x; i++) { if (i == 1) t.doing = "label"; w.a_little(a, [&] { return rd(a) == x; }); } t.doing = nullptr; if (drawing) { gpu::Ticks k{ spent[3] }; gpu::chip_waited(chip); } break; }
     case 0x0104: before_label(); if ((chip(0x180) & ~7u) == 0x66604208) { u32 a = io_address(0x0F100000 + ((chip(0x180) & 7) ^ 7) * 0x40); if (!a) { log("a notification, but its place is not mapped"); break; } st64(g + a, micros() * 1000); _ReadWriteBarrier(); st64(g + a + 8, 0); } break;   // { time, 0 = done }
@@ -147,7 +150,7 @@ static void method(Thread& t, u32 at, u32 x) {
     case 0x1D70: before_label(); st32(g + semaphore_place(0, chip(0x1D6C)), (x & 0xFF00FF00) | (x & 0xFF) << 16 | (x >> 16 & 0xFF)); break;
     case 0x1D74: before_label(); st32(g + semaphore_place(0, chip(0x1D6C)), x); break;
     case 0x1800: { u32 a = chip(0x1A8) == 0xBAD68000 ? io_address(0x0E000000 + (x & 0xFFFFFF)) : reports + (x & 0x7FFF); if (!a) { log("report to %X, which is not mapped", x); break; } before_label(); u64 samples = 0; gpu::chip_report(chip, x >> 24, samples); st32(g + a + 8, (u32)samples); st32(g + a + 12, 0); st64(g + a, micros() * 1000); break; }
-    case 0xE920: case 0xE924: { if (x > 7) stop("flip to screen %u", x); gpu::Shown s{ gpu::LOCAL, screens[x].offset, screens[x].pitch, screens[x].width, screens[x].height }; { gpu::Ticks t{ spent[2] }; gpu::show_moment = rate_moment(flips_shown + 1); gpu::hold_picture = rate_hold; gpu::chip_flip(chip, s); } tour(); shots(s); capture_flip(x); while (gpu::window_hooks.held && gpu::window_hooks.held()) { close_when_asked(); Sleep(2); } flip(x); close_when_asked(); break; }
+    case 0xE920: case 0xE924: { if (x > 7) stop("flip to screen %u", x); gpu::Shown s{ gpu::LOCAL, screens[x].offset, screens[x].pitch, screens[x].width, screens[x].height }; { gpu::Ticks t{ spent[2] }; if (auto* p = photo::hooks.load()) { gpu::chip_tell(0x100); p->flip(s); } gpu::show_moment = rate_moment(flips_shown + 1); gpu::hold_picture = rate_hold; gpu::chip_flip(chip, s); } tour(); shots(s); capture_flip(x); while (gpu::window_hooks.held && gpu::window_hooks.held()) { close_when_asked(); Sleep(2); } flip(x); close_when_asked(); break; }
     case 0xEB00: before_label(); if (u32 f = user_handler) guest_call(t.cpu, f, { x }); break;
     }
 }

@@ -31,6 +31,17 @@ Where game_where(uint32_t port) {
     return IN_CAR;
 }
 uint32_t game_players() { uint32_t m = 0; if (loaded()) for (uint32_t i = 0, p = PLAYER; i < COUNT; i++, p += PLAYER_SIZE) if (word(p + PLAYER_(0x8E94)) & 1 && word(p + PLAYER_(0x9524)) < 4 && word(p + PLAYER_(0x951C)) < PORTS) m |= 1u << word(p + PLAYER_(0x951C)); return m; }
+// The triggers. In the controls Classic and Dual Stick R2 fires what was picked up and L2 the sidearm; in Race R2 is the gas and L2 the brake, and the weapons lie on other buttons. The car: +170 the chosen place of the list of weapons, +11C in each weapon how many there are, +4D70 the turbo that is left, 0 to 1
+void game_triggers(uint32_t port, Feels& f) {
+    f = {}; const Where w = game_where(port); const uint32_t v = game_vehicle(port); if (!v || w == IN_MENU || w == IN_SHOT || port >= PORTS) return; const Feel sidearm{ Feel::BUZZ, 3, 0, 4, 13 };      // shakes only while it is pulled, and that is when it fires
+    if (w == AT_GUN) { f.left = sidearm; f.right = { Feel::BUZZ, 3, 0, 6, 9 }; return; }
+    if (w == IN_CAR && game_scheme(port) == RACE) {                    // the turbo is felt while it is used up
+        static float was[PORTS]; static uint64_t used[PORTS]; const uint32_t bits = far_word(v + CAR(0x4D70)); float left; memcpy(&left, &bits, 4); if (left < was[port] - 0.0005f) used[port] = GetTickCount64() + 150; was[port] = left;
+        f.right = GetTickCount64() < used[port] ? Feel{ Feel::BUZZ, 1, 0, 2, 45 } : Feel{ Feel::PEDAL, 1, 0, 3 }; f.left = { Feel::PEDAL, 0, 0, 6 }; return; }
+    static const struct { uint32_t at; uint8_t force; } kWeapons[13] = { { 0x2D40, 8 }, { 0x510, 5 }, { 0x6C0, 4 }, { 0x870, 7 }, { 0x1BA0, 6 }, { 0xBB0, 5 }, { 0x1830, 4 }, { 0x14F0, 5 }, { 0xEC0, 6 }, { 0x12E0, 5 }, { 0xA20, 6 }, { 0x1D40, 5 }, { 0x16A0, 5 } };      // the special weapon is the heaviest
+    const uint32_t pick = version < 0 ? far_word(v + 0x170) : 13; const auto& x = kWeapons[pick < 13 ? pick : 1]; const bool empty = pick < 13 && !far_word(v + x.at + 0x11C);      // the places in the list are only known for 1.06: in another version nothing is ever empty
+    f.left = sidearm; if (!empty) f.right = { Feel::SHOT, 2, 5, x.force };      // empty: the trigger goes through without anything
+}
 // Real haptics. The car: +8520 its speed in three directions, +3950 where it looks, +28 its health, +5CF3 and every 160 behind it whether a wheel stands on the ground. Without the update they lie further on: +8550, +3990 (found by comparing the code of both versions; the wheels are not known there)
 void game_happens(uint32_t port, Happens& h) {
     struct Was { uint32_t v = 0; float x[3]{}, own[2]{}, health = 0, turbo = 0; uint32_t left[13]{}, heavy = 0, blows = 0; float blow = 0, side = 0, load = 0; ULONGLONG boost = 0, blown = 0, at = 0; }; static Was all[PORTS]; if (port >= PORTS) return; Was& w = all[port];

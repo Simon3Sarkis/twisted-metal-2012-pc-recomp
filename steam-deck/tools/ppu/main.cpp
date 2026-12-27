@@ -3,7 +3,8 @@
 //   ppu --words WORDS.txt OUT.cpp     test mode: one function per instruction word (hex, one per line)
 //   ppu --elf TEST.elf STARTS.txt OUTDIR   test mode: any PPC64 ELF, functions start at the given addresses
 //   ppu --census EBOOT.elf OUT.txt    every distinct reachable instruction word and how often it occurs
-//   --module NAME BASE                the tables get names of their own (namespace tmx::NAME), its imports numbers from BASE on
+//   --no-careful-waits                without the protection of loops that wait through a function which only reads, or does nothing, and of those whose waiting half lies behind the end of the function (from the kit, 27 December 2026; on since 1.0.3)
+//   --no-careful-waits                without the protection of loops that wait through a function which only reads, or does nothing, and those whose waiting half lies behind the end of the function, are protected too (from the kit, 27 December 2026)
 //   --patches FILE                    changes that an option turns on while the game runs (tools/ppu/patches.txt)
 //   --marks FILE                      test: counts how often the given addresses run
 //   --jobs N                          threads (default: all); the output does not depend on it
@@ -64,8 +65,8 @@ static int words(const char* in, const char* out) {
 }
 
 int main(int argc, char** argv) {
-    std::vector<const char*> a; std::string module; u32 base = 0; const char *patches = nullptr, *marks = nullptr;
-    for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "--jobs") && i + 1 < argc) g_jobs = std::max(1, atoi(argv[++i])); else if (!strcmp(argv[i], "--module") && i + 2 < argc) { module = argv[++i]; base = (u32)atoi(argv[++i]); } else if (!strcmp(argv[i], "--patches") && i + 1 < argc) patches = argv[++i]; else if (!strcmp(argv[i], "--marks") && i + 1 < argc) marks = argv[++i]; else a.push_back(argv[i]);
+    std::vector<const char*> a; std::string module; u32 base = 0; bool careful = true; const char *patches = nullptr, *marks = nullptr;
+    for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "--jobs") && i + 1 < argc) g_jobs = std::max(1, atoi(argv[++i])); else if (!strcmp(argv[i], "--module") && i + 2 < argc) { module = argv[++i]; base = (u32)atoi(argv[++i]); } else if (!strcmp(argv[i], "--patches") && i + 1 < argc) patches = argv[++i]; else if (!strcmp(argv[i], "--careful-waits")) careful = true; else if (!strcmp(argv[i], "--no-careful-waits")) careful = false; else if (!strcmp(argv[i], "--marks") && i + 1 < argc) marks = argv[++i]; else a.push_back(argv[i]);
     if (a.size() == 3 && !strcmp(a[0], "--words")) return words(a[1], a[2]);
     if (a.size() == 3 && !strcmp(a[0], "--census")) {
         Program p; p.im.load(a[1]); find_code(p, {}); std::map<u32, u32> n; std::string s;
@@ -81,6 +82,7 @@ int main(int argc, char** argv) {
     find_code(p, extra); p.hooks.insert(std::begin(kHooks), std::end(kHooks)); if (patches) read_patches(p, patches); if (marks) for (u32 x : read_hex(marks)) p.marks.emplace(x, (u32)p.marks.size());
     for (auto& [at, k] : p.patches) { bool there = false; for (auto& f : p.functions) if (at >= f.start && at < f.end) there |= std::binary_search(f.code.begin(), f.code.end(), at); if (!there) die("patch at %08X: no code is there", at); }
 
+    p.careful_waits = careful; const size_t through = find_waits(p); printf("loops that may wait through a function which only reads: %zu%s\n", through, careful ? ", protected" : through ? ", NOT protected (careful_waits)" : "");
     std::vector<std::pair<size_t, size_t>> files; size_t total = 0, biggest = 0;
     for (size_t i = 0, b = 0, n = 0; i < p.functions.size(); i++) {
         size_t k = p.functions[i].code.size(); n += k; total += k; biggest = std::max(biggest, k);

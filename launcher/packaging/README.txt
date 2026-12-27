@@ -1,4 +1,4 @@
-Twisted Metal - PC version 1.0.2
+Twisted Metal - PC version 1.0.3
 ================================
 
 The PlayStation 3 game Twisted Metal (2012) as a PC program. It is made on your PC, once, from your own copy of the
@@ -50,9 +50,13 @@ Good to know
 - A fault? PC SETTINGS, SYSTEM, SAVE A REPORT writes one file without your name and folders, and sends nothing. Never pass
   on anything from the folder data itself: it contains the game.
 - Saved games in RPCS3 are offered at the first start; they are copied.
-- This program connects to the internet only when you press a button that says so. It sends nothing about you. If you
-  install DLSS, NVIDIA's own software (driver, NVIDIA App) may still bring newer DLSS files by itself: its licence allows
-  that, and the game neither asks for it nor can prevent it.
+- A new version: PC SETTINGS, SYSTEM, CHECK FOR UPDATES, or the same button in Twisted Metal Configuration. It is
+  downloaded, checked and installed when you say yes. Your saved games and settings stay.
+- At each start the game asks this port's page on GitHub once whether there is a newer version. "Notify me of updates" in
+  PC SETTINGS, SYSTEM, turns that off. Everything else connects to the internet only when you press a button that says so.
+  We send nothing about you; like every page that you open, GitHub sees your internet address. If you install DLSS,
+  NVIDIA's own software (driver, NVIDIA App) may still bring newer DLSS files by itself: its licence allows that, and the
+  game neither asks for it nor can prevent it.
 
 For those who like the command line
 - "Twisted Metal.exe" --prepare --folder "D:\Games\Twisted Metal" does all of it without a window. --game, --update,

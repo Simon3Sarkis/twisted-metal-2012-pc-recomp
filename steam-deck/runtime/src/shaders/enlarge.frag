@@ -5,6 +5,11 @@
 layout(set = 0, binding = 0) uniform sampler2D picture;
 layout(push_constant) uniform P { vec2 start, pace, low, high, size; };    // as in stretch.frag. Nothing outside low .. high is looked at
 layout(location = 0) out vec4 colour;
+#ifdef LIGHT                                                           // hdr.h: light above white
+#define TOP 60.0
+#else
+#define TOP 1.0
+#endif
 const float SHARP = 1.0, ALONG = 0.4, EDGES = 0.5, BEYOND = 0.25;       // the cubic curve; how much longer the window gets along an edge, and its share there; what is left beyond the range
 vec4 curve(float f) {                                                   // weights of the four pixels at -1, 0, 1, 2; their sum is 1
     vec4 d = vec4(1.0 + f, f, 1.0 - f, 2.0 - f), q = d * d, c = q * d; vec4 near = (2.0 - SHARP) * c + (SHARP - 3.0) * q + 1.0, far = SHARP * (-c + 5.0 * q - 8.0 * d + 4.0); return vec4(far.x, near.y, near.z, far.w);
@@ -20,5 +25,5 @@ void main() {
     for (int k = 0; k < 16; k++) {
         cubic += wx[k & 3] * wy[k >> 2] * c[k]; vec2 d = vec2(k & 3, k >> 2) - 1.0 - f, e = max(vec2(0), 1.0 - d * d * 0.25); float u = dot(d, across), v = dot(d, vec2(-across.y, across.x)) * (1.0 - ALONG), r = u * u + v * v, h = max(0.0, 1.0 - r * 0.25), w = (1.0 - r) * h * h * e.x * e.x * e.y * e.y; line += w * c[k]; n += w;
     }
-    vec3 t = mix(cubic, line / n, EDGES * clear * clear), q = clamp(t, least, most); colour = vec4(clamp(q + BEYOND * (t - q), 0.0, 1.0), 0.0);
+    vec3 t = mix(cubic, line / n, EDGES * clear * clear), q = clamp(t, least, most); colour = vec4(clamp(q + BEYOND * (t - q), 0.0, TOP), 0.0);
 }

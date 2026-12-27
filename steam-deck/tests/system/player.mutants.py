@@ -3,7 +3,7 @@
     ('settings', 'if (to_environment && !getenv(s->variable))', 'if (to_environment)', 'playersettings'),
     ('settings', 'line == 1 && l.starts_with("\\xEF\\xBB\\xBF")', 'false', 'playersettings'),
     ('settings', '!*e && x >= s.low && x <= s.high', '!*e', 'playersettings'), ('settings', '(int)v.size() && x >= s.low && x <= s.high', '(int)v.size()', 'playersettings'),
-    ('settings', 'if (!first) return "";', 'return "";', 'playerold'),
+    ('settings', 'if (!first) return "";', 'return "";', 'playerold'), ('settings', 'n("triggers") >= 0 && n(', 'false && n(', 'playerold'), ('settings', '&& n("adaptive_triggers") < 0 &&', '&&', 'playerold'), ('settings', 'v == "off" ? "off" : "medium"', '"medium"', 'playerold'), ('settings', 'v == "vibration" ? "on" : "off"', '"off"', 'playerold'), ('settings', 'const std::string v = lower(all[', 'const std::string v = (all[', 'playerold'),
     ('settings', 'if (part != "keys" || !button) all.push_back(x);', 'all.push_back(x);', 'playerold'),
     ('settings', 'if (GetFileAttributesA(aside.c_str()) == INVALID_FILE_ATTRIBUTES) break;', 'break;', 'playerold'),
     ('settings', 'rest(part); std::string again;', 'return out; std::string again;', 'playerold'),

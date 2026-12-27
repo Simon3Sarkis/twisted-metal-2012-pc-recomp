@@ -4,12 +4,21 @@
 #include "button_pictures.h"
 #include "input.h"
 #include "menu_inner.h"
+#include "new_version_menu.h"
 #include "upscale_menu.h"
+#include "trophies.h"
+#include "trophies_page.h"
+#include "dialogs.h"
+#if __has_include("photo.h")
+#include "photo.h"
+#endif
+#include "menu_calibration.h"
 #include "menu_movie.h"
 #include "menu_spots.h"
 #include "menu_texts.h"
 #include "menu_extras.h"
 #include "pads.h"
+#include "photo.h"
 #include "window.h"
 #include "../../launcher/src/options.h"
 #include "../../launcher/src/pc_settings.h"
@@ -38,6 +47,7 @@ bool for_pad = false;                                                 // the row
 string key_name(int k) { return k == input::WHEEL_UP ? "Wheel up" : k == input::WHEEL_DOWN ? "Wheel down" : k < 256 ? pc::key_name(k) : for_pad && k >= input::PAD_CODE ? input::key_name(k) : ""; }
 gpu::WindowHooks theirs;
 bool message(HWND h, UINT m, WPARAM a, LPARAM b, LRESULT& r) {
+    if (calibration_message(m, b)) { r = 0; return true; }
     if (m == WM_MOUSEMOVE || m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK) { RECT q; if (GetClientRect(h, &q) && q.right > 0 && q.bottom > 0) { float s = std::min(q.right / 1280.f, q.bottom / 720.f), x = (GET_X_LPARAM(b) - (q.right - 1280 * s) / 2) / s, y = (GET_Y_LPARAM(b) - (q.bottom - 720 * s) / 2) / s; std::lock_guard l(pointer.lock); if (fabsf(x - pointer.x) + fabsf(y - pointer.y) > 0.5f || m != WM_MOUSEMOVE) pointer.moved = true; pointer.x = x; pointer.y = y; if (m != WM_MOUSEMOVE) pointer.pressed = seconds(); } }
     if ((m == WM_KEYDOWN || m == WM_KEYUP) && (a == VK_F2 || a == VK_F11) && (waits || seconds() - waited < 0.4)) { r = 0; return true; }
     return theirs.message && theirs.message(h, m, a, b, r);
@@ -66,6 +76,7 @@ void play_hands(const string& p) {
         if (w == "key" || w == "hold") { int ms = 100; string name = arg; if (size_t c = name.rfind(','); w == "hold" && c != string::npos) { ms = atoi(name.c_str() + c + 1); name.resize(c); } int k = input::key_code(name); if (!k) log("menus: no key is called %s", name.c_str()); else tap(k, ms); } else if (w == "wheel") input::feed_wheel(atoi(arg));
         else if (w == "pad") { if (!strcmp(arg, "gone")) { if (pad) input::pretend_gone(pad); pad = 0; continue; } if (!pad) { pad = input::pretend(input::XBOX_360); Sleep(700); } int i = pad_input_named(arg); auto codes = i < 0 ? std::vector<int>{} : input::keys_of((input::Target)i, true); if (!pad || codes.empty()) { log("menus: no button of a controller is called %s", arg); continue; } input::pretend_button(pad, codes[0], 255); Sleep(110); input::pretend_button(pad, codes[0], 0); }
         else if (w == "grey") { static std::set<string> dark; const string k = arg; if (!dark.erase(k)) dark.insert(k); pc::grey(k, [k] { return dark.count(k) ? string("Needs \"Effects on the graphics card\".") : string(); }); }      // a row that another setting has taken over; once more: it is back
+        else if (w == "trophy") log("menus: trophy %s: %s", arg, trophies::give((u32)atoi(arg)) ? "given" : "not given");
         else if (w == "set") { string k = arg, v; if (size_t c = k.find(' '); c != string::npos) { v = k.substr(c + 1); k.resize(c); } const bool ok = pc::set_value(k, v); log("menus: set %s to %s%s", k.c_str(), v.c_str(), ok ? "" : ": REFUSED"); }
         else { float px = 0, py = 0; RECT r{}; if (!h || sscanf(arg, "%f,%f", &px, &py) != 2 || !GetClientRect(h, &r)) continue; float s = std::min(r.right / 1280.f, r.bottom / 720.f); LPARAM at = MAKELPARAM((int)(px * s + (r.right - 1280 * s) / 2), (int)(py * s + (r.bottom - 720 * s) / 2)); input::feed_mouse(120, 0); PostMessageW(h, WM_MOUSEMOVE, 0, at); if (w == "click") { Sleep(60); PostMessageW(h, WM_LBUTTONDOWN, MK_LBUTTON, at); tap(VK_LBUTTON); PostMessageW(h, WM_LBUTTONUP, 0, at); } } }
 }
@@ -105,16 +116,16 @@ int focus_name() { int i = in_view.place(book->view().focus); auto& l = book->vi
 void move(Ppu& c, int i, bool list) { invoke(c, page, P("SetMcX"), { str(N("act", i)), num((list ? 236 : kValueLeft + 22) + kActBefore - 271.15) }); invoke(c, page, P("tmxShow"), { str(N("act", i)) }); }
 int lit = -1;                                                         // the line the movie shows as chosen: it stays so while the page is away
 void draw(Ppu& c, bool all) {                                         // what differs from what the page shows. all: before it comes in, the texts are typed by the movie itself
-    const View& v = book->view(); in_view.fit(v, kRows); std::vector<Line> now; for (int i = 0; i < in_view.places; i++) now.push_back(v.lines[(size_t)in_view.line(i)]); bool list = true; for (auto& l : v.lines) list &= alone(l);
+    const View& v = book->view(); in_view.fit(v, kRows); std::vector<Line> now; for (int i = 0; i < (v.away ? 0 : in_view.places); i++) now.push_back(v.lines[(size_t)in_view.line(i)]); bool list = true; for (auto& l : v.lines) list &= alone(l);
     for (int i = 0; i < kRows; i++) {
-        const Line* l = i < (int)now.size() ? &now[(size_t)i] : nullptr; const Line* o = !all && i < (int)drawn.size() ? &drawn[(size_t)i] : nullptr; if (!all && (l ? o && o->label == l->label && o->value == l->value && o->percent == l->percent && o->fixed == l->fixed && alone(*o) == alone(*l) : !o)) continue; bool act = l && alone(*l), bar = l && l->percent >= 0;
+        const Line* l = i < (int)now.size() ? &now[(size_t)i] : nullptr; const Line* o = !all && i < (int)drawn.size() ? &drawn[(size_t)i] : nullptr; if (!all && (l ? o && o->label == l->label && o->value == l->value && o->percent == l->percent && o->fixed == l->fixed && o->quiet == l->quiet && alone(*o) == alone(*l) : !o)) continue; bool act = l && alone(*l), bar = l && l->percent >= 0;
         if (all || !o != !l || (o && l && (alone(*o) != act || (o->percent >= 0) != bar))) { vis(c, N("row", i), l && !act); vis(c, N("act", i), act); vis(c, N("bar", i), bar); }
         string label = l ? l->label : "", value = l && !bar ? brief(l->value) : ""; if (all) { invoke(c, page, P("SetChildText"), { str(N("row", i)), wstr(act ? "" : label), num(0) }); invoke(c, page, P("SetChildText"), { str(N("row", i)), wstr(value), num(1) }); invoke(c, page, P("SetChildText"), { str(N("act", i)), wstr(act ? label : ""), num(0) }); if (act) move(c, i, list); }
         else { invoke(c, page, P("SetChildText"), { str(N("row", i)), wstr(act ? "" : label), num(0) }); invoke(c, page, P("SetChildText"), { str(N("row", i)), wstr(value), num(1) }); if (act) set_text(c, N("act", i) + ".Text", label); else { set_text(c, N("row", i) + ".Button0.Text", label); set_text(c, N("row", i) + ".Button1.Text", value); } if (act) move(c, i, list); }
-        if (l && !act) invoke(c, page, P("tmxDim"), { str(N("row", i)), num(l->fixed ? 35 : 100) });      // dark: it cannot be used now, the hint says why
+        if (l && !act) invoke(c, page, P("tmxDim"), { str(N("row", i)), num(l->fixed ? 35 : l->quiet ? 62 : 100) });      // dark: it cannot be used now, the hint says why
         if (bar) { invoke(c, page, P("SetMCframeNum_1child"), { str(N("bar", i)), num(l->percent + 1) }); set_text(c, N("bar", i) + ".pct", brief(l->value, 5)); }
     }
-    drawn = now; vis(c, "arrowUp", in_view.above()); vis(c, "arrowDown", in_view.below()); if (all) vis(c, "shade", v.asks);
+    drawn = now; vis(c, "arrowUp", in_view.above()); vis(c, "arrowDown", in_view.below()); if (all) { vis(c, "shade", v.asks); vis(c, "Title", !v.away); vis(c, "legend", !v.away); }
     if (all || v.hint != drawn_hint) set_text(c, "Hint", drawn_hint = v.hint); if (all || v.title != drawn_title) run(c, AT(0x5DE4F8), { page, wide_text(drawn_title = v.title) }); if (all) log("menus: page %s, %zu lines", v.title.c_str(), v.lines.size());
     if (all) { bool turn = false; for (auto& l : v.lines) turn |= l.chooses; struct { const char* part; u32 id; bool on; } legend[] = { { "legend.lgd1", 3252, true }, { "legend.lgd2", 3258, turn }, { "legend.lgd3", 3200, true }, { "legend.lgd4", 3241, v.defaults }, { "legend.lgd5", 3220, true } }; drawn_apply = !v.apply; for (auto& l : legend) run(c, AT(0x5DE72C), { page, plain(l.part), !l.on ? wide_text("") : l.id == 3200 && (language() != ENGLISH || game_language() != ENGLISH) ? accept(c, words(c, l.id)) : words(c, l.id) });
         vis2(c, "legend", "btn_lr", turn); vis2(c, "legend", "btn_tri", v.defaults); }
@@ -137,7 +148,7 @@ NATIVE(page_enter) {
     draw(c, true); if (lit >= 0 && lit != focus_name()) invoke(c, page, P("triggerRollout"), { str(lit < kRows ? N("row", lit) : N("act", lit - kRows)) }); lit = focus_name(); run(c, AT(0x5E5868), { page }); run(c, AT(0x5E2474), { page, plain("legend"), 2 }); invoke(c, page, P("onEnter_idx"), { num(focus_name()) }); return 0;
 }
 NATIVE(page_frame) {
-    (void)m; Frame f(c); run(c, AT(0x5DDBDC), { page }); if (!on_top(c, page) || leaving(page)) return 0; input::pointing();
+    (void)m; Frame f(c); calibration_frame(book->view().away); run(c, AT(0x5DDBDC), { page }); if (!on_top(c, page) || leaving(page)) return 0; input::pointing();
     if (entering) { run(c, AT(0x5DDC8C), { page }); run(c, AT(0x5DDC8C), { page }); if (seconds() - entered > 1.0) { entering = false; const auto was = drawn; drawn.clear(); draw(c, false); } }       // the movie types one text a picture, and this page has more of them than the game's
     u32 pads = rd(page + 12) + 180, mask = (u32)method(c, page, 72); static const struct { u32 code; Press p; } keys[] = { { 13, Press::UP }, { 14, Press::DOWN }, { 11, Press::LEFT }, { 12, Press::RIGHT } };
     if (book->tick(seconds())) { if (!book->depth()) { after(c, Did::LEFT); return 0; } draw(c, false); }
@@ -162,7 +173,8 @@ NATIVE(options_frame) { { Frame f(c); Look at; u32 p = (u32)c.r[3]; hover(c, p, 
 NATIVE(main_enter) { { Frame f(c); u32 p = (u32)c.r[3], l = rd(p + 136); if (l) know_list(l); if (l && ld8(g + l + 32) == 4 && add_button(c, p, l, "MainMenu.btn4", upper(tr("EXIT GAME")))) log("menus: EXIT GAME is in the main menu"); } return original(c, m, 3); }
 NATIVE(main_ok) { u32 p = (u32)c.r[3], l = rd(p + 136); { Frame f(c); Look at = look(); if (at.clicked) { int i = line_at(at, kMainTop, 37.85f, ld8(g + l + 32), 60, 500); if (i < 0) { Does s = sign_at(c, p, at); if (s == Does::BACK) pads_send(PAD_CIRCLE); if (s != Does::CHOOSE) return 0; } else if (i != (s8)ld8(g + l + 48)) run(c, AT(0x5F1DB8), { l, (u64)i }); } if ((s8)ld8(g + l + 48) == 4) { open(c, p, true); return 0; } } return original(c, m, 4); }
 NATIVE(main_frame) {
-    { Frame f(c); Look at; u32 p = (u32)c.r[3]; hover(c, p, rd(p + 136), kMainTop, 37.85f, 60, 500, at); static double since; if (!main_checked && on_top(c, p)) { if (!since) since = seconds(); if (seconds() - since > 2.5) { main_checked = true; if (book->open_check() && ready_page(c, p)) { in_view.first = 0; back_to = p; to_page(c, p, page, true); return 0; } } } } return original(c, m, 5);
+    bool top;
+    { Frame f(c); Look at; u32 p = (u32)c.r[3]; hover(c, p, rd(p + 136), kMainTop, 37.85f, 60, 500, at); static double since; if (!main_checked && on_top(c, p)) { if (!since) since = seconds(); if (seconds() - since > 2.5) { main_checked = true; if (book->open_check() && ready_page(c, p)) { in_view.first = 0; back_to = p; to_page(c, p, page, true); return 0; } } } } { Frame f(c); top = on_top(c, (u32)c.r[3]); } updates_tick(top); return original(c, m, 5);
 }
 Hook all_hooks[] = { { 0xD07218, 12, 0x4915A0, options_enter }, { 0xD07218, 28, 0x4916F0, options_ok }, { 0xD07218, 0, 0x4916B0, options_frame }, { 0xD07118, 12, 0x48E9F0, main_enter }, { 0xD07118, 28, 0x48FAA4, main_ok }, { 0xD07118, 0, 0x48F6D8, main_frame },
     PAUSE_HOOKS, {} };
@@ -195,17 +207,20 @@ void start(bool window) {
     static u32 held; o.capture = [](bool x) { for_pad = false; held = ~0u; waits = x; if (!x) waited = seconds(); input::capture(x); };
     o.captured = [] {                                                 // circle and Start of any controller take the question back: somebody without a keyboard would sit in front of it for ever. The other buttons of a controller are no answer
         const auto cancels = [](int k) { for (auto t : { input::CIRCLE, input::START }) for (int c : input::keys_of((input::Target)t, true)) if (c == k) return true; return false; }; int k = input::captured(); if (for_pad) { if (k && k < input::PAD_CODE && k != VK_ESCAPE) { input::capture(true); return 0; } return k; } if (k >= input::PAD_CODE && !cancels(k)) { input::capture(true); return 0; }
-        u32 now = pads_held() & (1u << PAD_CIRCLE | 1u << PAD_START), fresh = held == ~0u ? 0 : now & ~held; held = now; if (k < input::PAD_CODE && (k || !fresh)) return k; pads_take(true); pads_take(false); return CANCELLED; };      // and the press that did it does nothing else (pads_held: TMX_PRESS, which the layer does not see)
+        u32 now = pads_held() & (1u << PAD_CIRCLE | 1u << PAD_START), fresh = held == ~0u ? 0 : now & ~held; held = now; if (k < input::PAD_CODE && (k || !fresh)) return k; pads_let_go(); return CANCELLED; };      // and the press that did it does nothing else (pads_held: TMX_PRESS, which the layer does not see)
     o.pad_cancels = [] { for (auto& d : input::devices()) if (d.kind != input::KEYS) { auto p = input::pictures(); if (p == input::KEYBOARD) p = d.pictures; return filled(tr("%1 or %2"), tr(input::label(p, input::CIRCLE)), input::label(p, input::START)); } return string(); };
     o.now = [](const string& key) { if (key != "resolution" && key != "supersampling") return string(); u32 w, h, p; gpu::size_now(w, h, p); if (key == "resolution") gpu::size_whole(w, h); if (!w) return string(); const string size = std::to_string(w) + " x " + std::to_string(h); return p < (u32)lround(atof(pc::value("supersampling").c_str()) * 100) && p ? filled(tr("This graphics card can do %1 at most: %2."), std::to_string(p) + "%", size) : p > (u32)lround(atof(pc::value("supersampling").c_str()) * 100) && p <= 100 && key != "resolution" ? filled(tr("Not below %1 x %2 while the processor makes the effects."), std::to_string(w), std::to_string(h)) : filled(tr(p < 100 && key != "resolution" ? "The 3D scene is now drawn at %1 x %2." : "Now drawn at %1 x %2."), std::to_string(w), std::to_string(h)); };
     o.check_file = paths.user + "/cache/picture_before.txt"; CreateDirectoryA(paths.user.c_str(), nullptr); CreateDirectoryA((paths.user + "/cache").c_str(), nullptr);
-    
 #ifdef _WIN32
     extras_into(o, ui::widen(paths.user), installed()); upscale_into(o);
 #else
-    extras_into(o, ui::widen(paths.user), true); upscale_into(o); deck_rows();      // the add-on has set the game up: there is no setup.ini
+    extras_into(o, ui::widen(paths.user), true); upscale_into(o); deck_rows();      // the setup in start.sh has set the game up: there is no setup.ini
 #endif
-    if (auto was = o.now) o.now = [was](const string& key) { if (key != "sound_device") return was(key); const string n = sound_device_row(); return n.empty() ? tr("No sound output plays now.") : filled(tr("Now: %1."), n); };
-    static Book b(std::move(o)); book = &b; on = true; input::host.menu = listening; log("menus: language %s", language() == FRENCH ? "French" : language() == SPANISH ? "Spanish" : "English"); if (window) { theirs = gpu::window_hooks; gpu::window_hooks.message = message; } if (const char* h = getenv("TMX_MENU_HANDS")) hands(h);
+    trophies_into(o); updates_into(o);
+#if __has_include("photo.h")
+    cards_wait = photo::open;                                         // no message over the photo mode
+#endif
+    calibration_into(o); if (auto was = o.now) o.now = [was](const string& key) { if (key != "sound_device") return was(key); const string n = sound_device_row(); return n.empty() ? tr("No sound output plays now.") : filled(tr("Now: %1."), n); };
+    photo::into(o); photo::covers = calibration_covered; static Book b(std::move(o)); book = &b; on = true; input::host.menu = listening; log("menus: language %s", language() == FRENCH ? "French" : language() == SPANISH ? "Spanish" : "English"); if (window) { theirs = gpu::window_hooks; gpu::window_hooks.message = message; } if (const char* h = getenv("TMX_MENU_HANDS")) hands(h);
 }
 }

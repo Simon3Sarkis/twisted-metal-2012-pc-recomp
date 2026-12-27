@@ -68,8 +68,8 @@ TEXTS = {
         'en la página GRÁFICOS elige qué modelo de NVIDIA crea la imagen. Por defecto es la elección de NVIDIA. Si la NVIDIA App impone un preajuste, cuenta ese, y el menú lo dice.',
     '**APPLY** appears as soon as something is changed: at the end of the page, and with its button in the last line.':
         '**APLICAR** aparece en cuanto algo ha cambiado: al final de la página, y con su tecla en la última línea.',
-    'Only when you press a button that says so: "Get what is missing", or a download in the menu of the game. It sends nothing about you. With DLSS installed, NVIDIA\'s own software may fetch newer DLSS files by itself.':
-        'Solo cuando pulsas un botón que lo dice: «Get what is missing», o una descarga en el menú del juego. No envía nada sobre ti. Con DLSS instalado, el software de NVIDIA puede buscar por su cuenta archivos DLSS más nuevos.',
+    "From the second start on the game asks the page of this port on GitHub once at each start whether there is a newer version. **Notify me of updates** in PC SETTINGS, SYSTEM, turns that off. Everything else only when you press a button that says so. We send nothing about you; like every page that you open, GitHub sees your internet address. With DLSS installed, NVIDIA's own software may fetch newer DLSS files by itself.":
+        'Desde el segundo inicio, el juego pregunta una vez en cada inicio en la página de este port en GitHub si hay una versión más reciente. **Avisar actualizaciones**, en AJUSTES DE PC, SISTEMA, lo desactiva. Todo lo demás, solo cuando pulsas un botón que lo dice. No enviamos nada sobre ti; como cualquier página que abres, GitHub ve tu dirección de internet. Con DLSS instalado, el software propio de NVIDIA puede traer por sí mismo archivos de DLSS más nuevos.',
     'This port is free software under the GPL, version 3. The icon is by LittleMissGhostess, from SteamGridDB. It shows artwork of the game, which belongs to Sony Interactive Entertainment. RPCS3 is made by its own team and is not part of this program. All licences: `bin\\licenses\\READ-ME-FIRST.txt`.':
         'Este port es software libre bajo la licencia GPL, versión 3. El icono es de LittleMissGhostess, de SteamGridDB. Muestra una imagen del juego, que pertenece a Sony Interactive Entertainment. RPCS3 lo hace su propio equipo y no forma parte de este programa. Todas las licencias: `bin\\licenses\\READ-ME-FIRST.txt`.',
     'Delete the folder of the game and the shortcuts. Your saved games are in it (`data\\user`): copy that folder first if you want to keep them. There is nothing else: no entries in Windows, no services.':
@@ -262,16 +262,16 @@ TEXTS = {
         'Windows muestra lo que hay en un archivo zip sin descomprimirlo. El programa no funciona desde ahí: descomprímelo primero.',
     'C: &rsaquo; Games &rsaquo; My game':
         'C: &rsaquo; Games &rsaquo; My game',
-    'TwistedMetal-1.0.2-windows-x64.zip':
-        'TwistedMetal-1.0.2-windows-x64.zip',
+    'TwistedMetal-1.0.3-windows-x64.zip':
+        'TwistedMetal-1.0.3-windows-x64.zip',
     'Open':
         'Abrir',
     'Extract All...':
         'Extraer todo...',
     'Copy':
         'Copiar',
-    'TwistedMetal-1.0.2-windows-x64':
-        'TwistedMetal-1.0.2-windows-x64',
+    'TwistedMetal-1.0.3-windows-x64':
+        'TwistedMetal-1.0.3-windows-x64',
     'bin':
         'bin',
     'Twisted Metal - Guide.pdf':
@@ -476,16 +476,16 @@ TEXTS = {
         'En la misma página: **VERSIÓN DEL JUEGO** añade la actualización más tarde, y **REPETIR LA INSTALACIÓN** abre la ventana de instalación.',
     'A new version of this program':
         'Una versión nueva de este programa',
-    'Download it, unpack it, start it. It finds the installed version by itself. Your copy of the game, and an RPCS3 that you have chosen, should still be where they were.':
-        'Descárgala, descomprímela, iníciala. Encuentra por sí misma la versión instalada. Tu copia del juego, y un RPCS3 que hayas elegido, deben seguir donde estaban.',
+    'In the game: PC SETTINGS, SYSTEM, **CHECK FOR UPDATES**. The same button is in **Twisted Metal Configuration**. It shows what is new. On your yes the game closes, the new version is downloaded and checked, and this window opens.':
+        'En el juego: AJUSTES DE PC, SISTEMA, **BUSCAR ACTUALIZACIONES**. El mismo botón está en **Twisted Metal Configuration**. Muestra las novedades. Si dices que sí, el juego se cierra, la versión nueva se descarga y se comprueba, y se abre esta ventana.',
     'It says which version is installed and which one it will be.':
         'Aquí se lee qué versión está instalada y cuál será.',
     'Press **UPDATE**. Only what is new is made again.':
         'Pulsa **UPDATE**. Solo se rehace lo que es nuevo.',
     'Your saved games and settings stay as they are.':
         'Tus partidas guardadas y ajustes quedan como están.',
-    '**Close the game** before you do this.':
-        '**Cierra el juego** antes de hacerlo.',
+    '**By hand:** close the game, unpack the new download anywhere and start it. Your copy of the game, and an RPCS3 that you have chosen, should still be where they were.':
+        '**A mano:** cierra el juego, descomprime la descarga nueva donde quieras e iníciala. Tu copia del juego, y un RPCS3 que hayas elegido, deberían seguir donde estaban.',
     '**The update of the game itself** (1.06) is something else. You can add it at any time in the game: PC SETTINGS, SYSTEM, GAME VERSION.':
         '**La actualización del propio juego** (1.06) es otra cosa. Puedes añadirla en cualquier momento en el juego: AJUSTES DE PC, SISTEMA, VERSIÓN DEL JUEGO.',
     'If you like to do it yourself: RPCS3':
@@ -580,6 +580,8 @@ TEXTS = {
         'Tengo partidas guardadas en RPCS3.',
     'At its first start the game asks whether you want to go on with one of them. It is copied; nothing in RPCS3 is changed. Later: PC SETTINGS, SYSTEM, SAVED GAMES FROM RPCS3.':
         'En el primer inicio el juego pregunta si quieres seguir con una de ellas. Se copia; en RPCS3 no se cambia nada. Más tarde: AJUSTES DE PC, SISTEMA, PARTIDAS DE RPCS3.',
+    'About this port':
+        'Sobre este port',
     'Good to know':
         'Es bueno saberlo',
     'Where is the game?':

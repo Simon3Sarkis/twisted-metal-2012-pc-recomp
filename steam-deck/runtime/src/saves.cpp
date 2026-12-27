@@ -2,6 +2,7 @@
 // A saved game is a folder user/dev_hdd0/home/00000001/savedata/NAME with PARAM.SFO and the game's files, not encrypted. An operation works on a copy in
 // memory; at the end everything is written to NAME~new, then the folders change places. Whenever the PC stops, the old or the new state is complete.
 #include "dialogs.h"
+#include "launcher_channel.h"
 #include <algorithm>
 #include <set>
 
@@ -45,9 +46,10 @@ static bool good_file(const std::string& s) { size_t dot = s.find('.'); return g
 static std::wstring folder(const std::string& name) { std::wstring w; if (u64 r = host_path(kSaves + name, true, w)) stop("the folder for saved games cannot be used: %llX", r); return w; }
 static bool rename(const std::wstring& a, const std::wstring& b) { for (int i = 0; i < 50; i++) { if (MoveFileExW(a.c_str(), b.c_str(), MOVEFILE_WRITE_THROUGH)) return true; if (!there(a)) return false; Sleep(20); } return false; }   // a virus scanner may still look at a new file for a moment
 static std::string plain(const wchar_t* w) { std::string s; for (; *w; w++) s += *w < 128 ? (char)*w : '?'; return s; }
+bool save_is_link(DWORD attributes, DWORD tag) { return attributes & FILE_ATTRIBUTE_REPARSE_POINT && IsReparseTagNameSurrogate(tag); }      // a junction or symbolic link. Not every reparse point: the folders of OneDrive are such too, and they are the real ones
 // Removes a folder of a saved game. What the player put there (folders, files with other names) goes to `heir` if there is one, and otherwise stays, folders at least
 static bool drop(const std::wstring& dir, const std::wstring& heir = L"") {
-    if (const DWORD a = GetFileAttributesW(dir.c_str()); a != INVALID_FILE_ATTRIBUTES && a & FILE_ATTRIBUTE_REPARSE_POINT) { log("a folder of a saved game is a link: only the link goes, what lies behind it stays"); return RemoveDirectoryW(dir.c_str()); }      // a player keeps it elsewhere, perhaps in a folder that several PCs share
+    WIN32_FIND_DATAW self; if (const HANDLE s = FindFirstFileW(dir.c_str(), &self); s != INVALID_HANDLE_VALUE) if (FindClose(s); save_is_link(self.dwFileAttributes, self.dwReserved0)) { log("a folder of a saved game is a link: only the link goes, what lies behind it stays"); return RemoveDirectoryW(dir.c_str()); }      // a player keeps it elsewhere, perhaps in a folder that several PCs share
     for (int i = 0; there(dir); i++) {
         if (i == 50) { log("a folder of a saved game cannot be removed (Windows error %lu)", GetLastError()); return false; } if (i) Sleep(20); WIN32_FIND_DATAW d; HANDLE h = FindFirstFileW((dir + L"/*").c_str(), &d); if (h == INVALID_HANDLE_VALUE) continue; bool kept = false;
         do { std::wstring n = d.cFileName, p = dir + L"/" + n; if (n == L"." || n == L"..") continue; bool folder = d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY, ours = !folder && (good_file(plain(d.cFileName)) || n == L"PARAM.SFO" || n == L"PARAM.PFD"); bool moved = false; for (std::wstring to = heir + L"/" + n; !ours && !heir.empty() && !moved; to += L"~") { moved = MoveFileExW(p.c_str(), to.c_str(), 0); if (!moved && !there(to)) break; } if (moved) continue;
@@ -160,7 +162,7 @@ static u64 talk(Ppu& c, Request& q, const Paper& result, u32& dialog) {
 static std::atomic<bool> working;                                     // one operation at a time
 bool saves_running() { return working; }
 static u64 start(Ppu& c, Request q) {
-    if (working.exchange(true)) return E_BUSY; Paper result(20); st32(g + result.at + 16, q.user); u32 dialog = 0; u64 r = talk(c, q, result, dialog); if (dialog) dialog_close(dialog); if (r > CANCELLED) show_error(q, result.at, r); working = false; return r;
+    if (working.exchange(true)) return E_BUSY; Paper result(20); st32(g + result.at + 16, q.user); u32 dialog = 0; u64 r = talk(c, q, result, dialog); if (dialog) dialog_close(dialog); if (r > CANCELLED) show_error(q, result.at, r); if (!q.save && r == OK) channel::save_loaded(); working = false; return r;
 }
 #define DIR(i) (A(i) ? string_at(A(i), 33) : "")
 LIB(cellSaveDataAutoLoad2) { return start(c, { "load", false, true, DIR(1), 0, A(2), A(3), 0, A(4), A(5), A(7) }); }   // (version, folder*, errors, buffer*, stat, file, container, the game's own)

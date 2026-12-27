@@ -20,8 +20,11 @@ first() {
 }
 export TMX_USER="${TMX_USER:-$P}" TMX_LOG="${TMX_LOG:-$P/log.txt}" TMX_CONTROLLERS="${TMX_CONTROLLERS:-$H/gamecontrollerdb.txt}"
 if [ "$1" = --shaders ]; then first; exec "$H/twisted-metal"; fi      # the setup: the programs for the graphics chip
+T="Twisted Metal"
+export PORT_SETUP="$S"; V="$H/new version"; if [ -e "$V/lock" ] && ! flock -n "$V/lock" true; then echo "The setup of a new version is working. Finish it there, or close it first." >&2; command -v notify-send > /dev/null && notify-send "$T" "The setup of a new version is working. Finish it there, or close it first."; exit 0; fi; [ -d "$V/unpacked" ] && rm -rf "${H:?}/new version/unpacked"      # "Check for updates": who asks the page, and what is left of an update that is done. Never while a setup makes the shaders: that may be the new one, out of this very folder
 if [ -f "$TMX_LOG.spu.bin" ]; then K="$P/stop_$(date +%Y%m%d_%H%M%S)"; mkdir -p "$K"; mv -f "$TMX_LOG" "$TMX_LOG.spu.bin" "$K/"; fi      # a stop inside the sound or physics: kept for looking into it
 [ -f "$TMX_LOG" ] && mv -f "$TMX_LOG" "${TMX_LOG%.txt}.before.txt"
 [ -d "$H/from_pc" ] && [ -x "$S" ] && "$S" --first-save "$TMX_USER" "$H/from_pc" > /dev/null 2>&1      # the saved game of the PC version, when there is none here yet
 first
-exec "$H/twisted-metal" "$@" > "$P/output.txt" 2>&1
+"$H/twisted-metal" "$@" > "$P/output.txt" 2>&1; R=$?; [ $R = 78 ] && [ -x "$S" ] && exec "$S" --new-version get      # 78: the player wants the new version
+exit $R

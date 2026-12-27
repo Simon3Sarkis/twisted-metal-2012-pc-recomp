@@ -10,7 +10,8 @@ static u32 status(Ppu& c, u32 p) { CHECK(!L(cellPadGetInfo2, info)); return rd(i
 void player_drives(bool on) {  // the game's memory as in a match, player 1 in a car (runtime/src/input_game.cpp)
     static bool there; if (!there) { there = true; VirtualAlloc(g + 0xFC0000, 0x900000, MEM_COMMIT, PAGE_READWRITE); } for (u32 i = 0; i < 17; i++) { st32(g + 0xFE2F30 + i * 0x9550 + 0x8E94, 0); st32(g + 0x12BB0F0 + 4 * i, 0); } st32(g + 0xFE2F30 + 0x951C, 0); st32(g + 0xFE2F30 + 0x9524, 0); st32(g + 0xFCAC40, 0); g[0x17DFD98] = 0; if (on) st32(g + 0xFE2F30 + 0x8E94, 0x11);
 }
-static std::vector<u32> made; static u32 plug(input::Kind k) { u32 id = input::pretend(k); CHECK(id); made.push_back(id); return id; } static void unplug(u32 id) { input::pretend_gone(id); std::erase(made, id); }
+static const DWORD SEEN = 200;                                         // a controller's buttons count once they were up since it came: a tenth of a second (input_devices.cpp)
+static std::vector<u32> made; static u32 plug(input::Kind k) { u32 id = input::pretend(k); CHECK(id); made.push_back(id); Sleep(SEEN); return id; } static void unplug(u32 id) { input::pretend_gone(id); std::erase(made, id); }
 static void fresh(Ppu& c, bool keys = true) {  // as after the start of the game, with no controller
     if (!info) { info = mem(128); data = mem(136); act = mem(8); } pad_host.in_front = [] { return front.load(); }; while (!made.empty()) unplug(made[0]); CHECK(soon([] { for (auto& d : input::devices()) if (d.id) return false; return true; })); L(cellPadEnd); CHECK(!L(cellPadInit, 7)); input::release_keys(); CHECK(input::set("keyboard_player", "off")); CHECK(input::set("keyboard_player", keys ? "player 1" : "off")); CHECK(input::set("key_steering", "0")); CHECK(soon([&] { return input::connected() == (keys ? 1u : 0u); })); L(cellPadGetInfo2, info); L(cellPadGetInfo2, info);
 }

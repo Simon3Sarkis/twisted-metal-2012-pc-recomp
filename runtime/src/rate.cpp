@@ -134,6 +134,16 @@ static void list_anew(u8* m, u32 list, u32 n) {
     static u32 times; if (++times <= 5) rt::log("effects: a list of sorted bits was broken (%X, its first %X) and is set up anew", list, next_bit(m, list, n));
     n = std::min(n, 96u); for (u32 i = 0; i <= n; i++) { m[list + 8 * i] = 0xFF; m[list + 8 * i + 1] = i < n ? 0xFE : 0xFF; } m[list + 8 * n + 2] = m[list + 8 * n + 3] = 0xFF;
 }
+// A sound that was asked for less than 1/30 s ago (real time: the sound library has a clock of its own) may not have begun yet. On the console nobody asked again so soon; the game would take it for ended and stop it.
+// The last 128 sounds are known, each in a place of its own: when a new one comes, the one goes that nobody has asked for the longest. (With a place by number two sounds could drive each other out, and both would count as new for good.)
+static bool new_sound(u32 handle) {
+    static thread_local struct { u32 handle[128]; u64 at[128], asked[128]; } seen; auto& s = seen; const u64 now = rt::micros(); int i = 0, old = 0;
+    while (i < 128 && s.handle[i] != handle) { if (s.asked[i] < s.asked[old]) old = i; i++; }
+    if (i == 128) { i = old; s.handle[i] = handle; s.at[i] = now; }
+    s.asked[i] = now; return now - s.at[i] < 33333;
+}
+// Is this "count = 1 + count" of a story script the one of the camera's ride? Then the script asks for (float)count at once. Its other counts (points of the way) go on by themselves. `next`: the word after the adding
+static bool counts_pictures(const u8* m, u32 code, u32 next) { auto w = [&](int i) { return ld16(m + code + 2 * (next + i)); }; const u32 n = w(1); return next >= 5 && w(-5) % 256 == 14 && w(-4) == 1 && w(-3) % 256 == 13 && w(-2) == n && w(0) % 256 == 15 && w(2) % 256 == 8 && w(3) == 0x8083 && w(4) == 1 && w(5) == (0x4000 | n); }
 void code_hook(Ppu& c, u8* m, u32 at) {
     if (at >> 31) { c.pad0 = rate_hit(at & 0x7FFFFFFF, (u32)c.r[3]); return; }      // `hit`: the call is made if pad0 says so
     switch (at) {
@@ -234,6 +244,9 @@ void code_hook(Ppu& c, u8* m, u32 at) {
     case 0xF462C: c.f[3] += c.f[1] * (code_state().part - 1); return;   // height + speed becomes height + speed * k
     case 0x60364C: case 0x6042C8: case 0x6042F4: case 0x60490C: case 0x604978: // sounds of an arena: 1 = the dice say no, or it is playing already
     case 0x6171EC: if (!code_state().tick) c.r[3] = 1; return;        // sound of a car: 1 = nothing to do this time
+    case 0x6288DC: { const u32 cue = ld32(m + (u32)(c.r[30] + 12)); if (cue && new_sound(ld32(m + cue + 32))) c.r[3] = 1; return; }      // does the sound still play? 1 = yes
+    case 0x628818: if (new_sound((u32)c.r[30])) c.r[3] = 1; return;
+    case 0x361B48: if (!code_state().tick && counts_pictures(m, (u32)c.r[30], ld32(m + (u32)(c.r[1] + 0x70)))) c.r[5] -= 1; return;      // a script adds 1 to its count of pictures: not in this one
     case 0x617630: c.f[4] = since; return;
     case 0x617688: case 0x617D8C: c.f[3] = since; return;
     }

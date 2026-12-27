@@ -1,6 +1,7 @@
 // The middle of the input layer: which device belongs to which player, what the game sees at each look, and which pictures belong on the screen. The devices themselves are in input_devices.cpp.
 #include "input_inner.h"
 #include "input_haptics.h"
+#include <atomic>
 #include <cstdarg>
 
 namespace tmx::input {
@@ -16,6 +17,7 @@ static struct Remembered { std::string key; int port; } remembered[16]; static i
 
 double now() { static LARGE_INTEGER f = [] { LARGE_INTEGER x; QueryPerformanceFrequency(&x); return x; }(); LARGE_INTEGER t; QueryPerformanceCounter(&t); return (double)t.QuadPart / (double)f.QuadPart; }
 void say(const char* f, ...) { if (!host.say) return; char s[400]; va_list a; va_start(a, f); vsnprintf(s, sizeof s, f, a); va_end(a); host.say(s); }
+static std::atomic<bool> keys_of_a_test; void test_keys() { keys_of_a_test = true; }
 bool in_front() { if (host.in_front) return host.in_front(); DWORD id = 0; HWND w = GetForegroundWindow(); return w && GetWindowThreadProcessId(w, &id) && id == GetCurrentProcessId(); }
 static Where where_of(uint32_t p) { return host.where ? host.where(p) : IN_CAR; }
 static Scheme scheme_of(uint32_t p) { return host.scheme ? host.scheme(p) : CLASSIC; }
@@ -90,8 +92,9 @@ Leader leader; void leads(int d, double t) {      // d: -1 = mouse or keys have 
 }
 static bool mouse_way(bool real, bool was) { if (!was && leader.mouse_leads() && host.leads) host.leads(true); return real; }
 bool mouse_leads() { Lock l; return leader.mouse_leads(); }
+static void pointer_seen(int x, int y);
 static bool from_stick(double t) { return t - stick_at < 0.2; }         // the right thumb cannot be on the stick and on the trackpad: what moves the pointer now is the stick, and a stick is no mouse
-void pointer_at(int x, int y) { Lock l; if (from_stick(now())) return; const bool was = leader.mouse_leads(); mouse_way(leader.at((float)x, (float)y, now()), was); } void pointer_clicked() { Lock l; const bool was = leader.mouse_leads(); leader.clicked(now()); mouse_way(true, was); }
+void pointer_at(int x, int y) { Lock l; if (from_stick(now())) return; pointer_seen(x, y); const bool was = leader.mouse_leads(); mouse_way(leader.at((float)x, (float)y, now()), was); } void pointer_clicked() { Lock l; const bool was = leader.mouse_leads(); leader.clicked(now()); mouse_way(true, was); }
 void used(int d, double t) {
     (d == -1 ? keys.used_at : slots[d].used_at) = t; int p = port_of(d); if (d >= 0) takes_over(d), gives_way(d, t), p = port_of(d); if (d == -1 && host.menu && p < 0 && lost[keys_lead]) { orphan[keys_lead] = false; lost[keys_lead] = false; farewell[keys_lead] = 0; tell_lost((uint32_t)keys_lead, false); changes++; } if (p < 0) return; orphan[p] = false; lost[p] = false; farewell[p] = 0; tell_lost((uint32_t)p, false);
     leads(d, t); auto take = [&](int& x) { int& w = wants[&x == &shown ? PORTS : (uint32_t)(&x - shown_port)]; if (x == d) { w = -2; return; } bool other = x == -1 ? keys_port() >= 0 && (&x == &shown || keys_port() == p) : x >= 0 && slots[x].there; if (other && t - used_at(x) < kRest) { w = d; return; } x = d; w = -2; changes++; };
@@ -104,13 +107,14 @@ static Pictures set_of(int d, int port) {
     for (auto& s : slots) if (s.there && (port < 0 || s.info.port == port)) return s.info.pictures;   // nothing used yet: the controller that is plugged in, else the keys
     if (port >= 0 && lost[port]) return lost_set[port]; return keys_port() >= 0 && (port < 0 || keys_port() == port) ? KEYBOARD : PLAYSTATION;
 }
+bool keys_were_last(uint32_t p) { Lock l; return p < PORTS && shown_port[p] == -1; }
 Pictures pictures(uint32_t p) { Lock l; return p < PORTS ? set_of(shown_port[p], (int)p) : PLAYSTATION; }
 Pictures pictures() { int p = host.first_port ? host.first_port() : -1; Lock l; return p >= 0 && p < (int)PORTS && shown_port[p] != -2 ? set_of(shown_port[p], p) : set_of(shown, -1); }
 uint32_t pictures_changed() {
     static uint32_t last_seen; static uint8_t last[PORTS * 2 + 1]; uint8_t is[PORTS * 2 + 1]{}; for (uint32_t p = 0; p < PLAYERS; p++) { is[p * 2] = (uint8_t)where_of(p); is[p * 2 + 1] = (uint8_t)scheme_of(p); } is[PORTS * 2] = (uint8_t)(host.first_port ? host.first_port() : 0);
     Lock l; late(now()); if (memcmp(is, last, sizeof is)) { memcpy(last, is, sizeof is); changes++; } if (config_version != last_seen) { last_seen = config_version; changes++; } return changes;
 }
-static double pointing_at = -10; void pointing() { Lock l; pointing_at = now(); }
+static double pointing_at = -10, clicks_at = -10; static std::atomic<bool> menus_point; static uint32_t left_clicks; void menus_point_everywhere(bool on) { menus_point = on; }      /* no lock: a game may say it while it is asked where its players are, and that is asked with the lock held, too */ void pointing(bool clicks) { Lock l; pointing_at = now(); if (clicks) clicks_at = pointing_at; } uint32_t clicks_seen() { Lock l; return left_clicks; }
 bool uses_mouse() { if (paused_by_us) return false; uint32_t p; { Lock l; if (config.keyboard_port < 0 || shown_port[config.keyboard_port] != -1) return false; p = (uint32_t)config.keyboard_port; } Where w = where_of(p); return w != IN_MENU && (w != IN_CAR || config.mouse_car); }
 
 // ---- the game's schemes. What an action presses; two entries = both together
@@ -145,14 +149,15 @@ static bool active(Target t, Where w) { return t < (int)INPUTS || (w == IN_MENU)
 
 // What goes on over several looks, for each port
 struct Player {
-    bool turbo_was, back_was; int turbo_step; float steer; double looked_at; float mouse_x, mouse_y; int menu_x, menu_y, menu_way, menu_wait; int dash; bool dash_was; int wheel_gap;
+    bool turbo_was, back_was; int turbo_step; float steer; double looked_at; float mouse_x, mouse_y; float menu_x, menu_y; double menu_at; int menu_way, menu_wait; int dash; bool dash_was; int wheel_gap;
 };
-static Player players[PORTS]; static int keys_menu = -1, keys_were = -1;                            // the keys at the last look: in a menu, and at which place
+static bool photo_was[PORTS], photo_asked; static struct { bool taps[CODES_KEYS]; int dx, dy, wheel, x, y; } spied;      // hands()
+static Player players[PORTS]; static double aim_taken; static int keys_menu = -1, keys_were = -1;                            // the keys at the last look: in a menu, and at which place
 struct Source { const Slot* pad; bool keyboard; };
-static uint8_t key_value(int code, bool wheel_open) { if (code >= CODES_KEYS || keys.spent[code]) return 0; bool wheel = code == WHEEL_UP || code == WHEEL_DOWN; return keys.down[code] || (keys.taps[code] && (!wheel || wheel_open)) ? 255 : 0; }
+static uint8_t key_value(int code, bool wheel_open) { if (code >= CODES_KEYS || keys.spent[code] || (code == VK_LBUTTON && now() - clicks_at < 0.25)) return 0; bool wheel = code == WHEEL_UP || code == WHEEL_DOWN; return keys.down[code] || (keys.taps[code] && (!wheel || wheel_open)) ? 255 : 0; }
 static uint8_t pad_value(const Slot& s, int code) { int i = code - PAD_CODE; if (i < 0 || i >= PAD_CODES) return 0; return std::max(s.value[i], s.peak[i]); }
-static uint8_t value(Target t, const Source& s, bool wheel_open) {
-    uint8_t v = 0; if (s.keyboard) for (int c : config.key[t]) v = std::max(v, key_value(c, wheel_open)); if (s.pad) for (int c : config.pad[t]) v = std::max(v, pad_value(*s.pad, c)); return v;
+static uint8_t value(Target t, const Source& s, bool wheel_open, Where w) {
+    uint8_t v = 0; if (s.keyboard && !(own && t < (int)INPUTS && w == IN_MENU)) for (int c : config.key[t]) v = std::max(v, key_value(c, wheel_open)); if (s.pad) for (int c : config.pad[t]) v = std::max(v, pad_value(*s.pad, c)); return v;
 }
 
 int stick_byte(float x) { float a = std::min(std::fabs(x), 1.f); if (a < 0.004f) return 128; float v = 127.5f * (1 + std::copysign(0.2890625f + a / 1.4065934f, x)); return std::clamp((int)std::lround(v), 0, 255); }   // the game: (|v / 127.5 - 1| - 0.289) * 1.4066
@@ -164,14 +169,15 @@ static void rest(Pad& o) { memset(&o, 0, sizeof o); memset(o.stick, 128, 4); o.m
 static void clear_taps(Slot* s, bool keyboard) { if (s) memset(s->peak, 0, sizeof s->peak); if (keyboard) { memset(keys.taps, 0, sizeof keys.taps); keys.dx = keys.dy = 0; } }
 
 void read(uint32_t port, Pad& o) {
-    rest(o); if (port >= PORTS) return; Where w = where_of(port); Scheme scheme = scheme_of(port); bool front = in_front(); const Keys go = keys_go(); const bool here = go.port == (int)port; Lock l;
+    rest(o); if (port >= PORTS) return; Where w = where_of(port); Scheme scheme = scheme_of(port); bool front = keys_of_a_test || in_front(); const Keys go = keys_go(); const bool here = go.port == (int)port; Lock l;
     Slot* pad = pad_at(port); bool keyboard = here && front; if (!front && !config.background && here) clear_taps(nullptr, true);
     if (paused_by_us || capturing || lesson.on) { clear_taps(pad, here); players[port] = Player{}; if (here) keys_menu = -1; return; }
     Player& me = players[port]; double t = now(), dt = std::clamp(t - me.looked_at, 0.001, 0.1); me.looked_at = t; Source src{ pad, keyboard };
     // Esc opens the pause menu and closes it: a key that is still held when a menu comes must not count there as well, nor one that closed it afterwards. What drives goes on after the menu
     if (int menu = w == IN_MENU; keyboard && (menu != keys_menu || (int)port != keys_were)) { if (keys_menu >= 0) { auto is = [&](Target x, int c) { return std::count(config.key[x].begin(), config.key[x].end(), c) > 0; }; for (int c = 1; c < CODES_KEYS; c++) keys.spent[c] = keys.down[c] && !keys.taps[c] && (menu || is(T_MENU_OK, c) || is(T_MENU_BACK, c) || is(T_MENU_START, c)); } keys_menu = menu; keys_were = (int)port; }
     bool open = me.wheel_gap == 0; me.wheel_gap = 0;                                          // a notch is on for one look and off for the next, so each one counts
-    auto on = [&](Target x) { return active(x, w) ? value(x, go.all || x == T_PAUSE ? src : Source{ pad, false }, open) : (uint8_t)0; };
+    auto on = [&](Target x) { return active(x, w) ? value(x, go.all || x == T_PAUSE ? src : Source{ pad, false }, open, w) : (uint8_t)0; };
+    if (const bool p = value(T_PHOTO, src, open, w) != 0; p != photo_was[port]) { photo_was[port] = p; photo_asked |= p; }
     uint8_t way[INPUTS]{}; auto press = [&](int i, uint8_t v) { if (i >= 0) way[i] = std::max(way[i], v); };
     for (int x = 0; x < TARGETS; x++) { auto tx = (Target)x; if (tx == T_LEFT || tx == T_RIGHT || tx == T_TURBO || tx == T_DASH) continue; if (uint8_t v = on(tx)) { Presses p = presses(tx, w, scheme); press(p.a, v); press(p.b, v); } }
     if (keyboard && w != IN_MENU) for (int c : config.key[T_MENU_OK]) if (key_value(c, false)) { bool other = false; for (int x = 0; x < T_MENU_UP; x++) if (active((Target)x, w)) for (int k : config.key[x]) other |= k == c; if (!other) press(CROSS, 255); }   // Enter says yes to screens within a match, unless it has a job there
@@ -190,6 +196,7 @@ void read(uint32_t port, Pad& o) {
       me.turbo_was = turbo; }
 
     // the mouse. Aiming: its speed is the push of the right stick, what is more than a full push is kept for the next looks. Car: a push that springs back. Menu: a swipe is one step
+    if (static bool aimed; keyboard) { if (w != IN_AIM && aimed) keys.dx = keys.dy = 0; aimed = w == IN_AIM; }      // what the hand did last while it aimed does not push the menu behind it
     if (keyboard && go.all && (keys.dx || keys.dy || me.mouse_x || me.mouse_y || me.menu_way)) {
         float k = config.mouse_speed / 100.f, dx = keys.dx * k, dy = keys.dy * k * (config.invert_y ? -1 : 1); int ax = -1; float x = 0, y = 0;
         if (w == IN_HELICOPTER || w == AT_GUN || (w == IN_CAR && config.mouse_car == 3)) {
@@ -197,9 +204,9 @@ void read(uint32_t port, Pad& o) {
             me.mouse_x = std::clamp(me.mouse_x - x, -3.f, 3.f); me.mouse_y = std::clamp(me.mouse_y - y, -3.f, 3.f); ax = 0; if (w == IN_CAR) y = 0;
         } else if (w == IN_SHOT || (w == IN_CAR && config.mouse_car)) { const bool wheel = w == IN_SHOT || config.mouse_car == 2;
             bool still = !keys.dx && !keys.dy; me.mouse_x = std::clamp(me.mouse_x + dx / 400, -1.f, 1.f); if (still) { me.mouse_x -= std::copysign(std::min(std::fabs(me.mouse_x), (float)dt * (wheel ? 4 : 2)), me.mouse_x); } x = std::fabs(me.mouse_x) < 0.08f ? 0 : me.mouse_x; ax = wheel ? 2 : 0; me.mouse_y = 0;
-        } else if (w == IN_MENU && config.mouse_menu && t - pointing_at > 0.25) {
-            me.mouse_x = me.mouse_y = 0; me.menu_x += (int)dx; me.menu_y += (int)dy; const int step = 90; if (me.menu_wait) me.menu_wait--;
-            if (!me.menu_wait) { me.menu_way = 0; int mx = std::abs(me.menu_x), my = std::abs(me.menu_y); if (std::max(mx, my) >= step) { me.menu_way = my >= mx ? (me.menu_y < 0 ? UP : DOWN) : (me.menu_x < 0 ? LEFT : RIGHT); me.menu_x = me.menu_y = 0; me.menu_wait = 4; } } if (me.menu_wait > 2) press(me.menu_way, 255);
+        } else if (w == IN_MENU && config.mouse_menu && !menus_point && t - pointing_at > 0.25) {
+            me.mouse_x = me.mouse_y = 0; const float stays = (float)std::exp((me.menu_at - t) / 0.2); me.menu_at = t; me.menu_x = me.menu_x * stays + dx; me.menu_y = me.menu_y * stays + dy; const float step = 90;      /* a swipe is one move: what trembles or creeps never adds up to a step */ if (me.menu_wait) me.menu_wait--;
+            if (!me.menu_wait) { me.menu_way = 0; const float mx = std::fabs(me.menu_x), my = std::fabs(me.menu_y); if (std::max(mx, my) >= step) { me.menu_way = my >= mx ? (me.menu_y < 0 ? UP : DOWN) : (me.menu_x < 0 ? LEFT : RIGHT); me.menu_x = me.menu_y = 0; me.menu_wait = 4; } } if (me.menu_wait > 2) press(me.menu_way, 255);
         } else me.mouse_x = me.mouse_y = 0;
         auto lean = [&](int minus, float v) { if (v == 0) return; int b = std::abs(stick_byte(v) * 2 - 255); uint8_t& c = way[v < 0 ? minus : minus + 1]; c = std::max(c, (uint8_t)std::min(b, 255)); };
         if (ax == 0) { lean(RX_MINUS, x); lean(RY_MINUS, y); } else if (ax == 2) lean(LX_MINUS, x);
@@ -216,7 +223,17 @@ void read(uint32_t port, Pad& o) {
     if (pad && pad->motion_seen && config.motion) { auto g = [](float v) { return (uint16_t)std::clamp((int)std::lround(512 + v * (113 / 9.80665f)), 0, 1023); }; o.motion[0] = g(pad->accel[0]); o.motion[1] = g(-pad->accel[1]); }
     if (me.dash) { static const uint16_t kFall[7] = { 0, 512, 480, 420, 340, 260, 260 }; o.motion[2] = kFall[me.dash--]; }
     if (pad) memset(pad->peak, 0, sizeof pad->peak);
-    if (keyboard) { for (int c = 0; c < CODES_KEYS; c++) if (c != WHEEL_UP && c != WHEEL_DOWN) keys.taps[c] = 0; keys.dx = keys.dy = 0; }
+    if (keyboard) { for (int c = 0; c < CODES_KEYS; c++) if (c != WHEEL_UP && c != WHEEL_DOWN) keys.taps[c] = 0; if (w != IN_AIM) keys.dx = keys.dy = 0; }      // take_mouse has them there, as late as possible
+}
+bool take_mouse(uint32_t port, float& right, float& down) {
+    right = down = 0; if (where_of(port) != IN_AIM) return false; bool front = keys_of_a_test || in_front(); const Keys go = keys_go(); Lock l; double t = now(); bool late = t - aim_taken > 0.1; aim_taken = t; if (go.port != (int)port || !go.all || !front || late || paused_by_us || capturing) { keys.dx = keys.dy = 0; return false; }
+    float k = config.mouse_speed / 100.f; right = keys.dx * k; down = keys.dy * k * (config.invert_y ? -1 : 1); keys.dx = keys.dy = 0; return right || down;
+}
+static void pointer_seen(int x, int y) { spied.x = x; spied.y = y; }
+bool asked_photo() { Lock l; const bool x = photo_asked; photo_asked = false; return x; }
+void hands(Hands& o) {
+    o = {}; look(o.pad, false); const bool front = in_front(); Lock l; for (auto& s : slots) if (s.there && !s.info.twin && (front || config.background)) { for (int i = 0; i < 16; i++) for (int c : config.pad[i]) if (const int k = c - PAD_CODE; k >= 0 && k < PAD_CODES) o.pad.press[i] = std::max({ o.pad.press[i], s.value[k], s.seen[k] }); for (int i = 0; i < 4; i++) if (const float v = bent(s.axis[config.swap_sticks ? i ^ 2 : i], 0.15f); std::fabs(v) > std::fabs(o.stick[i])) o.stick[i] = v; }
+    if (front) { memcpy(o.key, keys.down, sizeof o.key); memcpy(o.taps, spied.taps, sizeof o.taps); o.dx = spied.dx; o.dy = spied.dy; o.wheel = spied.wheel; } for (auto& s : slots) memset(s.seen, 0, sizeof s.seen); o.x = spied.x; o.y = spied.y; memset(spied.taps, 0, sizeof spied.taps); spied.dx = spied.dy = spied.wheel = 0;
 }
 void forget() { Lock l; for (auto& s : slots) { clear_taps(&s, false); s.flick = false; } clear_taps(nullptr, true); }
 bool anything_down() { Lock l; for (bool d : keys.down) if (d) return true; for (auto& s : slots) if (s.there) for (uint8_t v : s.value) if (v) return true; return false; }
@@ -242,6 +259,10 @@ const char* label(Pictures set, Input i) {
         { "Minus", "Left stick press", "Right stick press", "Plus", "Up", "Right", "Down", "Left", "ZL", "ZR", "L", "R", "X", "A", "B", "Y", "Left stick left", "Left stick right", "Left stick up", "Left stick down", "Right stick left", "Right stick right", "Right stick up", "Right stick down" } };
     if (i >= INPUTS || set >= KEYBOARD) return ""; if (set == NINTENDO && config.nintendo_labels) i = i == CROSS ? CIRCLE : i == CIRCLE ? CROSS : i == SQUARE ? TRIANGLE : i == TRIANGLE ? SQUARE : i; return k[set][i];
 }
+Input stands_on(Input i) {
+    static const Input k[15] = { CROSS, CIRCLE, SQUARE, TRIANGLE, SELECT, INPUTS, START, L3, R3, L1, R1, UP, DOWN, LEFT, RIGHT }; if (i >= 16) return i; Lock l; if (config.pad[i].empty()) return i; const int c = config.pad[i][0]; return c == PAD_L2 ? L2 : c == PAD_R2 ? R2 : c >= PAD_CODE && c < PAD_CODE + 15 && k[c - PAD_CODE] != INPUTS ? k[c - PAD_CODE] : INPUTS;
+}
+int pad_code(Input i) { if (i >= 16) return 0; Lock l; return config.pad[i].empty() ? 0 : config.pad[i][0]; }
 int prompt_key(Input i, uint32_t port) { return prompt_key(i, where_of(port), scheme_of(port)); }
 int prompt_key(Input i, Where w, Scheme s) {
     Lock l; auto first = [&](int t) { return config.key[t].empty() ? 0 : config.key[t][0]; };
@@ -253,14 +274,16 @@ std::string prompt(Input i, uint32_t port) { Pictures p = pictures(port); return
 // ---- start and end, and what is fed in from outside
 bool start() { { Lock l; if (running) return sdl_there; running = true; config_init(); shown = -2; for (auto& x : shown_port) x = -2; for (auto& x : lost) x = false; for (auto& x : orphan) x = false; playing = 0; for (auto& x : farewell) x = 0; for (auto& x : wants) x = -2; leader = Leader{}; lesson = {}; lost_now = 0; for (auto& p : players) p = Player{}; keys_menu = keys_were = -1; keys_now = { -1, false }; keys_lead = 0; } bool ok = devices_start(); Lock l; return sdl_there = ok; }
 void stop() { { Lock l; if (!running) return; running = false; } devices_stop(); Lock l; for (auto& s : slots) s = Slot{}; keys = KeyState{}; for (auto& r : remembered) r = {}; }
+// A match is being played (no menu, no pause): the mouse looks, steers or does nothing there, so its pointer has no business on the picture, whoever plays
+bool match_runs() { return !paused_by_us && where_of(host.first_port ? (uint32_t)std::max(host.first_port(), 0) : 0) != IN_MENU; }
 static bool in_play() { const int p = config.keyboard_port; return p >= 0 && (!host.menu || keys_now.all) && where_of((uint32_t)p) != IN_MENU; }
 static void key_event(int code, bool down, double t) {  // with the lock held
-    if (code <= 0 || code >= CODES_KEYS) return; if (lesson.on) { if (down && !keys.down[code]) { if (code == VK_ESCAPE) { lesson.on = false; lesson.done = true; lesson.answers = 0; } else if (code == VK_RIGHT) lesson_skips = true; } keys.down[code] = keys.spent[code] = down; return; } if (down && !keys.down[code]) { if (capturing) { if (!captured_code) captured_code = code; keys.down[code] = keys.spent[code] = true; return; } keys.taps[code] = 1; used(-1, t); if (code < VK_BACK && !in_play()) { const bool was = leader.mouse_leads(); leader.clicked(t); mouse_way(true, was); }      /* a click in a menu, also without a way before it: a finger on the same place */ if (code >= VK_BACK && code != NUMPAD_ENTER && leader.mouse_leads() && in_play()) { leader.drives(t); if (host.leads) host.leads(false); } } keys.down[code] = down; if (!down) keys.spent[code] = false;
+    if (code <= 0 || code >= CODES_KEYS) return; if (lesson.on) { if (down && !keys.down[code]) { if (code == VK_ESCAPE) { lesson.on = false; lesson.done = true; lesson.answers = 0; } else if (code == VK_RIGHT) lesson_skips = true; } keys.down[code] = keys.spent[code] = down; return; } if (down && !keys.down[code]) { if (code == VK_LBUTTON && !capturing) left_clicks++; if (capturing) { if (!captured_code) captured_code = code; keys.down[code] = keys.spent[code] = true; return; } keys.taps[code] = spied.taps[code] = true; used(-1, t); if (code < VK_BACK && !in_play()) { const bool was = leader.mouse_leads(); leader.clicked(t); mouse_way(true, was); }      /* a click in a menu, also without a way before it: a finger on the same place */ if (code >= VK_BACK && code != NUMPAD_ENTER && leader.mouse_leads() && in_play()) { leader.drives(t); if (host.leads) host.leads(false); } } keys.down[code] = down; if (!down) keys.spent[code] = false;
 }
 void feed_key(int code, bool down) { Lock l; key_event(code, down, now()); }
-void feed_wheel(int n) { Lock l; int c = n > 0 ? WHEEL_UP : WHEEL_DOWN; if (!n) return; if (capturing) { if (!captured_code) captured_code = c; return; } keys.taps[c] = (uint8_t)std::min(keys.taps[c] + std::abs(n), 4); used(-1, now()); }
+void feed_wheel(int n) { Lock l; int c = n > 0 ? WHEEL_UP : WHEEL_DOWN; if (!n) return; spied.wheel += n; if (capturing) { if (!captured_code) captured_code = c; return; } keys.taps[c] = (uint8_t)std::min(keys.taps[c] + std::abs(n), 4); used(-1, now()); }
 void feed_mouse(int dx, int dy) {  // a table that shakes is not a player: see input_leader.h
-    Lock l; const double t = now(); if (capturing || from_stick(t)) return; keys.dx += dx; keys.dy += dy; keys.moved_at = t; const bool was = leader.mouse_leads(); if (mouse_way(leader.moved((float)dx, (float)dy, t), was)) used(-1, t);
+    Lock l; const double t = now(); if (capturing || from_stick(t)) return; keys.dx += dx; keys.dy += dy; spied.dx += dx; spied.dy += dy; keys.moved_at = t; const bool was = leader.mouse_leads(); if (mouse_way(leader.moved((float)dx, (float)dy, t), was)) used(-1, t);
 }
 void release_keys() { Lock l; memset(keys.down, 0, sizeof keys.down); memset(keys.spent, 0, sizeof keys.spent); }
 }

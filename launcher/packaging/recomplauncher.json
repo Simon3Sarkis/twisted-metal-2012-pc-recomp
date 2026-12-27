@@ -994,6 +994,29 @@
       }
     },
     {
+      "id": "notify_updates",
+      "label": "Notify me of updates",
+      "help": "A small notice in the main menu when there is a new version. The port's page on GitHub is asked once at each start; nothing is loaded by itself.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "game/notify_updates": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "game/notify_updates": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "game/notify_updates": "1"
+      }
+    },
+    {
       "id": "skip_intro",
       "label": "Skip intro",
       "help": "When the game starts. A button also skips each logo; films are skipped by holding one.",

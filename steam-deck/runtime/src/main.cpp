@@ -1,6 +1,7 @@
 // Starts the game: loads the program into guest memory, connects its imports with the runtime, runs its entry function on the first thread.
 //   tmx [EBOOT.elf]     TMX_TRACE=1 logs every call, TMX_SECONDS=n reports all threads after n seconds and ends, TMX_LOG=file, TMX_USER=folder for what the game writes
 #include "places.h"
+#include "skip.h"
 #include "../../launcher/code/parts.h"
 #include "rt.h"
 #include "rate.h"
@@ -59,7 +60,7 @@ int main(int argc, char** argv) {
     distance_start();
     camera_start(); border_start(); saves_take_over(); trophies_take_over(); u32 have = 0; for (u32 i = 0; i < kImportCount; i++) { targets[i] = find_target(kImports[i].library, kImports[i].nid, library_name(kImports[i].nid)); have += targets[i].native || targets[i].code; } log("%u functions, %u of %u imports written", kCodeCount, have, kImportCount);
     if (const char* s = getenv("TMX_SECONDS")) { static u32 n; n = (u32)atoi(s); CloseHandle(CreateThread(nullptr, 0, [](void*) -> DWORD { Sleep(n * 1000); stop("%u seconds are over", n); }, nullptr, 0, nullptr)); }
-    auto on = [](const char* name, bool otherwise) { const char* x = getenv(name); return x && *x ? atoi(x) != 0 : otherwise; }; player_start(on("TMX_WINDOW", true) && !on("TMX_NULL_GPU", false)); overlay_start(on("TMX_WINDOW", true) && !on("TMX_NULL_GPU", false)); menus::start(on("TMX_WINDOW", true) && !on("TMX_NULL_GPU", false));
+    auto on = [](const char* name, bool otherwise) { const char* x = getenv(name); return x && *x ? atoi(x) != 0 : otherwise; }; player_start(on("TMX_WINDOW", true) && !on("TMX_NULL_GPU", false)); overlay_start(on("TMX_WINDOW", true) && !on("TMX_NULL_GPU", false)); menus::start(on("TMX_WINDOW", true) && !on("TMX_NULL_GPU", false)); skip::start();
     Thread* t = thread_create("main", kEntry, 1, 1001, 0x100000, true); Ppu& c = t->cpu; u32 sp = (u32)c.r[1] - 0x200; c.r[1] = sp; st64(g + sp + 0x100, sp + 0x140); strcpy(text(g, sp + 0x140), first_version ? "/dev_bdvd/PS3_GAME/USRDIR/EBOOT.BIN" : "/dev_hdd0/game/BCUS98106/USRDIR/EBOOT.BIN");
     c.r[4] = sp + 0x100; c.r[5] = sp + 0x110; c.r[6] = 0; c.r[7] = t->id; c.r[8] = image; c.r[9] = fs; c.r[10] = ms; c.r[12] = 0x100000; c.r[13] = 0; library_memory.give(t->tls); t->tls = 0;  // the program sets up the first thread's storage itself
     thread_start(t); WaitForSingleObject(t->host, INFINITE); stop("the first thread has ended");

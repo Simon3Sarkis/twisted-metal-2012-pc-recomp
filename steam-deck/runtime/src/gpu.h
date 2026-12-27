@@ -156,7 +156,9 @@ bool blit(const Blit&);                                               // the chi
 struct Shown { Space space; u32 offset, pitch, width, height; };
 void show(const Shown&);                                              // puts a screen into the window (or only finishes the frame without one); keeps the picture's shape
 bool screenshot(const Shown&, const char* png);                       // what show would show, at the image's own size
-extern u32 size_rests; void scene_over(bool by_card); void picture_size(u32 lines, float scale);                            // Settings::lines and scale while the game runs, from any thread; seen a quarter of a second later. ~0, 0: as before
+extern u32 size_rests; void scene_over(bool by_card); bool hdr_tracks(const Image*); void hdr_gone(const Image*); bool hdr_filter(const Bound&, VkImageView looked_at, Image*& target, VkDescriptorImageInfo& light); void hdr_filtered(bool with_light);      // hdr_tracks: this is the picture that signs are drawn on now, and its alpha keeps how much of the scene is left (hdr.h)
+ void picture_size(u32 lines, float scale);                            // Settings::lines and scale while the game runs, from any thread; seen a quarter of a second later. ~0, 0: as before
+void picture_size_now(u32& lines, float& scale); void size_photo(u32& width, u32& height); bool screen_pixels(const Shown&, std::vector<u8>& blue_first, u32& width, u32& height); void image_pixels(VkImage, u32 width, u32 height, u32 bytes, std::vector<u8>&);      // the photo mode: what was asked for last; the size for "display" at 100 %; what show would show, in memory; a picture of the effects (its layout is GENERAL), so many bytes a pixel
 u32 lines_of(const char* resolution);                                 // display, 2560x1440 ..
 HWND window(); bool window_closed();
 void show_vsync(bool on);                                             // vertical sync from the next picture on, from any thread
@@ -189,6 +191,7 @@ void chip_method(State&, u32 method, u32 value);                      // every c
 u32 chip_values(State&, u32 method, u32 step, const u8* words, u32 n);   // the same for the values behind one header (step 4 or 0, words as the console stores them), as far as they are only to be kept. Returns how many it took: chip_method has to do the next one
 // The same for whole commands as they stand in the queue, header after header, at most `most`: returns the bytes of the commands that are done, headers: how many. It stops before a command that is more than values; done: so many values of that one are taken already
 u32 chip_run(State&, const u8* commands, u32 bytes, u32 most, u32& headers, u32& done);
+void chip_tell(u32 method);                                            // from now on method() in gcm.cpp hears this one too (the graphics thread)
 void chip_waited(State&);                                             // the chip has waited for a label (0x68), and the wait is over: what the CPU or an SPU wrote meanwhile counts from here on
 void chip_before_label(State&);                                       // the CPU or an SPU is about to be told that the chip is done: what it will read must be in memory
 void chip_report(State&, u32 kind, u64& samples);                     // the value of a zpass report (0x1800); may wait

@@ -69,6 +69,22 @@ static bool cover(u32 w, u32 h, gpu::Cover& out) {
     gpu::Cover t; bool has = theirs.cover && theirs.cover(w, h, t) && t.pixels; asking = has && t.pixels[0] >> 24; if (asking) picture_of(t); ov::View a{ t.pixels, t.width, t.height, t.x, t.y, t.number }, both; bool ours = ov::cover(w, h, both);       // it darkens the picture only for a question
     if (has && ours) ours = ov::over(a, both); else if (has) both = a; static bool seen; if (ours != seen) { seen = ours; log(ours ? "the port's own picture of %u x %u lies over the game" : "nothing of the port lies over the game any more", both.width, both.height); } if (!has && !ours) return false; out = { both.pixels, both.width, both.height, both.x, both.y, both.number }; if (has && ours) out.number |= 1ull << 63; else if (ours) out.number |= 1ull << 62; return true;      // three kinds of pictures, three kinds of numbers
 }
+// TMX_ROWS=@FILE, for tests (tests/rows/rows.py): commands for the settings while the game runs, one a line, as if a menu had done it: "set KEY VALUE", "save", "revert", "rows", "flips" (how many pictures so far, seconds). The answers go to FILE.out. Not in a program that lies with players: it does nothing without the variable
+u32 pictures_so_far();                                                // gcm.cpp
+static void rows_by_hand() {
+    const char* e = getenv("TMX_ROWS"); if (!e || *e != '@') return; static const std::string file = e + 1;
+    CloseHandle(CreateThread(nullptr, 0, [](void*) -> DWORD {
+        FILE* out = fopen((file + ".out").c_str(), "wb"); if (!out) return 0; auto quoted = [](const std::string& s) { std::string r = "\""; for (char c : s) { if (c == '"' || c == '\\') r += '\\'; if ((unsigned char)c >= 32) r += c; } return r + "\""; };
+        for (long at = 0;; Sleep(50)) if (FILE* f = fopen(file.c_str(), "rb")) {
+            fseek(f, at, SEEK_SET); char l[400]; while (fgets(l, sizeof l, f) && strchr(l, '\n')) { at = ftell(f); std::string s = l; while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) s.pop_back();
+                if (s == "save") fprintf(out, "save %d\n", pc::save()); else if (s == "revert") pc::revert(), fprintf(out, "revert 1\n");
+                else if (s == "flips") fprintf(out, "flips %u %.4f\n", pictures_so_far(), GetTickCount64() / 1000.);
+                else if (s == "rows") { for (auto& r : pc::rows()) { fprintf(out, "{\"key\":%s,\"page\":%s,\"live\":%d,\"is_key\":%d,\"grey\":%s,\"value\":%s,\"values\":[", quoted(r.key).c_str(), quoted(r.page).c_str(), r.live, r.is_key, quoted(r.grey).c_str(), quoted(pc::value(r.key)).c_str()); bool first = true; for (auto& c : r.choices) if (c.unavailable.empty()) fprintf(out, "%s%s", first ? "" : ",", quoted(c.value).c_str()), first = false; fprintf(out, "]}\n"); } fprintf(out, "rows 1\n"); }
+                else if (s.rfind("set ", 0) == 0) if (size_t b = s.find(' ', 4); b != s.npos) { const std::string k = s.substr(4, b - 4), v = s.substr(b + 1); const bool ok = pc::set_value(k, v); fprintf(out, "set %s %d now %s\n", k.c_str(), ok, quoted(pc::value(k)).c_str()); }
+                fflush(out); }
+            fclose(f); }
+    }, nullptr, 0, nullptr));
+}
 void overlay_start(bool on) {                                         // after player_start and settings_load
     if (!on) return; if (!pc::started()) pc::start(ui::widen(paths.user + "/settings.ini"));      // the developer's own build has no app.cpp that did it
 #if TMX_INPUT_LAYER
@@ -85,6 +101,7 @@ void overlay_start(bool on) {                                         // after p
     pc::on_leave([](pc::Leave l) { if ((l == pc::Leave::setup || l == pc::Leave::update) && !pc::can_set_up()) { log("the setup is in RecompLauncher"); notice("To set up the game again, use RecompLauncher"); return; } after = l; sure = true; log(l == pc::Leave::quit ? "the player leaves" : l == pc::Leave::restart ? "the player starts the game again" : l == pc::Leave::update ? "the player wants the update of the game" : "the player wants the setup"); if (HWND w = window) PostMessageW(w, WM_CLOSE, 0, 0); else finish(0, "the player leaves"); });
     hdr::watch([] { return (void*)gpu::window(); }); sound_rows();
     ov::start({ [] { DEVMODEW d{}; d.dmSize = sizeof d; MONITORINFOEXW m{}; m.cbSize = sizeof m; return GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &m) && EnumDisplaySettingsW(m.szDevice, ENUM_CURRENT_SETTINGS, &d) && d.dmDisplayFrequency > 1 ? (double)d.dmDisplayFrequency : 60.0; } }); theirs = gpu::window_hooks; gpu::window_hooks.message = message; gpu::window_hooks.cover = cover; gpu::window_hooks.shown = [] { ov::picture_shown(); ui::speed_note(seconds()); }; gpu::window_hooks.toggled = [](bool full) { pc::keep("screen_mode", full ? "1" : "0"); }; gpu::window_hooks.held = [] { return pause_holds(); }; if (HWND w = gpu::window()) { window = w; PostMessageW(w, kTakeOver, 0, 0); }
+    rows_by_hand();
     if (const char* o = getenv("TMX_OVERLAY")) ov::performance(!strcmp(o, "advanced") ? 2 : !strcmp(o, "basic"));
     if (const char* t = getenv("TMX_LEAVE")) { static double at; static std::string how; if (const char* c = strchr(t, ',')) { at = atof(t); how = c + 1; _putenv("TMX_LEAVE="); CloseHandle(CreateThread(nullptr, 0, [](void*) -> DWORD { Sleep((DWORD)(at * 1000)); if (how == "restart") pc::restart(); else if (how == "update") pc::add_update(); else if (how == "setup") pc::setup_again(); else pc::quit(); return 0; }, nullptr, 0, nullptr)); } }
 }

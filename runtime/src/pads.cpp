@@ -1,5 +1,6 @@
 // sys_io: the console's controllers, filled by the input layer (input.h) with whatever is plugged in, and a console keyboard that is never connected.
 #include "pads.h"
+#include "tape.h"
 #include "input.h"
 #include "button_pictures.h"
 #include "menu_texts.h"
@@ -82,6 +83,7 @@ static void read_port(u32 port, u32 setting, u16* b) {  // the console's order: 
     memset(b, 0, VALUES * 2); for (u32 i = 0; i < 16; i++) if (press[i]) b[2 + (i >> 3)] |= (u16)(1 << (i & 7)); for (u32 i = 0; i < 4; i++) b[4 + i] = (u16)axis[i];
     if (setting & PRESS_ON) for (u32 i = 0; i < 12; i++) b[8 + i] = (u16)press[kPressure[i]];
     if (setting & SENSOR_ON) for (u32 i = 0; i < 4; i++) b[20 + i] = x.motion[i];
+    tape_port(port, b);
 }
 
 static_assert((int)ButtonSet::XBOX == input::XBOX && (int)ButtonSet::SWITCH == input::NINTENDO && (int)ButtonSet::KEYBOARD == input::KEYBOARD);

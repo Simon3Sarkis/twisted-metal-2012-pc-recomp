@@ -10,7 +10,8 @@ static u32 status(Ppu& c, u32 p) { CHECK(!L(cellPadGetInfo2, info)); return rd(i
 void player_drives(bool on) {  // the game's memory as in a match, player 1 in a car (runtime/src/input_game.cpp)
     static bool there; if (!there) { there = true; VirtualAlloc(g + 0xFC0000, 0x900000, MEM_COMMIT, PAGE_READWRITE); } for (u32 i = 0; i < 17; i++) { st32(g + 0xFE2F30 + i * 0x9550 + 0x8E94, 0); st32(g + 0x12BB0F0 + 4 * i, 0); } st32(g + 0xFE2F30 + 0x951C, 0); st32(g + 0xFE2F30 + 0x9524, 0); st32(g + 0xFCAC40, 0); g[0x17DFD98] = 0; if (on) st32(g + 0xFE2F30 + 0x8E94, 0x11);
 }
-static std::vector<u32> made; static u32 plug(input::Kind k) { u32 id = input::pretend(k); CHECK(id); made.push_back(id); return id; } static void unplug(u32 id) { input::pretend_gone(id); std::erase(made, id); }
+static const DWORD SEEN = 200;                                         // a controller's buttons count once they were up since it came: a tenth of a second (input_devices.cpp)
+static std::vector<u32> made; static u32 plug(input::Kind k) { u32 id = input::pretend(k); CHECK(id); made.push_back(id); Sleep(SEEN); return id; } static void unplug(u32 id) { input::pretend_gone(id); std::erase(made, id); }
 static void fresh(Ppu& c, bool keys = true) {  // as after the start of the game, with no controller
     if (!info) { info = mem(128); data = mem(136); act = mem(8); } pad_host.in_front = [] { return front.load(); }; while (!made.empty()) unplug(made[0]); CHECK(soon([] { for (auto& d : input::devices()) if (d.id) return false; return true; })); L(cellPadEnd); CHECK(!L(cellPadInit, 7)); input::release_keys(); CHECK(input::set("keyboard_player", "off")); CHECK(input::set("keyboard_player", keys ? "player 1" : "off")); CHECK(input::set("key_steering", "0")); CHECK(soon([&] { return input::connected() == (keys ? 1u : 0u); })); L(cellPadGetInfo2, info); L(cellPadGetInfo2, info);
 }
@@ -53,7 +54,7 @@ static void pad_rumble(Ppu& c) {
     g[act] = 1; g[act + 1] = 100; for (int i = 0; i < 50; i++) { CHECK(!L(cellPadSetActDirect, 1, act)); Sleep(1); } CHECK(soon([&] { return motor(b) == (100u * 257 << 16 | 65535); })); CHECK(motor(a) == 0); CHECK(input::pretend_feedback(b).count == 1);   // sent once, not for every frame
     g[act] = 0; g[act + 1] = 255; L(cellPadSetActDirect, 1, act); CHECK(soon([&] { return motor(b) == 0xFFFF0000; })); front = false; L(cellPadGetInfo2, info); CHECK(soon([&] { return motor(b) == 0; })); L(cellPadSetActDirect, 1, act); Sleep(50); CHECK(motor(b) == 0); front = true; L(cellPadSetActDirect, 1, act); CHECK(soon([&] { return motor(b) == 0xFFFF0000; }));
     g[act + 5] = 1; CHECK(L(cellPadSetActDirect, 1, act) == 0xFFFFFFFF80121102ull); g[act + 5] = 0; CHECK(L(cellPadSetActDirect, 4, act) == 0xFFFFFFFF80121107ull); CHECK(L(cellPadSetActDirect, 1, 0) == 0xFFFFFFFF80121102ull);
-    pads_quiet(); CHECK(motor(b) == 0); g[act + 1] = 9; L(cellPadSetActDirect, 1, act); CHECK(soon([&] { return motor(b) == 9u * 257 << 16; })); CHECK(!L(cellPadEnd)); CHECK(soon([&] { return motor(b) == 0; })); fresh(c);
+    pads_quiet(false); CHECK(motor(b) == 0); g[act + 1] = 9; L(cellPadSetActDirect, 1, act); Sleep(700); CHECK(motor(b) == 0); input::pretend_quiet_never(); CHECK(soon([&] { return motor(b) == 9u * 257 << 16; })); CHECK(!L(cellPadEnd)); CHECK(soon([&] { return motor(b) == 0; })); fresh(c);
 }
 static void pad_where(Ppu&) {  // what the game's memory says, as it was seen in a match, in the helicopter and in the pause menu
     using namespace input; const u32 P = 0xFE2F30, N = 0x9550, V = 0x12BB0F0; player_drives(false); auto w = [](u32 a, u32 v) { st32(g + a, v); }; u32 car = mem(0xF180), heli = mem(0xF180); w(car + 0xA9E0, 1); w(heli + 0x7B3C, 1);

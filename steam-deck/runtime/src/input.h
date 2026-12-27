@@ -1,6 +1,8 @@
 // Controllers, keyboard and mouse. The game sees PlayStation 3 controllers in up to seven ports; this layer fills them from whatever is plugged in.
 // It has no part of the game's runtime in it (the two exceptions are in input_game.cpp), so the launcher uses the same files. Every function may be called from any thread.
 #pragma once
+#include "input_triggers.h"
+#include "haptics.h"
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -14,10 +16,13 @@ struct Pad { uint8_t press[16]; uint8_t stick[4]; uint16_t motion[4]; };   // pr
 // ---- what a player can bind: the same 24, then the game's own actions, which lead to the right button in each of the game's three control schemes, then the menus
 enum Target : uint8_t {
     T_FORWARD = INPUTS, T_BACK, T_LEFT, T_RIGHT, T_TIGHT_TURN, T_TURBO, T_JUMP, T_BRAKE, T_DASH, T_FIRE, T_SIDEARM, T_PREVIOUS, T_NEXT, T_SPECIAL, T_TARGET, T_FREEZE, T_SHIELD, T_REAR, T_MINE,
-    T_RISE, T_SINK, T_LOOK_LEFT, T_LOOK_RIGHT, T_LOOK_UP, T_LOOK_DOWN, T_CAMERA, T_PAUSE, T_LIGHTS, T_DOORS, T_DETONATE, T_LEAN_BACK, T_LEAN_FORWARD,
+    T_RISE, T_SINK, T_LOOK_LEFT, T_LOOK_RIGHT, T_LOOK_UP, T_LOOK_DOWN, T_CAMERA, T_PAUSE, T_LIGHTS, T_DOORS, T_DETONATE, T_LEAN_BACK, T_LEAN_FORWARD, T_PHOTO,
     T_MENU_UP, T_MENU_DOWN, T_MENU_LEFT, T_MENU_RIGHT, T_MENU_OK, T_MENU_BACK, T_MENU_X, T_MENU_Y, T_MENU_L, T_MENU_R, T_MENU_START, T_MENU_SELECT, T_MENU_L2, T_MENU_R2, T_MENU_SCROLL_UP, T_MENU_SCROLL_DOWN, TARGETS
 };
-enum Where : uint8_t { IN_CAR, IN_HELICOPTER, AT_GUN, IN_MENU, IN_SHOT };   // what a key means depends on it. AT_GUN: a turret of a friend's Juggernaut, the right stick aims. IN_SHOT: something fired that is steered (gurney, rat rocket), its speed is the right stick
+enum Where : uint8_t { IN_CAR, IN_HELICOPTER, AT_GUN, IN_MENU, IN_SHOT, IN_AIM };   // what a key means depends on it. AT_GUN: a turret of a friend's Juggernaut, the right stick aims. IN_SHOT: something fired that is steered (gurney, rat rocket), its speed is the right stick. IN_AIM: the game turns the view by the way of the mouse itself (take_mouse), no stick is moved
+// A game with keys of its own names, for each of the 24 inputs of its controller, what the player reads and the standard keys. The actions of the list above (T_FORWARD to T_LEAN_FORWARD) are off then, those of the menus stay
+struct OwnKey { const char* title; int key[3]; };
+void own_keys(const OwnKey* keys, bool photo = false);                                    // INPUTS of them; they stay with the game. Before the options are read: every key goes back to its standard. nullptr: the list above again. photo: the game has a photo mode, with a key of its own (T_PHOTO)
 enum Scheme : uint8_t { CLASSIC, DUAL_STICK, RACE };                  // the game's "Wireless Controller Mapping"
 
 // ---- devices
@@ -25,7 +30,7 @@ enum Pictures : uint8_t { PLAYSTATION, XBOX, NINTENDO, KEYBOARD, PICTURE_SETS };
 enum Kind : uint8_t { OTHER_PAD, XBOX_360, XBOX_ONE, DUALSHOCK_3, DUALSHOCK_4, DUALSENSE, SWITCH_PRO, JOYCON_PAIR, JOYCON_LEFT, JOYCON_RIGHT, STEAM, KEYS, KINDS };   // XBOX_ONE: One, Elite, Series
 struct Device {
     uint32_t id; std::string name; Kind kind; Pictures pictures; int port;   // port: 0.. = player 1.., -1 = none
-    bool rumble, trigger_rumble, adaptive_triggers, light, motion, pressure, wireless; int battery; bool twin = false, steam = false, deck = false;   // battery: percent, -1 = not known. twin: another program shows this controller a second time, this one is not used (input_double.h). steam: Steam Input pretends it. deck: the Steam Deck's own controls
+    bool rumble, trigger_rumble, adaptive_triggers, light, motion, pressure, wireless; int battery; bool twin = false, steam = false, deck = false;   // steam: it comes by way of Steam Input; deck: the Steam Deck's own. battery: percent, -1 = not known. twin: another program shows this controller a second time, this one is not used (input_double.h)
 };
 std::vector<Device> devices();                                        // controllers that are there now, and the keyboard with the mouse (kind KEYS, id 0) if it is in use as a player
 const char* kind_name(Kind); const char* pictures_name(Pictures);
@@ -42,12 +47,13 @@ struct Host {                                                         // what th
     const char* (*own_mappings)();                                    // a file for the controllers that this player has taught, UTF-8 (none: they are forgotten at the end)
     void (*leads)(bool mouse);                                        // the mouse or a controller has taken the lead: show or hide the pointer now (nothing). Any thread, must come back at once
     uint32_t (*players)();                                            // the ports that have a player of this PC in the game now, a bit for each, 0 = not known (0). From the thread of the devices
+    void (*triggers)(uint32_t port, Feels& out);                      // what lies in the triggers of this player now, for a DualSense (nothing). About a hundred times a second from the thread of the devices, while the option "adaptive_triggers" is on
     void (*happens)(uint32_t port, Happens& out);                     // what is happening to this player now, for real haptics (nothing; haptics.h). About a hundred times a second from the thread of the devices, while the option "haptics" is on full
 };
-Where game_where(uint32_t port); Scheme game_scheme(uint32_t port); int game_first_port(); uint32_t game_players(); void game_happens(uint32_t port, Happens& out);   // the answers for the game (input_game.cpp)
+Where game_where(uint32_t port); Scheme game_scheme(uint32_t port); int game_first_port(); uint32_t game_players(); void game_triggers(uint32_t port, Feels& out); void game_happens(uint32_t port, Happens& out);   // the answers for the game (input_game.cpp)
 extern Host host;                                                     // to be filled before start()
 bool start(); void stop();                                            // start comes back at once, controllers appear within a second or two; false = no thread. Both may be called again
-void quiet();                                                         // all motors off now (waits up to 0.1 s); for the end of the program
+void quiet(bool close = false);                                       // for the end of the program: all motors off and all triggers loose now, and nothing is sent to a controller after that. They can still be read, for an error window. close: not even that, and it comes back when the last packet has gone out (some 30 ms, 0.8 s at most)
 void pause(bool on);                                                  // on: the game gets resting controllers, for a menu of ours in front of it
 
 bool works_behind();                                                  // option: controllers count while another window is in front
@@ -62,17 +68,26 @@ void light(uint32_t port, uint32_t rgb);                              // a colou
 // ---- pictures and names
 Pictures pictures(); Pictures pictures(uint32_t port);                // the set to show now: option "pictures", or the device used last. The first is for menus
 uint32_t pictures_changed();                                          // a number that grows when pictures(), a key or the meaning of a key has changed: draw again
+Input stands_on(Input);                                               // the button of the console's controller at whose place the player presses now for this one: R1 put on the right trigger = R2; INPUTS: at a place that the console's controller does not have (touchpad, paddles), pad_code says which. For signs in hints
+int pad_code(Input);                                                  // the player's button for it, PAD_CODE and on; 0: none
 const char* label(Pictures, Input);                                   // "Cross", "A", "B" ... (not KEYBOARD)
 std::string prompt(Input, uint32_t port = 0);                         // the name for a picture on the screen now: like label, or the key that does the job of this button here and in this scheme; empty = no key does it
 int prompt_key(Input, uint32_t port = 0); int prompt_key(Input, Where, Scheme);                             // the code of that key, 0 = none
 int prompt_key(Target);                                               // the first key of an action, for texts that say what the player does and not which button it is
-void pointing();                                                      // a menu with a pointer is open: until a quarter of a second after the last call the mouse makes no steps in menus
+void pointing(bool clicks = false);                                   // a menu with a pointer is open: until a quarter of a second after the last call the mouse makes no steps in menus. clicks: its left button is no key there either, whoever knows what lies under the pointer asks clicks_seen()
+void menus_point_everywhere(bool on);                                  // every menu of this game has a pointer: then the mouse never makes steps in menus, also not in the moments when the pointer is hidden. Without it small moves add up until one is a step: a mouse that trembles kept clicking to the left in a list (26 December 2026)
+uint32_t clicks_seen();                                               // how often the left button was pressed so far
 bool uses_mouse();                                                    // the mouse steers something now: no pointer on the picture
+bool take_mouse(uint32_t port, float& right, float& down);            // IN_AIM: the way of the mouse since the last call, in counts times the player's option; false = it did not move, or belongs to nobody here. What nobody takes for a tenth of a second is dropped
+bool match_runs();                                                    // no menu and no pause: never a pointer on the picture
+bool keys_were_last(uint32_t port);                                        // this player used the keyboard or the mouse last, not a controller: for what a game does only for sticks (aim assist)
 bool mouse_leads();                                                   // the mouse was used last, not a controller (input_leader.h): the pointer is shown, and stays
 void pointer_at(int x, int y); void pointer_clicked();                // from the window: where the pointer is; a click that brought the window to the front
 
 // ---- keys: 1..255 virtual keys of Windows (mouse buttons too), then these; pad buttons have codes as well, so that paddles can carry actions
 enum : int { WHEEL_UP = 0x100, WHEEL_DOWN, NUMPAD_ENTER, CODES_KEYS, PAD_CODE = 0x200, PAD_L2 = 0x220, PAD_R2, CODES };
+struct Hands { Pad pad; float stick[4]; bool key[CODES_KEYS], taps[CODES_KEYS]; int dx, dy, wheel, x, y; };      // stick: left x, y, right x, y, -1 .. 1, down is plus; taps: pressed since the last look; x, y: the pointer in the window
+void hands(Hands& out); bool asked_photo();                            // for a mode of ours that takes everything for itself while the game gets nothing: all controllers together, every key, the way of the mouse since the last look. asked_photo: the key or button T_PHOTO was pressed, said once
 std::string key_name(int code); int key_code(const std::string& name);  // English names; letters as on the player's own keyboard. 0 = not known
 void capture(bool on); int captured();                                // for "press a key": from capture(true) on nothing reaches the game; captured() gives the first key or pad button, once, else 0. Escape is a key like the others here
 
@@ -84,16 +99,17 @@ void teach(bool on); Teaching teaching();
 struct Option { std::string name, group, title, help, value, standard; std::vector<std::string> choices; int from, to; };   // choices empty: a number from..to, or a list of keys (from == to), e.g. "W, Up"
 std::vector<Option> options();
 std::string get(const std::string& name); bool set(const std::string& name, const std::string& value);   // set: false = name or value not known, nothing is changed
+bool standard(const char* name, const char* value);                   // a game that wants another standard value than the layer has: once, before the settings are read (where own_keys is called). value has to live on
 std::string save(); void load(const std::string& text);               // "name = value" lines, those that differ from the standard; load ignores what it does not know
 const char* target_name(Target); const char* target_title(Target); std::vector<int> keys_of(Target, bool pad = false);
 
 // ---- what a window of ours or a test puts in instead of Windows
-void feed_key(int code, bool down); void feed_mouse(int dx, int dy); void feed_wheel(int notches); void release_keys();
+void feed_key(int code, bool down); void feed_mouse(int dx, int dy); void feed_wheel(int notches); void release_keys(); void test_keys();      // test_keys: what is fed counts although no window of ours is in front, for automatic runs. The real keyboard and mouse are not looked at for that
 struct Feedback { uint16_t low, high, left_trigger, right_trigger; uint32_t rgb; int player; uint32_t count, effects; std::vector<uint8_t> effect; };   // what came back to a pretended controller
 uint32_t pretend(Kind, const char* name = nullptr, uint16_t vendor = 0, uint16_t product = 0);   // a pretended controller inside this program, seen by the layer like a real one; 0 = failed. OTHER_PAD: plain axes and buttons, known only through the mapping list
 void pretend_button(uint32_t id, int code, uint8_t value);            // PAD_CODE + n, PAD_L2, PAD_R2 (0..255); OTHER_PAD: PAD_CODE + n is its own n-th button
 void pretend_stick(uint32_t id, int axis, int value);                 // 0 left x, 1 left y, 2 right x, 3 right y, -32768..32767, down is plus
 void pretend_motion(uint32_t id, float ax, float ay, float az, float gx, float gy, float gz);
-void pretend_gone(uint32_t id); Feedback pretend_feedback(uint32_t id); std::string pretend_guid(uint32_t id);
+void pretend_gone(uint32_t id); Feedback pretend_feedback(uint32_t id); std::string pretend_guid(uint32_t id); void pretend_quiet_never();      // the last: as if quiet() had not been called
 bool add_mappings(const std::string& text);                           // lines of an SDL mapping list, e.g. gamecontrollerdb.txt
 }

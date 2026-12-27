@@ -4,7 +4,12 @@
 // Our own smoothing of edges, step 2. For each side of the pixel with an edge: how far does the edge run both ways, and does the outline step into our line or into the other one at its ends? A straight line
 // drawn from half a pixel at such an end to nothing in the run's middle cuts a piece off the pixel; that much of the neighbour is mixed in. Against the game's: both halves alike, weaker edges too, real
 // corners (the crossing edge goes on for more than one pixel) stay, and the mixing is done in light, not in display values, so that thin bright and dark lines keep their weight
-layout(binding = 0) uniform sampler2D i; layout(binding = 1) uniform usampler2D edges; layout(binding = 8, rgba8) uniform writeonly image2D o;
+layout(binding = 0) uniform sampler2D i; layout(binding = 1) uniform usampler2D edges; 
+#ifdef LIGHT                                                            // the light picture (hdr.h) by the same edges
+layout(binding = 8, rgba16f) uniform writeonly image2D o;
+#else
+layout(binding = 8, rgba8) uniform writeonly image2D o;
+#endif
 bool edge(ivec2 p, uint bit) { return all(greaterThanEqual(p, ivec2(0))) && all(lessThan(p, ivec2(W, H))) && (texelFetch(edges, p, 0).r & bit) != 0u; }
 vec3 at(ivec2 p) { vec3 c = texelFetch(i, clamp(p, ivec2(0), ivec2(W, H) - 1), 0).rgb; return c * c; }
 float under(float t, float n) { t = clamp(t, 0.0, n * 0.5); return 0.5 * (t - t * t / n); }                // area below the line from 1/2 at 0 to 0 at n / 2, from 0 to t

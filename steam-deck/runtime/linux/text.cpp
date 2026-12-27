@@ -54,3 +54,4 @@ int tmx_vfprintf(FILE* o, const char* f, va_list a) { return vfprintf(o, four_by
 int tmx_fprintf(FILE* o, const char* f, ...) { va_list a; va_start(a, f); int r = tmx_vfprintf(o, f, a); va_end(a); return r; }
 int tmx_printf(const char* f, ...) { va_list a; va_start(a, f); int r = tmx_vfprintf(stdout, f, a); va_end(a); return r; }
 int tmx_sscanf(const char* s, const char* f, ...) { va_list a; va_start(a, f); int r = vsscanf(s, four_bytes(f).c_str(), a); va_end(a); return r; }
+std::wstring tmx_wide(const char* s) { return wide(s); }

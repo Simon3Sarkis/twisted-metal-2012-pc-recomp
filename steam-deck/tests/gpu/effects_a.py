@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 P = Path(__file__).resolve().parents[2]; H = Path(__file__).resolve().parent; R = P / 'runtime/src'; T = H / 'effects_a'; O = P / 'build/tests/effects_a'; M = Path(os.environ.get('TMX_MATCH', P / 'build/capture/match')); V = Path(os.environ.get('TMX_SPLIT', P / 'build/capture/split')); O.mkdir(parents=True, exist_ok=True)
 CL = r'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\Llvm\x64\bin\clang-cl.exe'; FLAGS = '-nologo -std:c++20 -O2 -EHsc -arch:AVX2 -W3 -D_CRT_SECURE_NO_WARNINGS -Wno-unused-function'.split()
-MINE = 'bright edges_blend edges_find light marks motion smooth smooth_find soft_blur soft_down soft_mix tiles tone one_blend one_blur one_final one_first one_half one_light one_marks one_mix one_motion one_occlusion one_runs one_shade one_soft one_velocity any_bright any_light any_mix any_motion any_soft any_velocity'.split()
+MINE = 'photo_soft bright edges_blend edges_find light marks motion smooth smooth_find soft_blur soft_down soft_mix tiles tone one_blend one_blur one_final one_first one_half one_light one_marks one_mix one_motion one_occlusion one_runs one_shade one_soft one_velocity any_bright any_light any_mix any_motion any_soft any_velocity'.split()
 ANY = 'final one_blur one_occlusion one_runs one_shade'.split()                              # these once more with -DANY, for every other size than the console's: any_NAME
 def header(to):                                                        # as shaders/make.py, but passes_block.h lies one folder higher: C++ reads it too
     def one(n, any_=False):

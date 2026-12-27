@@ -12,10 +12,16 @@ inline std::wstring wide_of(const char* p) { std::wstring w((size_t)MultiByteToW
 #include <mutex>
 #include <sys/stat.h>
 struct HeldFile { std::string file, folder; mode_t a, b; }; inline std::map<HANDLE, HeldFile> held_files; inline std::mutex held_lock;
-inline HANDLE CreateFileW(const char* p, DWORD a, DWORD s, SECURITY_ATTRIBUTES* x, DWORD how, DWORD f, HANDLE t) {
+inline HANDLE file_for_test(const char* p, DWORD a, DWORD s, SECURITY_ATTRIBUTES* x, DWORD how, DWORD f, HANDLE t) {
     HANDLE h = CreateFileW(wide_of(p).c_str(), a, s, x, how, f, t); if (h == INVALID_HANDLE_VALUE || s & FILE_SHARE_DELETE || a != GENERIC_READ) return h; HeldFile k; k.file = p; k.folder = k.file.substr(0, k.file.rfind('/')); if (k.file.find("TROPHIES") == std::string::npos) k.folder = k.folder.substr(0, k.folder.rfind('/'));
     struct stat q; stat(p, &q); k.a = q.st_mode & 07777; stat(k.folder.c_str(), &q); k.b = q.st_mode & 07777; if (!(s & FILE_SHARE_READ)) chmod(p, 0); chmod(k.folder.c_str(), 0555); std::lock_guard l(held_lock); held_files[h] = k; return h;
 }
+inline HANDLE file_for_test(LPCWSTR p, DWORD a, DWORD s, SECURITY_ATTRIBUTES* x, DWORD how, DWORD f, HANDLE t) { return CreateFileW(p, a, s, x, how, f, t); }
+#define CreateFileW file_for_test
+#ifndef IO_REPARSE_TAG_SYMLINK
+#define IO_REPARSE_TAG_SYMLINK 0xA000000CL
+#define IO_REPARSE_TAG_MOUNT_POINT 0xA0000003L
+#endif
 inline BOOL close_held(HANDLE h) { { std::lock_guard l(held_lock); auto i = held_files.find(h); if (i != held_files.end()) { chmod(i->second.folder.c_str(), i->second.b); chmod(i->second.file.c_str(), i->second.a); held_files.erase(i); } } return CloseHandle(h); }
 #define CloseHandle close_held
 inline BOOL SetFileAttributesW(const char* p, DWORD a) { return SetFileAttributesW(wide_of(p).c_str(), a); }

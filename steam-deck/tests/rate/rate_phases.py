@@ -4,7 +4,7 @@ other is named; 3 the numbers that go a fixed share or step per picture. RUN: fo
 import re, struct, sys
 from pathlib import Path
 import numpy as np
-KIND = ('vehicle', 'camera', 'weapon'); POS, HEIGHT, SPEED = 0xA514 // 4, 0x3038 // 4, 0x8520 // 4   # the place of a car is held while it is in the air: its height comes from its matrix
+KIND = ('vehicle', 'camera', 'weapon'); POS, HEIGHT, SPEED = 0xA514 // 4, 0x3978 // 4, 0x8520 // 4   # +A514 is held while the car is in the air: the height comes from the car's own place at +3970, which is live at every rate
 L = 14.5
 class Phase: pass
 def load(d):

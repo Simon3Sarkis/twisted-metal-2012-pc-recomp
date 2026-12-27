@@ -14,8 +14,8 @@ TEXTS = {
         'necesario',
     'This download':
         'Esta descarga',
-    'The file with "SteamDeck-Linux" in its name. No game is inside.':
-        'El archivo con «SteamDeck-Linux» en el nombre. No contiene ningún juego.',
+    'The file with "Linux" in its name. No game is inside.':
+        'El archivo con «Linux» en el nombre. No contiene ningún juego.',
     'Your copy of the game':
         'Tu copia del juego',
     'The edition for the USA (BCUS98106): a decrypted disc image (.iso), or a folder with PS3_GAME in it.':
@@ -166,6 +166,10 @@ TEXTS = {
         'Un consejo para 60',
     'One player set the clock of the graphics chip to a fixed 1000 MHz and had a steady 60 in the arena that was tried: button with the three dots, battery symbol, Advanced View, **Manual GPU Clock Control**. It uses more of the battery. The game never changes the clock itself.':
         'Un jugador fijó la frecuencia del chip gráfico en 1000 MHz y tuvo 60 estables en la arena que se probó: botón de los tres puntos, símbolo de la batería, Vista avanzada, **control manual de la frecuencia de la GPU**. Gasta más batería. El juego nunca cambia la frecuencia por sí mismo.',
+    'Photo mode and trophies':
+        'Modo foto y trofeos',
+    'The photo mode is in the pause menu, tab **PHOTO MODE**: the match stands still, and a free camera flies over the map. Your pictures are in the folder Pictures, `Twisted Metal`. **TROPHIES** in {menu:pc} shows all 40.':
+        'El modo foto está en el menú de pausa, pestaña **MODO FOTO**: la partida se detiene y una cámara libre vuela sobre el mapa. Tus imágenes están en la carpeta Imágenes (Pictures), `Twisted Metal`. **TROFEOS** en {menu:pc} muestra los 40.',
     'A faster PC with Linux':
         'Un PC más rápido con Linux',
     'Choose the resolution, the picture rate and the effects there, as on Windows. There is no upscaling (FSR, DLSS, XeSS) in the Linux version.':
@@ -178,8 +182,12 @@ TEXTS = {
         'Tus partidas guardadas y tus ajustes siempre se quedan.',
     'A new version':
         'Una versión nueva',
-    'Unpack the new download and start it. It finds the installed game by itself. You need nothing else: no disc image and no RPCS3.':
-        'Descomprime la descarga nueva e iníciala. Encuentra sola el juego instalado. No hace falta nada más: ni imagen de disco ni RPCS3.',
+    'In the game: **{menu:pc}**, SYSTEM, **CHECK FOR UPDATES**. It shows what is new. On your yes the game closes, the new version is downloaded and checked, and the setup goes on by itself. You need nothing else: no disc image and no RPCS3.':
+        'En el juego: **{menu:pc}**, SISTEMA, **BUSCAR ACTUALIZACIONES**. Muestra lo que hay de nuevo. Si dices que sí, el juego se cierra, la versión nueva se descarga y se comprueba, y la instalación sigue sola. No hace falta nada más: ni imagen de disco ni RPCS3.',
+    'A new version by hand':
+        'Una versión nueva a mano',
+    'Unpack the new download and start it. It finds the installed game by itself.':
+        'Descomprime la descarga nueva e iníciala. Encuentra sola el juego instalado.',
     'You had the add-on that was made on a PC?':
         '¿Tenías el complemento creado en un PC?',
     'The setup finds it and goes on with it. Saved game and settings stay.':
@@ -250,8 +258,8 @@ TEXTS = {
         'En Steam: Administrar, Quitar juego ajeno a Steam. Después borra la carpeta TwistedMetal. La entrada del menú del escritorio es `twisted-metal.desktop` en la carpeta `.local/share/applications`. No se cambió nada más.',
     'Does it use the internet?':
         '¿Usa internet?',
-    'Only when you press DOWNLOAD. It sends nothing about you.':
-        'Solo cuando pulsas DESCARGAR. No envía nada sobre ti.',
+    'At each start the game asks the page of this port on GitHub once whether there is a newer version. **Notify me of updates** in {menu:pc}, SYSTEM, turns that off. Everything else only when you press a button that says so. We send nothing about you; like every page that you open, GitHub sees your internet address.':
+        'En cada inicio, el juego pregunta una vez en la página de este port en GitHub si hay una versión más reciente. **Avisar actualizaciones**, en {menu:pc}, SISTEMA, lo desactiva. Todo lo demás, solo cuando pulsas un botón que lo dice. No enviamos nada sobre ti; como cualquier página que abres, GitHub ve tu dirección de internet.',
     'Which Linux?':
         '¿Qué Linux?',
     'It was tried on a Steam Deck. On Ubuntu 24.04 only the installation, the menus and the films were tried, on a PC without a graphics card for Linux: please tell us how it plays. A graphics card with Vulkan 1.3 and a processor with AVX2 are needed (Intel from 2013, AMD from 2015), and 8 GB of memory.':

@@ -91,7 +91,7 @@ static u64 wait_for_block() {                                           // micro
     u64 t = micros() - from; late_now = t >= 3000; Guard g_; report_.waited++; report_.waited_us += t; report_.waited_most = std::max(report_.waited_most, t); return given_up ? t : 0;
 }
 #ifdef _WIN32
-constexpr u64 kLeast = 4600;                                           // microseconds between two blocks at least. A block is 5333. Faster than its sound engine can follow (it was 2000), the clock runs into the next hole at once, and so on for seconds: 37 gaps in 2 s were counted in the port of Resistance
+constexpr u64 kLeast = 4600;                                           // microseconds between two blocks at least. A block is 5333. Faster than its sound engine can follow (it was 2000), the clock runs into the next hole at once, and so on for seconds: 37 gaps in 2 s were counted in another port
 #else
 constexpr u64 kLeast = 2000;
 #endif
@@ -147,13 +147,17 @@ void sound_matrix(u32 channels, u32 mask, float gain[][SOUND_CHANNELS]) {
 std::atomic<bool> sound_quiet, sound_paused; static std::atomic<bool> sound_off, late_test; static float loud = 1;                  // sound_quiet: the program is about to end: fades out within 20 ms
 // The last way of the sound, the same for every device: from the console's eight channels to the speakers there are, night mode, the volume. Night mode off: not a bit is different
 static std::atomic<bool> night_on = [] { const char* e = getenv("TMX_NIGHT_MODE"); return e && *e == '1'; }(); void sound_night(bool on) { if (night_on.exchange(on) != on) log("sound: night mode %s", on ? "on" : "off"); }
+static std::atomic<int> click{ -1 }; void sound_click() { click = 0; }      // the shutter of the photo mode: two short soft taps, also while the game is silent
+static void shutter(float* out, u32 frames, u32 n) {
+    int at = click; for (u32 i = 0; i < frames && at >= 0; i++, out += n) { static u32 dice = 1; static float low; dice = dice * 1664525u + 1013904223u; const float noise = (float)(s32)dice / 2147483648.f; low += (noise - low) * .35f; float x = 0; for (int k : { 0, 3600 }) if (const int t = at - k; t >= 0) x += low * std::exp(-(float)t / (k ? 520.f : 300.f)) * std::min((float)t / 24, 1.f); for (u32 c = 0; c < std::min(n, 2u); c++) out[c] = std::clamp(out[c] + x * .3f, -1.f, 1.f); if (++at > 9600) at = -1; } click = at;
+}
 // 7.1 for a game that mixes 5.1 ([sound] speakers = 7.1, and never by itself): what is behind the player is shared between the speakers at the sides and those at the back. The back ones get it 11 ms later and duller, so that it surrounds instead of sitting between two speakers. Together as loud as before. A game that fills those channels itself is left alone
 void SoundSpread::run(float* x, u32 frames) {
     for (u32 i = 0; i < frames; i++, x += SOUND_CHANNELS) for (u32 s = 0; s < 2; s++) { if (std::fabs(x[6 + s]) > 1e-4f) own = 48000; float& late = line[at][s]; const float now = x[4 + s], old = late; late = now; low[s] += (old - low[s]) * 0.6f; if (own) { if (s) own--; continue; } x[4 + s] = now * 0.8f; x[6 + s] = low[s] * 0.6f; if (s) at = (at + 1) % LATE; }
 }
 static void speak(const float* in, float* out, u32 frames, u32 n, const float (*gain)[SOUND_CHANNELS]) {
     static NightMode night; float* const first = out; for (u32 i = 0; i < frames; i++, in += SOUND_CHANNELS) for (u32 c = 0; c < n; c++) { float x = 0; for (u32 k = 0; k < SOUND_CHANNELS; k++) x += in[k] * gain[c][k]; *out++ = x; }
-    night.process(first, frames, n, night_on); out = first; for (u32 i = 0; i < frames; i++, loud = std::clamp(loud + (sound_quiet || sound_paused || sound_off || late_test ? -1.0f : 1.0f) / 960, 0.0f, 1.0f)) for (u32 c = 0; c < n; c++, out++) *out = std::clamp(*out * loud, -1.0f, 1.0f);
+    night.process(first, frames, n, night_on); out = first; for (u32 i = 0; i < frames; i++, loud = std::clamp(loud + (sound_quiet || sound_paused || sound_off || late_test ? -1.0f : 1.0f) / 960, 0.0f, 1.0f)) for (u32 c = 0; c < n; c++, out++) *out = std::clamp(*out * loud, -1.0f, 1.0f); if (click >= 0 && !sound_quiet && !sound_off) shutter(first, frames, n);
 }
 #ifdef _WIN32
 // ---- the PC's sound device: WASAPI, shared, woken by its events

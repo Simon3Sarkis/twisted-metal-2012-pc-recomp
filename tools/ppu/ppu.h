@@ -47,8 +47,10 @@ struct Program {
     std::map<u32, u32> stubs;                         // import stub -> index
     size_t descriptors = 0;
     u32 set_jump = 0, long_jump = 0;                  // the C library's setjmp and longjmp, 0 if there are none
+    bool careful_waits = false; std::set<u32> only_read, waited_in;               // find_waits: functions that do nothing but read memory; those of them that a waiting loop calls
     std::vector<Function> functions;                  // stubs excluded, ascending
 };
+size_t find_waits(Program& p);                        // after find_code and the lists; how many loops wait through a function
 void find_code(Program& p, const std::set<u32>& extra);
 
 // Fields of an instruction word

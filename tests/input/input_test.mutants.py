@@ -1,4 +1,7 @@
 [  # file, original, mistake, the test that has to notice it
+    ('input.cpp', 'if (pad) memset(pad->peak, 0, sizeof pad->peak);', 'if (pad) memcpy(pad->peak, pad->value, sizeof pad->peak);', 'letgo'),
+    ('input_devices.cpp', 'if (v[i] > s.value[i]) s.peak[i] = std::max(s.peak[i], v[i]);', 's.peak[i] = std::max(s.peak[i], v[i]);', 'letgo'),
+    ('input.cpp', 'if (s) memset(s->peak, 0, sizeof s->peak);', 'if (s) memcpy(s->peak, s->value, sizeof s->peak);', 'letgo'),
     ('input_devices.cpp', 'v[i] = SDL_GetGamepadButton(o.pad, (SDL_GamepadButton)i) ? 255 : 0;', 'v[i] = i && SDL_GetGamepadButton(o.pad, (SDL_GamepadButton)i) ? 255 : 0;', 'kinds'),
     ('input_devices.cpp', 'i ? SDL_GAMEPAD_AXIS_RIGHT_TRIGGER : SDL_GAMEPAD_AXIS_LEFT_TRIGGER', 'i ? SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER', 'kinds'),
     ('input_devices.cpp', 'case SDL_GAMEPAD_TYPE_PS4: return DUALSHOCK_4;', 'case SDL_GAMEPAD_TYPE_PS4: return XBOX_ONE;', 'kinds'),
@@ -75,6 +78,17 @@
     ('input.cpp', ' && !keys.taps[c] && (menu', ' && (menu', 'held'),
     ('input.cpp', '(menu || is(T_MENU_OK, c) || is(T_MENU_BACK, c) || is(T_MENU_START, c))', 'menu', 'held'),
     ('input.cpp', '(menu || is(T_MENU_OK, c) || is(T_MENU_BACK, c) || is(T_MENU_START, c))', 'true', 'held'),
+    ('input.cpp', 'if (w != IN_AIM) keys.dx = keys.dy = 0; }', 'keys.dx = keys.dy = 0; }', 'aim'),
+    ('input.cpp', 'bool late = t - aim_taken > 0.1;', 'bool late = false;', 'aim'),
+    ('input.cpp', 'keys.dx * k; down = keys.dy * k * (config.invert_y ? -1 : 1); keys.dx = keys.dy = 0;', 'keys.dx * k; down = keys.dy * k * (config.invert_y ? -1 : 1);', 'aim'),
+    ('input.cpp', 'go.port != (int)port || !go.all || !front || late || paused_by_us', '!go.all || !front || late || paused_by_us', 'aim'),
+    ('input.cpp', '!front || late || paused_by_us || capturing', '!front || late || capturing', 'aim'),
+    ('input.cpp', 's.keyboard && !(own && t < (int)INPUTS && w == IN_MENU)', 's.keyboard', 'own'),
+    ('input_options.cpp', '!used_here(t) || !list_from', '!list_from', 'own'),
+    ('input_options.cpp', 'if (!used_here(t)) return v; for', 'for', 'own'),
+    ('input_options.cpp', 'if (!own || !car(r.name)) v.push_back', 'v.push_back', 'own'),
+    ('input_options.cpp', 'if (used_here(t)) v.push_back', 'v.push_back', 'own'),
+    ('input.cpp', 'if (w != IN_AIM && aimed) keys.dx = keys.dy = 0; ', '', 'aim'),
     # who leads, twins, a lost controller, teaching
     ('input_leader.h', 'if (t - since > MOMENT) { x = y = 0; since = t; }', '', 'pointer'), ('input_leader.h', 'need * (t - pad_at < FRESH ? MORE : 1)', 'need', 'pointer'), ('input_leader.h', 'void pad(double t) { mouse = false;', 'void pad(double t) {', 'pointer'), ('input_leader.h', 'COUNTS = 16', 'COUNTS = 1', 'pointer'), ('input_leader.h', 'COUNTS = 16', 'COUNTS = 100', 'pointer'),
     ('input.cpp', 'else if (t - used_at(x) >= kRest) { x = w; w = -2; changes++; }', '', 'pointer'), ('input.cpp', 'if (config.background || in_front()) leader.pad(t);', 'leader.pad(t);', 'pointer'), ('input.cpp', 'leader.mouse_leads() && in_play()', 'leader.mouse_leads()', 'pointer'), ('input.cpp', 'leader.mouse_leads() && in_play()', 'false', 'pointer'), ('input.cpp', 'if (was && !leader.mouse_leads() && host.leads) host.leads(false);', '', 'pointer'),
@@ -125,4 +139,9 @@
     ('input_devices.cpp', 'if ((moves || o.tones) && !over', 'if (moves && !over', 'fine'), ('input_devices.cpp', 'if ((moves || o.tones) && !over', 'if (!over', 'fine'), ('input_devices.cpp', '{ o.refused = true; say(', '{ say(', 'fine'), ('input_devices.cpp', 'how == (int)Haptics::FULL && host.happens', 'host.happens', 'fine'),
     ('input_devices.cpp', '&& one_wired && line_there()', '&& line_there()', 'fine'),
     ('input_devices.cpp', 'moves = !hd_rests(p);', 'moves = p[2] || p[3] != 1;', 'fine'),
+    # a player that walks by itself, and a number that is typed (26 December 2026)
+    ('input_devices.cpp', 'if (a[i] || t - o.came_at > 0.1) o.centred[i] = true;', 'o.centred[i] = true;', 'by_itself'), ('input_devices.cpp', 'if (std::abs((int)a[i]) < 11000) {', 'if (true) {', 'by_itself'), ('input_devices.cpp', '(i >= 32 ? 160 : 1)', '1', 'by_itself'), ('input_devices.cpp', 'for (int i = 0; i < 4; i++) if (!o.centred[i]) { if', 'for (int i = 0; i < 4; i++) if (!o.centred[0]) { if', 'by_itself'),
+    ('input_devices.cpp', 'if (!agreed[c]) continue;', '', 'by_itself'), ('input_devices.cpp', 'else if (t - up_since[c] > 0.1)', 'else if (false)', 'by_itself'), ('input_devices.cpp', 'else if (t - up_since[c] > 0.1)', 'else if (t - up_since[c] > 0.01)', 'by_itself'),
+    ('input_devices.cpp', 'if (v[i] || t - o.came_at > 0.1) o.let_go[i] = true; }', 'o.let_go[i] = true; } else if (false) {}', 'by_itself'),
+    ('input.cpp', 'config.mouse_menu && !menus_point &&', 'config.mouse_menu &&', 'by_itself'), ('input.cpp', 'std::exp((me.menu_at - t) / 0.2)', '1', 'by_itself'), 
 ]

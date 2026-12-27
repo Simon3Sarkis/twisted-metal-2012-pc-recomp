@@ -25,7 +25,7 @@ static u32 table_at(int i) { const u32 is[] = { AT(0x3C0818), AT(0x3BFEF0), AT(0
 #define kSides AT(0x1768B80)
 // The number; the list being filled (+4: how many); how many it may get; number of the picture; its memory (+8: size, +16: used)
 // The walk through the tree (3BC248): a function for each kind of node; how many nodes wait, and where; what it is at (+19: which place); the places (64 bytes each); the eye; the sides of what it sees (x of all four, y, z)
-static Fn* before_[4]; static std::atomic<float> asked{ 1 }; static std::mutex taking; static bool taken; static distance::Reach reach; static u32 number, open_; static bool inside;       // reach to inside (the picture and the list it is at; in the middle of an extra): only the game's main thread, for all four functions together
+static Fn* before_[4]; static std::atomic<float> asked{ 1 }, least{ 1 }; static std::mutex taking; static bool taken; static distance::Reach reach; static u32 number, open_; static bool inside;       // reach to inside (the picture and the list it is at; in the middle of an extra): only the game's main thread, for all four functions together
 // What was in the picture as an extra. The game keeps for each object when it was last looked at, and lets it fade away for 0.3 seconds when it is too far all at once: not counted, up to 2300 things in a full list, and the ground had no room (measured
 // on 24 December 2026). An object that is not looked at in one picture is forgotten there. So an extra for which there is no room any more is passed over; what the original drew itself still fades away
 static struct Was { u32 node, who, picture; } were[1 << 16];                // two places for each; if both are taken, the older one goes: then it fades away as in the game
@@ -48,7 +48,7 @@ static bool jumped(const u8* m) {                                      // the ca
     static float was[distance::kLists][15]; float* w = was[reach.next()]; bool jump = false; for (u32 i = 0; i < 15; i++) { float x = lf(m + (i < 3 ? kEye : kSides - 12) + 4 * i); if (!(fabsf(x - w[i]) < (i < 3 ? 60 : 0.3f))) jump = true; w[i] = x; } return jump;
 }
 template <int I> static TM_FUNC(look) {
-    float far_ = asked; u32 list = (u32)ld32(m + kOpen); if (far_ <= 1 || !list || !right(m)) return before_[I](c, m); u32 picture = (u32)ld32(m + kNumber); auto things = [&](u32 l) { return (int)std::min((u32)ld32(m + l + 4), 4096u); };
+    float far_ = std::max(asked.load(), least.load()); u32 list = (u32)ld32(m + kOpen); if (far_ <= 1 || !list || !right(m)) return before_[I](c, m); u32 picture = (u32)ld32(m + kNumber); auto things = [&](u32 l) { return (int)std::min((u32)ld32(m + l + 4), 4096u); };
     if (!inside && (picture != number || list != open_)) { if (open_ && picture - number < 2) reach.close(things(open_)); if (picture != number) reach.picture(seconds(), far_); number = picture; open_ = list; reach.open(list, jumped(m)); }       // the old list still stands in its picture's memory
     u32 node = (u32)c.r[3], place = kFrames + 64 * ld8(m + kState + 19); int count = ld8(m + node + 1); if (!count) return before_[I](c, m); auto last = [&](int i) { u32 e = node + 0x18 + 4 * i; return lf(m + e + (u32)ld32(m + e) + 4); };
     float k = reach.k, d = 0; for (u32 i = 0; i < 12; i += 4) { float x = lf(m + place + 48 + i) - lf(m + kEye + i); for (u32 j = 0; j < 3; j++) x += lf(m + node + 8 + 4 * j) * lf(m + place + 16 * j + i); d += x * x; }
@@ -58,9 +58,13 @@ template <int I> static TM_FUNC(look) {
     reach.want(q); bool mine = q < k * k; u32 who = (u32)ld32(m + kState + 20); auto& w = was_of(node, who); int n = things(list), room = (int)ld32(m + kRoom), left = reach.left(room, (u32)ld32(m + kMemory + 16) / (float)std::max<u32>((u32)ld32(m + kMemory + 8), 1)); if (left <= 0) { reach.cut |= mine; if (w.node == node && w.who == who && picture - w.picture < 2) { c.r[3] = 0; return; } return before_[I](c, m); }
     u32 waited = (u32)ld32(m + kWaiting); inside = true; st32(m + kRoom, std::min(room, n + left)); look_nearer(); walk(c, m, waited); st32(m + kRoom, room); inside = false; if (int more = things(list) - n; mine || more) { w = { node, who, picture }; reach.extra(more); reach.cut |= more >= left; }        // r3 is 0: this node is done. Behind k too: it may still be fading away
 }
+static void take_over() {
+    std::lock_guard l(taking); static Fn* const mine[] = { look<0>, look<1>, look<2>, look<3> }; if (!taken) { taken = true; for (int i = 0; i < 4; i++) { Fn*& e = g_code[(table_at(i) - g_code_begin) / 4]; before_[i] = e; std::atomic_ref(e).store(mine[i]); } }
+}
+void distance_least(float k) { if (k > 1) take_over(); least = std::clamp(k, 1.f, distance::kMost); }      // the photo mode: at least so far for a while, whatever the player has chosen; 1: over
 bool distance_set(const std::string& v) {                             // from any thread, seen from the next object on
     char* end; float k = strtof(v.c_str(), &end) / 100; if (*end || v.empty() || !(k >= 1 && k <= distance::kMost)) return false;
-    std::lock_guard l(taking); static Fn* const mine[] = { look<0>, look<1>, look<2>, look<3> }; if (k > 1 && !taken) { taken = true; for (int i = 0; i < 4; i++) { Fn*& e = g_code[(table_at(i) - g_code_begin) / 4]; before_[i] = e; std::atomic_ref(e).store(mine[i]); } }
+    if (k > 1) take_over();
     if (asked.exchange(k) != k) log("draw distance: %s", v.c_str()); return true;
 }
 void distance_start() { if (const char* s = getenv("TMX_DRAW_DISTANCE"); s && *s && !distance_set(!strcmp(s, "maximum") || !strcmp(s, "300") ? "200" : s)) log("TMX_DRAW_DISTANCE=%s is not understood", s); }      // after settings_load and when the code table is there

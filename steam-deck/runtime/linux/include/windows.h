@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
+#include <string>
 #include <malloc.h>
 #include <strings.h>
 
@@ -126,7 +127,10 @@ __attribute__((target("cx16"))) inline unsigned char InterlockedCompareExchange1
 typedef DWORD (*LPTHREAD_START_ROUTINE)(LPVOID);
 #define CREATE_SUSPENDED 4
 #define STACK_SIZE_PARAM_IS_A_RESERVATION 0x10000
+#define THREAD_PRIORITY_IDLE (-15)
 #define THREAD_PRIORITY_LOWEST (-2)
+#define STD_ERROR_HANDLE ((DWORD)-12)
+#define FILE_TYPE_UNKNOWN 0
 #define THREAD_PRIORITY_BELOW_NORMAL (-1)
 #define THREAD_PRIORITY_NORMAL 0
 #define THREAD_PRIORITY_ABOVE_NORMAL 1
@@ -142,7 +146,7 @@ typedef DWORD (*LPTHREAD_START_ROUTINE)(LPVOID);
 #define STILL_ACTIVE 259u
 #define ALL_PROCESSOR_GROUPS 0xFFFF
 HANDLE CreateThread(SECURITY_ATTRIBUTES*, SIZE_T stack, LPTHREAD_START_ROUTINE, LPVOID, DWORD flags, DWORD* id); DWORD ResumeThread(HANDLE); [[noreturn]] void ExitThread(DWORD code); HANDLE GetCurrentThread(); DWORD GetCurrentThreadId(); DWORD GetThreadId(HANDLE); HRESULT SetThreadDescription(HANDLE, LPCWSTR); BOOL SetThreadPriority(HANDLE, int);
-BOOL SwitchToThread(); void Sleep(DWORD ms); HANDLE GetCurrentProcess(); DWORD GetCurrentProcessId(); [[noreturn]] void ExitProcess(UINT); BOOL TerminateProcess(HANDLE, UINT); BOOL SetPriorityClass(HANDLE, DWORD); BOOL SetThreadStackGuarantee(ULONG*); BOOL GetExitCodeThread(HANDLE, DWORD*);
+inline HANDLE GetStdHandle(DWORD) { return (HANDLE)1; } inline DWORD GetFileType(HANDLE) { return 1; } BOOL SwitchToThread(); void Sleep(DWORD ms); HANDLE GetCurrentProcess(); DWORD GetCurrentProcessId(); [[noreturn]] void ExitProcess(UINT); BOOL TerminateProcess(HANDLE, UINT); BOOL SetPriorityClass(HANDLE, DWORD); BOOL SetThreadStackGuarantee(ULONG*); BOOL GetExitCodeThread(HANDLE, DWORD*);
 BOOL GetProcessAffinityMask(HANDLE, PDWORD_PTR own, PDWORD_PTR all); DWORD GetActiveProcessorCount(WORD); BOOL GetProcessDefaultCpuSets(HANDLE, PULONG, ULONG, PULONG); BOOL SetThreadSelectedCpuSets(HANDLE, const ULONG*, ULONG);
 enum { CpuSetInformation = 0 }; typedef struct { DWORD Size; int Type; struct { DWORD Id; WORD Group; BYTE LogicalProcessorIndex, CoreIndex, LastLevelCacheIndex, NumaNodeIndex, EfficiencyClass; union { BYTE AllFlags; struct { BYTE Parked : 1, Allocated : 1, AllocatedToTargetProcess : 1, RealTime : 1, ReservedFlags : 4; }; }; DWORD Reserved; DWORD64 AllocationTag; } CpuSet; } SYSTEM_CPU_SET_INFORMATION, *PSYSTEM_CPU_SET_INFORMATION;
 BOOL GetSystemCpuSetInformation(PSYSTEM_CPU_SET_INFORMATION, ULONG, PULONG, HANDLE, ULONG);
@@ -161,7 +165,7 @@ typedef BOOL (*PHANDLER_ROUTINE)(DWORD); BOOL SetConsoleCtrlHandler(PHANDLER_ROU
 #define CTRL_CLOSE_EVENT 2
 
 // ==== clocks (clocks.cpp)
-BOOL GetProcessTimes(HANDLE, FILETIME* made, FILETIME* ended, FILETIME* kernel, FILETIME* user); BOOL QueryPerformanceCounter(LARGE_INTEGER*); BOOL QueryPerformanceFrequency(LARGE_INTEGER*); ULONGLONG GetTickCount64(); DWORD GetTickCount(); void GetSystemTimePreciseAsFileTime(FILETIME*); void GetSystemTimeAsFileTime(FILETIME*); void GetLocalTime(SYSTEMTIME*); void GetSystemTime(SYSTEMTIME*); BOOL FileTimeToSystemTime(const FILETIME*, SYSTEMTIME*); BOOL SystemTimeToFileTime(const SYSTEMTIME*, FILETIME*); BOOL FileTimeToLocalFileTime(const FILETIME*, FILETIME*);
+BOOL GetProcessTimes(HANDLE, FILETIME* made, FILETIME* ended, FILETIME* kernel, FILETIME* user); BOOL QueryPerformanceCounter(LARGE_INTEGER*); BOOL QueryPerformanceFrequency(LARGE_INTEGER*); ULONGLONG GetTickCount64(); DWORD GetTickCount(); void GetSystemTimePreciseAsFileTime(FILETIME*); void GetSystemTimeAsFileTime(FILETIME*); void GetLocalTime(SYSTEMTIME*); void GetSystemTime(SYSTEMTIME*); BOOL SystemTimeToTzSpecificLocalTime(const void* zone, const SYSTEMTIME* world, SYSTEMTIME* here); BOOL QueryThreadCycleTime(HANDLE, unsigned long long*); BOOL FileTimeToSystemTime(const FILETIME*, SYSTEMTIME*); BOOL SystemTimeToFileTime(const SYSTEMTIME*, FILETIME*); BOOL FileTimeToLocalFileTime(const FILETIME*, FILETIME*);
 typedef struct { LONG Bias; WCHAR StandardName[32]; SYSTEMTIME StandardDate; LONG StandardBias; WCHAR DaylightName[32]; SYSTEMTIME DaylightDate; LONG DaylightBias; } TIME_ZONE_INFORMATION; DWORD GetTimeZoneInformation(TIME_ZONE_INFORMATION*);
 #define TIME_ZONE_ID_UNKNOWN 0u
 #define TIME_ZONE_ID_STANDARD 1u
@@ -181,6 +185,8 @@ typedef struct { LONG Bias; WCHAR StandardName[32]; SYSTEMTIME StandardDate; LON
 #define PAGE_READWRITE 4
 #define PAGE_EXECUTE_READ 0x20
 #define PAGE_GUARD 0x100
+#define PAGE_WRITECOPY 8
+#define PAGE_EXECUTE_READWRITE 0x40
 #define WRITE_WATCH_FLAG_RESET 1
 typedef struct { PVOID BaseAddress, AllocationBase; DWORD AllocationProtect; SIZE_T RegionSize; DWORD State, Protect, Type; } MEMORY_BASIC_INFORMATION;
 LPVOID VirtualAlloc(LPVOID, SIZE_T, DWORD type, DWORD protect); BOOL VirtualFree(LPVOID, SIZE_T, DWORD); BOOL VirtualProtect(LPVOID, SIZE_T, DWORD, DWORD* old); SIZE_T VirtualQuery(LPCVOID, MEMORY_BASIC_INFORMATION*, SIZE_T); BOOL ReadProcessMemory(HANDLE, LPCVOID from, LPVOID to, SIZE_T, SIZE_T* done); UINT GetWriteWatch(DWORD flags, PVOID at, SIZE_T, PVOID* pages, ULONG_PTR* count, DWORD* page);
@@ -232,6 +238,10 @@ BOOL CreateDirectoryW(LPCWSTR, SECURITY_ATTRIBUTES*); BOOL CreateDirectoryA(LPCS
 BOOL GetDiskFreeSpaceExW(LPCWSTR, ULARGE_INTEGER* mine, ULARGE_INTEGER* all, ULARGE_INTEGER* free); BOOL GetDiskFreeSpaceExA(LPCSTR, ULARGE_INTEGER*, ULARGE_INTEGER*, ULARGE_INTEGER*); HANDLE CreateFileMappingW(HANDLE, SECURITY_ATTRIBUTES*, DWORD protect, DWORD high, DWORD low, LPCWSTR); LPVOID MapViewOfFile(HANDLE, DWORD access, DWORD high, DWORD low, SIZE_T); BOOL UnmapViewOfFile(LPCVOID);
 DWORD GetFullPathNameW(LPCWSTR, DWORD, LPWSTR, LPWSTR*); DWORD GetModuleFileNameW(HMODULE, LPWSTR, DWORD); DWORD GetModuleFileNameA(HMODULE, LPSTR, DWORD); DWORD GetCurrentDirectoryW(DWORD, LPWSTR); BOOL SetCurrentDirectoryW(LPCWSTR);
 FILE* _wfopen(const wchar_t*, const wchar_t*); int _wremove(const wchar_t*);
+std::wstring tmx_wide(const char*);                                    // std::filesystem's paths are char here, wchar_t there: the same calls take both
+inline FILE* _wfopen(const char* p, const wchar_t* m) { return _wfopen(tmx_wide(p).c_str(), m); } inline DWORD GetFileAttributesW(LPCSTR p) { return GetFileAttributesA(p); } inline BOOL GetFileAttributesExW(LPCSTR p, GET_FILEEX_INFO_LEVELS l, LPVOID to) { return GetFileAttributesExW(tmx_wide(p).c_str(), l, to); } inline BOOL DeleteFileW(LPCSTR p) { return DeleteFileA(p); } inline BOOL CreateDirectoryW(LPCSTR p, SECURITY_ATTRIBUTES* s) { return CreateDirectoryA(p, s); }
+inline BOOL MoveFileExW(LPCWSTR a, LPCSTR b, DWORD how) { return MoveFileExW(a, tmx_wide(b).c_str(), how); } inline BOOL MoveFileExW(LPCSTR a, LPCSTR b, DWORD how) { return MoveFileExA(a, b, how); } inline BOOL CopyFileW(LPCSTR a, LPCSTR b, BOOL n) { return CopyFileW(tmx_wide(a).c_str(), tmx_wide(b).c_str(), n); } inline HANDLE CreateFileW(LPCSTR p, DWORD a, DWORD s, SECURITY_ATTRIBUTES* x, DWORD h, DWORD f, HANDLE t) { return CreateFileA(p, a, s, x, h, f, t); }
+inline bool IsReparseTagNameSurrogate(DWORD tag) { return tag & 0x20000000; }
 #define _fseeki64 fseeko
 #define _ftelli64 ftello
 
@@ -239,6 +249,8 @@ FILE* _wfopen(const wchar_t*, const wchar_t*); int _wremove(const wchar_t*);
 #define LOAD_WITH_ALTERED_SEARCH_PATH 8
 #define LOAD_LIBRARY_SEARCH_SYSTEM32 0x800
 #define LOAD_LIBRARY_AS_DATAFILE 2
+#define LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR 0x100
+#define LOAD_LIBRARY_SEARCH_DEFAULT_DIRS 0x1000
 HMODULE LoadLibraryExW(LPCWSTR, HANDLE, DWORD); HMODULE LoadLibraryW(LPCWSTR); FARPROC GetProcAddress(HMODULE, LPCSTR); BOOL FreeLibrary(HMODULE); HMODULE GetModuleHandleW(LPCWSTR);
 
 // ==== text and environment (text.cpp)
@@ -250,7 +262,7 @@ int MultiByteToWideChar(UINT page, DWORD flags, LPCSTR, int, LPWSTR, int); int W
 DWORD GetEnvironmentVariableW(LPCWSTR, LPWSTR, DWORD); DWORD GetEnvironmentVariableA(LPCSTR, LPSTR, DWORD); BOOL SetEnvironmentVariableA(LPCSTR, LPCSTR); BOOL IsZoomed(HWND); BOOL SetEnvironmentVariableW(LPCWSTR, LPCWSTR); const wchar_t* _wgetenv(const wchar_t*); int _wputenv_s(const wchar_t*, const wchar_t*); inline int _putenv_s(const char* n, const char* v) { return *v ? setenv(n, v, 1) : unsetenv(n); }
 typedef WORD LANGID; LANGID GetUserDefaultUILanguage(); int MulDiv(int a, int b, int c);
 #define PRIMARYLANGID(x) ((WORD)(x) & 0x3FF)
-#define _wcsicmp wcscasecmp
+inline int _wcsicmp(const wchar_t* a, const wchar_t* b) { return wcscasecmp(a, b); } inline int _wcsicmp(const char* a, const wchar_t* b) { return wcscasecmp(tmx_wide(a).c_str(), b); } inline int _wcsicmp(const wchar_t* a, const char* b) { return wcscasecmp(a, tmx_wide(b).c_str()); } inline int _wcsicmp(const char* a, const char* b) { return strcasecmp(a, b); }
 #define _wcsnicmp wcsncasecmp
 #define _strdup strdup
 #define _wcsdup wcsdup

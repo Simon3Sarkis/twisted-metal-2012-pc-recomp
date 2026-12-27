@@ -15,6 +15,8 @@ struct Door {
     void (*end)(void*);                                                // the card is done with it
     void (*stop)();
 };
+extern std::atomic<uint32_t> truth;                                   // model_now(): the letter, + 256 when it is forced
+uint32_t preset_told(const std::string& line, const char* quality);    // the same out of a line of NVIDIA's log; 0: it says nothing about this quality, "(Perf)"
 struct Enter { Enter(Maker, const Door&); };                           // each door enters itself at the start of the program, so upscale.cpp stands alone where there is none (tests of the renderer)
 extern const char* (*files_now)(Maker);                                // upscale_fetch.cpp: what has become of its files since the start: "restart" (they came), "files" (they were taken away), "going" (they go at the next start), nullptr: nothing
 void want(std::vector<const char*>& extensions, const char* name);     // once each

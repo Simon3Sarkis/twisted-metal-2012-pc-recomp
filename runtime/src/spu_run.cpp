@@ -16,14 +16,27 @@ void spu_overwritten(Spu& c, u32 k, u32 from, u32 to) {
     for (SpuUntil* u = c.until; u; u = u->outer) if (u->pc >= from && u->pc < to) u->pc = kNowhere;
     if (to == l.hi) l.hi = from; else l.lo = to; if (l.lo >= l.hi) { l = c.loaded[--c.loaded_count]; }
 }
+// The sound engine's interrupt routine (program 41) writes 76 stores of registers 0 to 75 to fixed places and a jump back, calls them, and does the same with loads at its end, some 3,000 times a second.
+// One by one that was a twelfth of the sound's time. Done here at once if every one of the 77 instructions is as expected
+static bool registers_at_once(Spu& c, u8* ls, u32& pc) {
+    constexpr u32 N = 76; if (c.int_enabled || pc & 15 || pc > 0x40000 - N * 4 - 4) return false; u32 w = (u32)ld32(ls + pc), op = w >> 23, back = (u32)ld32(ls + pc + N * 4), at = (w >> 7 & 0xFFFF) * 4 & 0x3FFFF;
+    if ((op != 0x41 && op != 0x61) || w & 127 || at & 15 || at + N * 16 > 0x40000 || (w >> 7 & 0xFFFF) + N * 4 > 0x10000 || (at < pc + N * 4 + 4 && pc < at + N * 16) || (back & ~(127u << 7)) != 0x35000000) return false;       // stqa, lqa; bi
+    __m128i want = _mm_add_epi32(_mm_set1_epi32((int)w), _mm_setr_epi32(0x603, 0x402, 0x201, 0)), off = _mm_setzero_si128(); for (u32 k = 0; k < N; k += 4) { off = _mm_or_si128(off, _mm_xor_si128(spu::load(ls, pc + k * 4), want)); want = _mm_add_epi32(want, _mm_set1_epi32(0x804)); }
+    if (!_mm_testz_si128(off, off)) return false;
+    if (op == 0x41) for (u32 k = 0; k < N; k++) spu::store(ls, at + k * 16, c.r[k]); else for (u32 k = 0; k < N; k++) c.r[k] = spu::load(ls, at + k * 16);
+    pc = spu::go(c.r[back >> 7 & 127]); return true;
+}
+struct Here : SpuUntil { u64 ends; };                                       // ends: a bit for the end of this run and of every run around it, by its address. Without the bit the chain need not be looked through. An end that is gone (kNowhere) leaves its bit, that costs time only
+static u64 end_bit(u32 pc) { return 1ull << ((pc >> 2 ^ pc >> 8 ^ pc >> 14) & 63); }
 u32 spu_run(Spu& c, u8* ls, u32 pc, u32 until) {
-    u32 bias = c.bias, depth = c.depth; c.depth = 0; SpuUntil here{ until, c.until }; c.until = &here;
+    u32 bias = c.bias, depth = c.depth; c.depth = 0; Here here{ { until, c.until }, end_bit(until) | (c.until ? ((Here*)c.until)->ends : 0) }; c.until = &here;
     // A nested run also ends where an outer one does: the callers in between see an address that is not theirs and return too
-    auto ends = [&] { for (SpuUntil* u = c.until; u; u = u->outer) if (pc == u->pc) return true; return pc == kSpuExit; };
+    auto ends = [&] { if (pc == kSpuExit) return true; if (here.ends & end_bit(pc)) for (SpuUntil* u = c.until; u; u = u->outer) if (pc == u->pc) return true; return false; };
     while (!ends()) {
         SpuFn* f = nullptr; pc &= 0x3FFFC; const SpuProgram* p = nullptr;
         for (u32 k = 0; k < c.loaded_count && !f; k++) if (pc >= c.loaded[k].lo && pc < c.loaded[k].hi && (f = spu_find(*c.loaded[k].program, c.loaded[k].bias, pc))) { c.bias = c.loaded[k].bias; c.loaded[k].used = ++c.clock; if (pc == c.loaded[k].program->entry + c.bias) p = c.loaded[k].program; }
         if (p && p->kind == 1 && spu_natives) if (SpuNative* n = spu_natives(*p); n && n(c, ls)) { pc = spu::go(c.r[0]); continue; }    // a job at its beginning, done by effects_*.cpp
+        if (!f && registers_at_once(c, ls, pc)) continue;
         if (!f) { c.interpreted++; c.interpreted_at = pc; }
         pc = f ? f(c, ls, pc) : spu_step(c, ls, pc); if (pc == kUnwind) { if (here.outer) break; pc = c.resume; continue; } if (!f && c.int_enabled) pc = spu_interrupt(c, pc, true);
     }

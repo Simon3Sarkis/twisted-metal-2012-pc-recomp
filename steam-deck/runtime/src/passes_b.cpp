@@ -2,6 +2,7 @@
 #include "places.h"
 #include "passes.h"
 #include "post_b_shaders.h"
+#include "post_look_shaders.h"
 #include <algorithm>
 #include <cmath>
 namespace tmx::rt::gpu::post {
@@ -29,7 +30,14 @@ void glow(Frame& f) {
 void glow_add(Frame& f, Pic from, Pic to, bool barrier) { run(f, CODE(add), { from }, { to }, Push(), barrier); }
 void glow_lens(Frame& f, Pic from, Pic to) { run(f, CODE(lens), { from }, { to }); }
 Push final_numbers(const Frame& f) { return Push(f.options.glow ? 1.0f : 0.0f, 0.0f, kCornerX, kCornerY); }
-void final_colours(Frame& f) { run(f, CODE(final), { TONED, GLOW0 }, { FINAL }, final_numbers(f)); stamp(f, "final colours"); }
+std::span<const std::span<const u32>> codes_look() { static const std::span<const u32> all[] = { CODE(look), code(k_post_look_comp_ONE, std::size(k_post_look_comp_ONE)), code(k_post_look_comp_LIGHT, std::size(k_post_look_comp_LIGHT)), code(k_post_look_edges_comp, std::size(k_post_look_edges_comp)), code(k_post_smooth_comp_LIGHT, std::size(k_post_smooth_comp_LIGHT)) }; return all; }
+bool looked(const Frame& f) { const vec4* l = f.block.look; return f.options.light || l[0].x != 1 || l[0].y != 1 || l[0].z != 1 || l[0].w != 1 || l[1].x != 1 || l[1].y != 1 || l[1].z != 0 || l[1].w != 0 || l[4].y != 0 || l[4].z != 0; }
+void final_colours(Frame& f) {
+    if (looked(f)) {
+        Push p = final_numbers(f); const float in = f.up && f.up->done ? 1.0f : 0.0f; memcpy(&p.v[4], &in, 4);      // 1: the smoke is in the picture already
+        if (f.options.light) { run(f, codes_look()[2], { TONED, GLOW0, before_tone(f), HAZE }, { FINAL, SHINE }, p); light_shown = SHINE; } else run(f, codes_look()[one_size() ? 1 : 0], { one_size() ? TONED4 : TONED, GLOW0 }, { FINAL }, p); stamp(f, "final colours"); return;
+    }
+    run(f, CODE(final), { TONED, GLOW0 }, { FINAL }, final_numbers(f)); stamp(f, "final colours"); }
 // The game (66BBE8) sorts the 64, leaves out a quarter at each end and moves its exposure 4 % of the way to log2(1 + 0.8 / L), L = 2^mean - 1. So these numbers hold it still: L = 0.8 / (2^exposure - 1)
 bool brightness_to_game(u8* g, u32 turn, float exposure) { return brightness_to_game(g, turn, &exposure, 1); }
 bool brightness_to_game(u8* g, u32 turn, const float* exposures, u32 views, bool use) {

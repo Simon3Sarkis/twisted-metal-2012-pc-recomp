@@ -13,9 +13,14 @@ namespace tmx::rt::gpu::upscale {
 static HMODULE library; static const DlssPart* part; static bool wished; static std::vector<std::string> names;
 static const char* suits() { return card.properties.vendorID == 0x10DE && strstr(card.properties.deviceName, "RTX") ? nullptr : "card"; }
 static bool there() { return !files_of(DLSS).empty(); }
+static const char* quality; static std::atomic<u32> said_;            // quality: what NVIDIA calls the step that is made now
+static void heard(const char* t) {
+    std::string s = t ? t : ""; while (!s.empty() && s.back() <= 32) s.pop_back(); const u32 told = preset_told(s, quality); if (told) truth = told;
+    static const bool much = getenv("TMX_DLSS_LOG") != nullptr; if (much) log("DLSS: %.300s", s.c_str()); else if (told && said_.exchange(told) != told) log("DLSS: preset %c %s", (char)(told & 255), told > 255 ? "is set by NVIDIA's app or driver, whatever is chosen here" : "makes the picture");
+}
 static const char* load(const std::wstring& d) {
     if (part) return nullptr; const std::string made = pack(DLSS)->made; library = LoadLibraryExW((d + std::wstring(made.begin(), made.end())).c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32); if (!library) { log("upscaling: the connector for DLSS cannot be loaded (Windows error %lu)", GetLastError()); return "broken"; }
-    static const DlssLent lent{ sizeof(DlssLent), dlss_lent_table, (DlssU64)__security_cookie, [](const char* t) { static u32 n; if (n++ >= 40) return; std::string s = t ? t : ""; while (!s.empty() && s.back() < 32) s.pop_back(); log("DLSS: %.300s", s.c_str()); }, [](const char* t) { log("DLSS cannot go on: %s", t ? t : "?"); std::abort(); } };
+    static const DlssLent lent{ sizeof(DlssLent), dlss_lent_table, (DlssU64)__security_cookie, heard, [](const char* t) { log("DLSS cannot go on: %s", t ? t : "?"); std::abort(); } };
     auto f = (DlssConnect)(void*)GetProcAddress(library, "dlss_connect"); part = f ? f(&lent) : nullptr; if (!part || part->size != sizeof(DlssPart) || part->version != DLSS_CONNECT) { part = nullptr; log("upscaling: the connector for DLSS does not fit this program"); return "broken"; } return nullptr;
 }
 static const char* wish(std::vector<const char*>& e, VkPhysicalDeviceFeatures2&) {
@@ -27,7 +32,7 @@ static const char* begin() {
     if (!wished) return there() ? "restart" : "files"; int can = 0, old = 0; if (const unsigned r = part->start(card.instance, card.physical, card.device, (void*)vkGetInstanceProcAddr, (void*)vkGetInstanceProcAddr(card.instance, "vkGetDeviceProcAddr"), &can, &old)) { log("upscaling: DLSS does not start (%X)", r); return "driver"; } return old ? "driver" : can ? nullptr : "card";
 }
 static void* make(const Work& w, Choice c) {
-    unsigned a = 0, b = 0, wrong = 0; void* x = part->make(card.device, w.cb, c.step, w.colour.w, w.colour.h, w.out.w, w.out.h, &a, &b, &wrong); if (a && !w.view) log("upscaling: DLSS itself would take %ux%u for this step", a, b); if (!x) log("upscaling: DLSS refuses this size (%X)", wrong); return x;
+    unsigned a = 0, b = 0, wrong = 0; truth = 0; static const char* const kNames[] = { "(DLAA)", "(Quality)", "(Balanced)", "(Perf)", "(UltraPerf)" }; quality = kNames[std::min<u32>(c.step, 4)]; const Model* l; const int n = models(DLSS, l); void* x = part->make(card.device, w.cb, c.step, c.model < (u32)n ? l[c.model].number : 0, w.colour.w, w.colour.h, w.out.w, w.out.h, &a, &b, &wrong); if (a && !w.view) log("upscaling: DLSS itself would take %ux%u for this step", a, b); if (!x) log("upscaling: DLSS refuses this size (%X)", wrong); return x;
 }
 static bool work_(void* it, const Work& w, bool forget) {
     auto of = [](const Picture& p) { return DlssPicture{ (void*)p.view, (void*)p.image, (int)p.format, p.w, p.h }; }; const DlssWork k{ w.cb, of(w.colour), of(w.depth), of(w.moves), of(w.out), w.shake.x, w.shake.y, w.ms, forget }; if (const unsigned r = part->work(it, &k)) { log("upscaling: DLSS refuses a picture (%X)", r); return false; } return true;

@@ -1,4 +1,4 @@
-Twisted Metal 1.0.2 - Steam Deck and Linux
+Twisted Metal 1.0.3 - Steam Deck and Linux
 ==========================================
 
 The PlayStation 3 game Twisted Metal (2012) as a native Linux program. It is made on your Steam Deck or Linux PC, once, from
@@ -25,12 +25,14 @@ What it needs
 - 17 GB of free space for an .iso. If your copy is a folder on the same drive, 4 GB: the files are not copied twice.
 
 Good to know
-- A new version, or the add-on that was made on a PC before: start this setup, it finds the installed game and goes on with it.
-  Saved games and settings stay.
+- A new version: in the game PC SETTINGS, SYSTEM, CHECK FOR UPDATES. It is downloaded and checked on your yes. By hand: unpack
+  the new download and start this setup, it finds the installed game and goes on with it. Also with the add-on that was made on
+  a PC before. Saved games and settings stay.
 - The game is in the folder TwistedMetal in your home folder; saved games and settings in "player" there.
 - Repair: start the setup again and press REPAIR.
 - To remove it: delete that folder, the entry in Steam, and .local/share/applications/twisted-metal.desktop.
-- It goes online only when you press DOWNLOAD. It sends nothing about you.
+- At each start the game asks this port's page on GitHub once whether there is a newer version. "Notify me of updates" in
+  PC SETTINGS, SYSTEM, turns that off. Everything else only when you press a button that says so. It sends nothing about you.
 - Never pass on the installed folder: it contains the game.
 
 Without a window:  setup/setup.sh --install --folder FOLDER [--to FOLDER] [--download] [--update-no]     more: setup/setup.sh --help

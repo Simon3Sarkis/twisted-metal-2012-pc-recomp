@@ -5,6 +5,7 @@
 #include <cctype>
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <set>
 #include <windows.h>
 using namespace tmx; using namespace tmx::rt::menus; using std::string; static int bad, all, missing;
@@ -26,6 +27,7 @@ int main() {
     { const std::set<string> stay = { "Left Windows", "Right Windows", "Esc", "%1 cannot be used: this key belongs to the window (F2 performance display, F11 full screen).", "Press any button on the controller you want to set up.  Esc: stop.", "Right arrow, or wait: there is no such button.  Esc: stop." }; int other = 0;
       for (size_t i = 0; auto t = text_of(i, ENGLISH); i++) if (!stay.count(t)) for (int l : { ENGLISH, FRENCH, SPANISH }) { speak(l); const string d = deck_words(t); other += d != tr(t); for (const char* x : { "F1", "F2", "F11", "Alt+", "Windows", "this PC", "This PC", "ce PC", "Ce PC", "este PC", "Este PC", "Esc", "\xC3\x89" "chap" }) { all++; const size_t at = d.find(x); if (at == string::npos || (strcmp(x, "Alt+") && at + strlen(x) < d.size() && isalnum((unsigned char)d[at + strlen(x)]))) continue; if ((string(x) == "Esc" || x[0] == '\xC3') && string(t).find("Esc stops it") != string::npos) continue; bad++; printf("on the Deck, \"%s\": %s\n", x, d.c_str()); } } CHECK(other >= 30);      // "Esc stops it": the Deck's build has other words for it (menu_book.cpp)
       speak(FRENCH); CHECK(deck_words("No overlay (F2 toggles it too).") == "Rien \xC3\xA0 l'\xC3\xA9" "cran."); CHECK(deck_words("Automatic (Windows)") == "Automatique (SteamOS)"); speak(SPANISH); CHECK(deck_words("Sets everything on this page back to what suits this PC.").find("para esta Deck.") != string::npos); speak(ENGLISH); CHECK(deck_words("Left Windows") == "Left Windows" && deck_words("EXIT GAME") == "EXIT GAME" && deck_words("Through this PC's sound output.") == "Through this Deck's sound output."); }
+    { std::map<string, string> had; for (size_t i = 0; auto t = text_of(i, ENGLISH); i++) { const string w = string(text_of(i, FRENCH)) + " / " + text_of(i, SPANISH); auto [at, fresh] = had.emplace(t, w); all++; if (!fresh && at->second != w) { bad++; printf("twice in the list, and only the first counts: %s: %s, and %s\n", t, at->second.c_str(), w.c_str()); } } }
     speak(ENGLISH); CHECK(tr("EXIT GAME") == "EXIT GAME"); CHECK(tr("On (original)") == "On (original)"); speak(FRENCH); CHECK(tr("On (original)") == "Oui (d'origine)"); CHECK(tr("1920 x 1080  (your display)") == "1920 x 1080  (votre \xC3\xA9" "cran)"); CHECK(tr("Something new") == "Something new"); CHECK(tr_keys("Left Shift, W, Numpad 5, Key 254") == "Maj gauche, W, Pav\xC3\xA9 5, Touche 254"); speak(SPANISH); CHECK(tr_keys("Up arrow") == "Flecha arriba"); CHECK(upper(tr("YES")) == "S\xC3\x8D");
     CHECK(upper("\xC3\xA9t\xC3\xA9 \xC5\x93 \xC3\xB7 \xC2\xAB""a\xC2\xBB \xC3\xB1") == "\xC3\x89T\xC3\x89 \xC5\x92 \xC3\xB7 \xC2\xAB""A\xC2\xBB \xC3\x91"); CHECK(letters("\xC3\xA9t\xC3\xA9") == 3); CHECK(filled("%1 or %2, 100%, %1", "%2", "b") == "%2 or b, 100%, %2");
     // which language: what the player chose, else that of Windows if the game has it

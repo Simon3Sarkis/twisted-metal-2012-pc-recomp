@@ -30,6 +30,7 @@ static const char* good_for(up::Maker m, const char* step) {
 static bool on() { return up::now().maker != up::OFF; }
 void upscale_rows() {
     pc::grey("upscaling_quality", [] { return on() ? string() : string("Only while \"Upscaling\" is on."); });
+    pc::hide("dlss_preset", [] { return pc::value("upscaling") != "dlss"; }); pc::grey("dlss_preset", [] { return up::now().maker == up::DLSS ? string() : reason(up::DLSS); });
     for (const char* k : { "supersampling", "antialiasing" }) pc::grey(k, [] { return on() ? string("Upscaling does this now.") : string(); });
     // A maker that is not in this build (the public source has no NVIDIA and no Intel headers) is no choice at all; one that this PC cannot use stays, with the reason
     pc::dress("upscaling", [](pc::Row& r) {
@@ -37,7 +38,7 @@ void upscale_rows() {
         r.index = r.original = 0; for (int i = 0; i < (int)r.choices.size(); i++) { auto& c = r.choices[(size_t)i]; c.unavailable = reason(maker_of(c.value)); if (c.value == chosen) r.index = i; if (c.value == first) r.original = i; } });
     // "Quality (1706 x 960)": in brackets, because a name too long for its place loses what is in them (brief() in menu_book.h). The maker's own name, and what the scene is drawn at then. Steps that this maker does not have are not in the row
     pc::dress("upscaling_quality", [](pc::Row& r) {
-        up::Maker m = maker_of(pc::value("upscaling")); if (m == up::OFF || !up::can(m)) m = up::now().maker == up::OFF ? up::FSR3 : up::now().maker; const up::Step* l; const int n = up::steps(m, l); gpu::u32 w = 0, h = 0; gpu::size_whole(w, h); const string chosen = r.index >= 0 && r.index < (int)r.choices.size() ? r.choices[(size_t)r.index].value : "quality"; std::vector<pc::Choice> v; r.index = r.original = -1;
+        up::Maker m = maker_of(pc::value("upscaling")); if (m == up::OFF || !up::can(m)) m = up::now().maker == up::OFF ? up::FSR3 : up::now().maker; const up::Step* l; const int n = up::steps(m, l); gpu::u32 w = 0, h = 0; if (pc::value("upscaling") != "off") gpu::size_whole(w, h);      /* while it is off nothing is drawn smaller, and a size here would only confuse */ const string chosen = r.index >= 0 && r.index < (int)r.choices.size() ? r.choices[(size_t)r.index].value : "quality"; std::vector<pc::Choice> v; r.index = r.original = -1;
         for (int i = 0; i < n; i++) { gpu::u32 a, b; up::render_size({ m, (gpu::u32)i }, w, h, a, b); v.push_back({ tr(l[i].name) + (w ? " (" + std::to_string(a) + " x " + std::to_string(b) + ")" : string()), l[i].word, good_for(m, l[i].word), "" }); if (chosen == l[i].word) r.index = i; if (!strcmp(l[i].word, "quality")) r.original = i; }
         if (r.index < 0) r.index = r.original; r.choices = v; });
 }
@@ -90,8 +91,8 @@ static string ok(const string& id) {                                   // see Ou
     else if (id.starts_with("up.away")) { if (up::take_away(m) && pc::value("upscaling") == kWords[m]) pc::keep("upscaling", "off"); } return "";      // what is chosen but no longer there would only come back as a surprise with the next download
 }
 void upscale_into(Outside& o) {
-    upscale_rows(); auto was = o.now; o.now = [was](const string& key) { if (key == "upscaling" || key == "upscaling_quality") return runs(); return was ? was(key) : string(); };
-    o.more_after = [](const string& key) { std::vector<MoreLine> v; bool any = false; for (up::Maker m : kFetched) any |= !absent(m); if (key != "upscaling_quality" || !any) return v; const up::Fetching f = up::fetching(); v.push_back({ "up:", "UPSCALING DOWNLOADS", busy(f) ? percent(f) : "", false, tr("DLSS, FSR 4 and XeSS are not in this program. Each can be downloaded from its maker here, and removed again.") }); return v; };
+    upscale_rows(); auto was = o.now; o.now = [was](const string& key) { if (key == "upscaling" || key == "upscaling_quality") return runs(); if (key == "dlss_preset") { const up::Truth t = up::model_now(); const string m(1, t.model); return t.forced ? filled(tr("NVIDIA's app has set preset %1 (DLSS Override): this line does nothing until you change it there."), m) : t.model ? filled(tr("Now: preset %1."), m) : string(); } return was ? was(key) : string(); };
+    o.more_after = [](const string& key) { std::vector<MoreLine> v; bool any = false; for (up::Maker m : kFetched) any |= !absent(m); if (key != (pc::value("upscaling") == "dlss" ? "dlss_preset" : "upscaling_quality") || !any) return v; const up::Fetching f = up::fetching(); v.push_back({ "up:", "UPSCALING DOWNLOADS", busy(f) ? percent(f) : "", false, tr("DLSS, FSR 4 and XeSS are not in this program. Each can be downloaded from its maker here, and removed again.") }); return v; };
     auto more = o.more; o.more = [more](const string& id, bool match) { return id.starts_with("up:") ? page(id) : more ? more(id, match) : More{}; }; auto more_ok = o.more_ok; o.more_ok = [more_ok](const string& id) { return id.starts_with("up") ? ok(id) : more_ok ? more_ok(id) : string(); };
     auto news = o.more_news; o.more_news = [news] { const up::Fetching f = up::fetching(); return (news ? news() : 0u) * 100003u + (unsigned)f.state * 1009u + (unsigned)f.maker * 131u + (unsigned)(f.all ? f.done * 100 / f.all : 0); };
 }

@@ -1,4 +1,5 @@
 #include "overlay.h"
+#include "panel.h"
 #include "style.h"
 #include "world.h"
 #include "../src/pointer.h"
@@ -15,7 +16,7 @@ static double clock_now() { return std::chrono::duration<double>(std::chrono::st
 struct Numbers : World {
     std::string title = resource(ID_FONT_TITLE); std::unique_ptr<rex::ui::PerfOverlay> numbers;
     Numbers() { rex::ui::perf_overlay::SetTheme(make_perf_theme()); rex::ui::perf_overlay::SetFontCallback([t = title](rex::ui::perf_overlay::Font& o) { o.name = "Anton"; o.ttf.assign(t.begin(), t.end()); return !t.empty(); }); }
-    ~Numbers() { numbers.reset(); }
+    ~Numbers() { numbers.reset(); panel_let_go(); }
 };
 struct Finished { Picture px; Box at; u64 number = 0; bool any = false; };
 static struct Running {
@@ -28,16 +29,16 @@ static void publish(Running& r, Numbers& w, const Box& b, u64& number) {
     static thread_local Finished back; back.any = !b.empty(); back.at = b; back.number = ++number; if (back.any) { int bw = b.x1 - b.x0, bh = b.y1 - b.y0; if (back.px.width != bw || back.px.height != bh + 1) back.px = Picture(bw, bh + 1); std::fill(back.px.row(0), back.px.row(0) + bw, 0u); for (int y = 0; y < bh; y++) memcpy(back.px.row(y + 1), w.pic.row(b.y0 + y) + b.x0, (size_t)bw * 4); } std::lock_guard l(r.swap); std::swap(back, r.ready); r.fresh = true;
 }
 static void work(Running& r) {
-    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL); std::unique_ptr<Numbers> w; u64 number = 0; u32 lw = 0, lh = 0; int last_numbers = 0; LARGE_INTEGER f; QueryPerformanceFrequency(&f); std::vector<std::pair<s64, u64>> rate; u64 drawn_for = 0; double next = 0, hz = 60; rex::ui::FrameStats stats;
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL); std::unique_ptr<Numbers> w; u64 number = 0; u32 lw = 0, lh = 0; int last_numbers = 0; LARGE_INTEGER f; QueryPerformanceFrequency(&f); std::vector<std::pair<s64, u64>> rate; u64 drawn_for = 0; double next = 0, hz = 60; rex::ui::FrameStats stats; unsigned drawn_panel = panel_news(); bool had = false; panel_wake = [] { if (run) { { std::lock_guard l(run->m); } run->wake.notify_one(); } };
     for (std::unique_lock l(r.m);;) {
-        int n = numbers; auto due = [&] { return r.stop || width != lw || height != lh || numbers != n; }; if (n) r.wake.wait_for(l, std::chrono::milliseconds(n == 2 ? 33 : 250), due); else r.wake.wait(l, [&] { return r.stop || (width && (numbers != n || n != last_numbers)); });
-        if (r.stop) return; n = numbers; bool draw_it = width != lw || height != lh || n != last_numbers;
+        int n = numbers; auto due = [&] { return r.stop || width != lw || height != lh || numbers != n || panel_news() != drawn_panel; }; if (n) r.wake.wait_for(l, std::chrono::milliseconds(n == 2 ? 33 : 250), due); else r.wake.wait(l, [&] { return r.stop || (width && (numbers != n || n != last_numbers || panel_news() != drawn_panel || (had && (width != lw || height != lh)))); });
+        if (r.stop) return; n = numbers; const unsigned news = panel_news(); bool draw_it = width != lw || height != lh || n != last_numbers || news != drawn_panel;
         if (n) {                                                      // the frame rate: pictures in the last second
             u64 have = shown; s64 at = shown_at; if (rate.empty() || rate.back().second != have) rate.push_back({ at, have }); while (rate.size() > 2 && rate.back().first - rate[1].first > f.QuadPart) rate.erase(rate.begin()); double span = rate.size() > 1 ? (double)(rate.back().first - rate.front().first) / f.QuadPart : 0; stats.frame_count = have; stats.fps = span > 0 && ticks() - at < 2 * f.QuadPart ? (rate.back().second - rate.front().second) / span : 0;
             stats.frame_time_ms = stats.fps > 0 ? 1000 / stats.fps : 0; if (r.host.refresh && (have & 63) == 0) hz = r.host.refresh(); stats.refresh_hz = hz; if (n == 2 && have != drawn_for) draw_it = true; else if (n == 1) if (double t = clock_now(); t >= next) { next = t + 0.25; draw_it = true; }
         }
-        if (!draw_it || !width || !height) continue; lw = width; lh = height; last_numbers = n; drawn_for = shown; l.unlock();
-        if (!n) { if (w) { publish(r, *w, {}, number); w->numbers.reset(); } } else { if (!w) w = std::make_unique<Numbers>(); if (!w->numbers) w->numbers = std::make_unique<rex::ui::PerfOverlay>(); w->begin((int)lw, (int)lh); w->numbers->Draw(ImGui::GetForegroundDrawList(), stats, &w->drawer, w->strong, (float)lw, (float)lh, n == 2); publish(r, *w, w->finish(), number); } l.lock();
+        if (!draw_it || !width || !height) continue; lw = width; lh = height; last_numbers = n; drawn_for = shown; drawn_panel = news; const bool side = had = panel_there(); l.unlock();
+        if (!n && !side) { if (w) { publish(r, *w, {}, number); w->numbers.reset(); } } else { if (!w) w = std::make_unique<Numbers>(); if (n && !w->numbers) w->numbers = std::make_unique<rex::ui::PerfOverlay>(); w->begin((int)lw, (int)lh); if (side) panel_draw(*w, (float)lw, (float)lh); if (n) w->numbers->Draw(ImGui::GetForegroundDrawList(), stats, &w->drawer, w->strong, (float)lw, (float)lh, n == 2); publish(r, *w, w->finish(), number); } l.lock();
     }
 }
 void start(Host h) { if (run) return; auto* r = new Running; r->host = std::move(h); run = r; r->thread = std::thread([r] { work(*r); }); }

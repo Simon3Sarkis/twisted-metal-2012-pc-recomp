@@ -67,10 +67,13 @@ class Mutex:
     def __init__(s, name): k.CreateMutexW.restype = ctypes.c_void_p; s.h = k.CreateMutexW(None, False, name); assert ctypes.get_last_error() != 183, 'somebody holds it'
     def free(s): k.CloseHandle(ctypes.c_void_p(s.h))
 
+HIDDEN = { 'dlss_preset': ('fps = 60\n', 'fps = 60\nupscaling = dlss\n') }      # rows that are only there while another setting has a certain value (pc::hide): what turns OWN into a file with which they are shown
 def table():                                                          # every setting that there is, with its value; the list comes from the game's program
     if not game: print('  left out: --list'); return
     f = W / 'options.json'; subprocess.run([game, '--hidden', '--list-options', str(f)], timeout=60); every = json.loads(f.read_text('utf8')); d = Data(); _, t = go(d, 'rows'); r = rows(t); choices = [l.split('\t') for l in t.splitlines() if l.startswith('choice\t')]
-    right(len(every) > 60 and {x['key'] for x in every} == set(r), f'all {len(every)} settings are shown, {len(r)}: missing {[x["key"] for x in every if x["key"] not in r]}')
+    always = {x['key'] for x in every} - set(HIDDEN); right(len(every) > 60 and set(r) == always, f'all {len(always)} settings are shown, {len(r)}: missing {sorted(always - set(r))}, too many {sorted(set(r) - always)}')
+    for key, (old, new) in HIDDEN.items():                            # and these with the setting that they belong to: nothing else may go or come for it
+        e = Data(OWN.replace(old, new, 1)); _, t = go(e, 'rows'); q = rows(t); right(new in e.text() and set(q) == always | {key}, f'{key} is shown when it is of use: missing {sorted((always | {key}) - set(q))}, too many {sorted(set(q) - always - {key})}'); r |= {k: v for k, v in q.items() if k == key}; choices += [c for l in t.splitlines() if l.startswith('choice\t') for c in [l.split('\t')] if c[1] == key]
     wrong = []
     for x in every:
         v = d.value(x['part'], x['name']) or x['otherwise']
@@ -78,7 +81,7 @@ def table():                                                          # every se
         have = {c[2] for c in choices if c[1] == x['key']}; lack = {c['value'] for c in x['values']} - have
         if not x['is_key'] and x['key'] not in ('window_size', 'upscaling_quality') and lack: wrong.append((x['key'], 'without', lack))
         if x['key'] not in r or not r[x['key']][3] or (not x['is_key'] and not r[x['key']][5]): wrong.append((x['key'], 'without a name or a value'))
-    right(not wrong, f'with the values of the file and all choices {wrong}'); right([p for p in dict.fromkeys(x[1] for x in r.values())] == ['Display', 'Graphics', 'Effects', 'Performance', 'Audio', 'Controls', 'Keys', 'Buttons'], 'on their pages'); right(d.text() == OWN, 'showing writes nothing')
+    right(not wrong, f'with the values of the file and all choices {wrong}'); right([p for p in dict.fromkeys(x[1] for x in r.values())] == ['Display', 'Graphics', 'Effects', 'Colour', 'Performance', 'Audio', 'Controls', 'Keys', 'Buttons'], 'on their pages'); right(d.text() == OWN, 'showing writes nothing')
     right(any(c[1] == 'sound_device' and c[2] != 'auto' for c in choices) or not has_sound(), 'the sound outputs of this PC are in the list'); right(r['pad_cross'][6] and not r['vsync'][6], 'the buttons of the controller are grey with the place where they are changed')
 def has_sound(): return ctypes.windll.winmm.waveOutGetNumDevs() > 0
 def save():
@@ -98,7 +101,7 @@ def defaults():
         if l.startswith('['): now = l.strip('[]')
         elif '=' in l and d.value(now, l.split('=')[0].strip()) not in (l.split('=', 1)[1].strip(), None): wrong.append((now, l, d.value(now, l.split('=')[0].strip())))
     right(not wrong and d.value('keys', 'forward') == 'W' and d.value('buttons', 'cross') == 'Pad bottom', f'saved, it is what a first start would choose {wrong}'); right('entry = stays' in d.text() and 'somebody = else' in d.text() and '; my own words' in d.text() and d.rest() == d.others, 'saved games, upscalers, taught controllers and foreign lines stay')
-    d = Data(keys); go(d, 'page 4; prompt 2; press save'); right((d.value('sound', 'night_mode'), d.value('controls', 'vibration'), d.value('keys', 'forward')) == ('0', '75', 'U'), 'the default of one page is that of this page only')
+    d = Data(keys); go(d, 'page 5; prompt 2; press save'); right((d.value('sound', 'night_mode'), d.value('controls', 'vibration'), d.value('keys', 'forward')) == ('0', '75', 'U'), 'the default of one page is that of this page only')
 def close():
     d = Data(); c, t = go(d, 'close'); right(c == 0 and 'window closed' in t, 'without a change it closes at once'); d = Data(); _, t = go(d, 'row vsync value; close; say; key Esc; say'); s = said(t); right(s[0]['box'] == 'save' and s[1]['box'] == 'none' and s[1]['unsaved'] == '1' and 'window open' in t and d.text() == OWN, 'with one it asks; Esc: neither, it stays open')
     d = Data(); _, t = go(d, 'row vsync value; press close; answer 1'); right('window closed' in t and d.text() == OWN, 'No: closed, nothing written'); d = Data(); _, t = go(d, 'row vsync value; press close; answer 0'); right('window closed' in t and d.value('picture', 'vsync') == '0', 'Yes: written, closed'); d = Data(); _, t = go(d, 'row vsync value; key Esc; say; key Esc; say'); s = said(t); right(s[0]['inside'] == '0' and s[0]['box'] == 'none' and s[0]['unsaved'] == '1' and s[1]['box'] == 'save', 'Esc leaves the page without a question and asks at the end')

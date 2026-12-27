@@ -1,6 +1,6 @@
 """The tests of PC SETTINGS that need no game running:  python tests/menus/run.py [--mutants] [--out FOLDER] [--sdl FOLDER]
 menu_book_test: pages, questions, keys, defaults, with the real table of settings (twice: `options` plants its mistakes in that table). menu_movie_test: the changed movie from the player's own copy (game/, only read), all languages that are there.
-menu_texts_test: the French and Spanish words, with the real table of settings. menu_keys_test: keys and mouse in menus whoever drives with them, with the real input layer and pretended controllers (--sdl: the folder with include/ and SDL3-static.lib).
+menu_calibration_test: the window of HDR's calibration, how it goes away and comes back. menu_texts_test: the French and Spanish words, with the real table of settings. menu_keys_test: keys and mouse in menus whoever drives with them, with the real input layer and pretended controllers (--sdl: the folder with include/ and SDL3-static.lib).
 --mutants: plants a mistake at a time in a copy of the source; each must be found. Takes about half a minute."""
 import os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -25,6 +25,7 @@ def run(kind, exe):                                                   # (ok, wha
         except subprocess.TimeoutExpired: return 99, 'does not end'
     q = [one([str(f)]) for f in MOVIES] if kind == 'movie' else [one([str(exe.parent)])]; return all(not c for c, _ in q), '\n'.join(f'{s.strip()} (exit {c})' for c, s in q)
 MUTANTS = {'book': [                                                  # what is in menu_book.cpp, what it becomes
+    ('if (r.page == "Colour") return "COLOUR";', ''), ('away_is(seen.away ? p.page : string());', ''), ('return d == Did::WENT_BACK ? back() : d; }', 'return d; }'), ('v.away = x.away;', ''), ('if (page == away_now) return;', ''), ('void Book::let_go() { away_is({});', 'void Book::let_go() {'),
     ('if (r.page == "Audio") return "SOUND";', ''), ('if (r.key == "overlay" ||', 'if (r.key == "overlay") return ""; if ('), ('until = now + SECONDS', 'until = now + 99'),
     ('if (!yes) for (auto& [k, v] : before) pc::keep(k, v); before.clear(); if (!out.check_file', 'before.clear(); if (!out.check_file'), ('if (!any) { remove(out.check_file.c_str()); return; }', ''), ('return top == 100 ? now : -1;', 'return now;'),
     ('w == EXIT || w == ALL_DEFAULTS || w == SURE || (w == RESTARTS && match) ? 1 : 0', '0'), ('if (match || k != RESTART) return go(SURE);', ''), ('return !yes ? back() :', 'return'), ('Did Book::begin(Kind k) { asked = k;', 'Did Book::begin(Kind k) {'),
@@ -49,9 +50,13 @@ MUTANTS = {'book': [                                                  # what is 
  'keys': [                                                            # input.cpp: where the keys go
     ('if (!host.menu) return { k, true };', 'return { k, true };'), ('return host.menu && (!p || (int)p == keys_lead);', 'return false;'), ('r = { lead, false };', 'r = { lead, true };'), ('if (k < 0 || (m && !(m >> k & 1)))', 'if (k < 0)'), ('go.all || x == T_PAUSE', 'go.all'), ('if (keyboard && go.all && (keys.dx', 'if (keyboard && (keys.dx'), ('host.menu && p < 0 && lost[keys_lead]', 'false'), ('host.menu && p < 0 && lost[keys_lead]', 'host.menu && lost[keys_lead]'),
     ('if (!stands_in(p)) if (!keys_at(p))', 'if (!keys_at(p))'), ('menu != keys_menu || (int)port != keys_were', 'false'), ('keys.down[code] = keys.spent[code] = true; return; }', 'return; }'), ('if (gone) { lost[p] = true;', 'if (false) { lost[p] = true;'), ('if (!gone && !keys_at((uint32_t)p)) return;', 'if (!keys_at((uint32_t)p)) return;'), ('d == -1 && keys_port() >= 0', 'd == -1 && config.keyboard_port >= 0')]}
+MUTANTS['calibration'] = [                                            # menu_calibration.cpp
+    ('+ ")"; return tr(v); }', '+ ")"; return v; }'),
+    ('if (open && GetTickCount64() - seen > kGone) turn(false);', ''), ('seen = GetTickCount64(); if (wanted && !covered) turn(true);', 'if (wanted && !covered) turn(true);'), ('seen = GetTickCount64(); if (wanted && !covered) turn(true);', 'seen = GetTickCount64();'), ('if (wanted && !covered) turn(true);', 'if (!covered) turn(true);'), ('if (wanted && !covered) turn(true);', 'if (wanted) turn(true);'),
+    ('covered = on; if (on) turn(false);', 'covered = on;'), ('turn(on && !covered); }', 'turn(on); }'), ('&& pc::unsaved("hdr") &&', '&&'), ('pc::set_value("hdr", "0"); }', '}'), ('!hdr::why_not().empty() && ', ''), ('hdr::pattern = 0; hdr::bare = false; return;', 'hdr::pattern = 0; return;'), ('if (!open) { held = false; return false; }', '')]
 MUTANTS['spots'] = [                                                  # menu_spots.h, seen by menu_movie_test
     ('if (w[i] == "false") s.box.there = false;', 'if (false) s.box.there = false;'), ('float d = std::abs(y - (p.box.top + p.box.bottom) / 2) * 4', 'float d = (float)i * 0'), ('std::abs(x - p.back) < 26 ? -1', 'std::abs(x - p.back) < 5 ? -1'), ('(p.bar_left + p.bar_right) / 2 ? -1 : 1', '(p.bar_left + p.bar_right) / 2 ? 1 : -1'), ('s.box.right = std::min(s.box.right, s.box.left + 60 + letters * 14);', ''), ('(!sign || k.box.left > sign->box.left)', '!sign'), ('picture == 1 ? Does::CHOOSE : picture == 2', 'picture == 2 ? Does::CHOOSE : picture == 1'), ('|| letters < 1)', ')'), ('w.size() > 4 && w[4] == "true"', 'w.size() > 4'), ('const bool l = middle(7, s.back), o = middle(11, s.on);', 'const bool l = middle(7, s.back) || true, o = middle(11, s.on);')]
-SOURCE = {'book': R / 'menu_book.cpp', 'options': L / 'src/options.cpp', 'movie': R / 'menu_movie.cpp', 'spots': R / 'menu_spots.h', 'texts': R / 'menu_texts.cpp', 'keys': R / 'input.cpp'}
+SOURCE = {'calibration': R / 'menu_calibration.cpp', 'book': R / 'menu_book.cpp', 'options': L / 'src/options.cpp', 'movie': R / 'menu_movie.cpp', 'spots': R / 'menu_spots.h', 'texts': R / 'menu_texts.cpp', 'keys': R / 'input.cpp'}
 def mutant(kind, k, old, new, shared):
     t = SOURCE[kind].read_text(encoding='utf8')
     if t.count(old) != 1: return f'{kind} {k}: its place is there {t.count(old)} times: {old[:60]}'
@@ -61,7 +66,7 @@ def mutant(kind, k, old, new, shared):
         try: exe = folder / 'movie.exe'; link(exe, [cc(folder, T / 'menu_movie_test.cpp', [folder]), O / 'shared/menu_movie.obj', O / 'shared/button_pictures.obj'])
         except RuntimeError as x: return f'{kind} {k} does not compile: {old[:70]}\n{str(x)[:300]}'
         ok, said = run('movie', exe); return f'{kind} {k} NOT FOUND: {old[:70]}' if ok else ''
-    src = folder / f'{SOURCE[kind].stem}_x.cpp'; src.write_text(t.replace(old, new).replace('"../../launcher/src/pc_settings.h"', f'"{(L / "src/pc_settings.h").as_posix()}"'), encoding='utf8')
+    src = folder / f'{SOURCE[kind].stem}_x.cpp'; src.write_text(t.replace(old, new).replace('"../../launcher/', f'"{L.as_posix()}/'), encoding='utf8')
     try: exe = build(kind, src, folder, shared)
     except RuntimeError as x: return f'{kind} {k} does not compile: {old[:70]}\n{str(x)[:300]}'
     ok, said = run(kind, exe); return f'{kind} {k} NOT FOUND: {old[:70]}  ->  {new[:40]}' if ok else ''
@@ -69,7 +74,7 @@ if __name__ == '__main__':
     if '--only' in a: only = a[a.index('--only') + 1].split(','); [MUTANTS.pop(k) for k in list(MUTANTS) if k not in only]; [SOURCE.pop(k) for k in list(SOURCE) if k not in only and not (k == 'movie' and 'spots' in only)]      # --only movie,spots
     base = O / 'shared'; base.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(int(os.environ.get('TMX_JOBS', '6'))) as pool:
-        f = {k: [pool.submit(cc, base, x) for x in v] for k, v in {'book': [T / 'menu_book_test.cpp', R / 'menu_texts.cpp', L / 'src/pc_settings.cpp', L / 'src/options.cpp'], 'options': [T / 'menu_book_test.cpp', R / 'menu_texts.cpp', L / 'src/pc_settings.cpp', R / 'menu_book.cpp'], 'movie': [T / 'menu_movie_test.cpp', R / 'button_pictures.cpp'], 'spots': [R / 'menu_movie.cpp'], 'texts': [T / 'menu_texts_test.cpp', L / 'src/pc_settings.cpp', L / 'src/options.cpp'], 'keys': [T / 'menu_keys_test.cpp', R / 'input_options.cpp', R / 'input_devices.cpp', R / 'input_haptics.cpp']}.items()}; shared = {k: [x.result() for x in v] for k, v in f.items()}; bad = 0
+        f = {k: [pool.submit(cc, base, x) for x in v] for k, v in {'calibration': [T / 'menu_calibration_test.cpp', R / 'menu_book.cpp', R / 'menu_texts.cpp', R / 'hdr.cpp', L / 'src/pc_settings.cpp', L / 'src/options.cpp'], 'book': [T / 'menu_book_test.cpp', R / 'menu_texts.cpp', L / 'src/pc_settings.cpp', L / 'src/options.cpp'], 'options': [T / 'menu_book_test.cpp', R / 'menu_texts.cpp', L / 'src/pc_settings.cpp', R / 'menu_book.cpp'], 'movie': [T / 'menu_movie_test.cpp', R / 'button_pictures.cpp'], 'spots': [R / 'menu_movie.cpp'], 'texts': [T / 'menu_texts_test.cpp', L / 'src/pc_settings.cpp', L / 'src/options.cpp'], 'keys': [T / 'menu_keys_test.cpp', R / 'input_options.cpp', R / 'input_devices.cpp', R / 'input_haptics.cpp']}.items()}; shared = {k: [x.result() for x in v] for k, v in f.items()}; bad = 0
         for kind in [k for k in SOURCE if k != 'spots']:
             ok, said = run(kind, build(kind, SOURCE[kind], O / kind, shared)); bad += not ok; print(f'{"PASS" if ok else "FAIL"} menu_{kind}_test\n{said}')
         if not MOVIES: bad += 1; print('FAIL: no ui*.gfx was found, the movie was not tested')

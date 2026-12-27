@@ -214,6 +214,7 @@ class Install:
             (where, name), a, b, to, sha, kind = x; out = self.work / to; self.tell(i / len(E))
             if out.is_file() and hashlib.sha1(out.read_bytes()).hexdigest() == sha: continue
             if old: data = (self.to / 'data' / to).read_bytes()
+            elif kind == 'data': data = self.source(where, name)       # a file of the system software that is not encrypted (the console's MP3 decoder)
             else: data = self.rp.decrypt(self.source(where, name), a, b)
             if kind == 'library':
                 k, data = ps3.library(data, sha)

@@ -29,6 +29,9 @@ static bool same_at(const string& s, size_t at, const string& w, bool path) { if
 void Cleaner::word(const string& name) {
     static const char* const common[] = { "user", "users", "admin", "administrator", "owner", "guest", "player", "gamer", "gaming", "default", "public", "desktop", "laptop", "windows", "microsoft", "home", "work", "workgroup", "local", "the", "and", "none", "unknown", "com", "net", "org", "game", "games" };      // say nothing about anybody, and would tear holes into every line
     auto one = [&](const string& w, size_t least) { string l; for (char c : w) l += small_(c); if (w.size() < least || std::any_of(std::begin(common), std::end(common), [&](auto c) { return l == c; }) || l.find_first_not_of("0123456789") == l.npos || std::find(words.begin(), words.end(), w) != words.end()) return; words.push_back(w); };
+#ifdef _WIN32
+    for (DWORD how : { LCMAP_UPPERCASE, LCMAP_LOWERCASE }) if (std::wstring w = widen(name), x(w.size(), 0); !w.empty() && std::any_of(name.begin(), name.end(), [](char k) { return k & 0x80; }) && LCMapStringEx(LOCALE_NAME_INVARIANT, how, w.data(), (int)w.size(), x.data(), (int)x.size(), nullptr, nullptr, 0)) if (string y = narrow(x); y != name && std::find(words.begin(), words.end(), y) == words.end()) { words.push_back(y); string q; for (char k : y + " ") if (letter(k)) q += k; else { if (q.size() < y.size() && q.size() >= 3) words.push_back(q); q.clear(); } }      // comparing knows large and small letters of A to Z only
+#endif
     one(name, 2); string part; for (char c : name + " ") if (letter(c)) part += c; else { if (part.size() < name.size()) one(part, 3); part.clear(); } std::stable_sort(words.begin(), words.end(), [](auto& a, auto& b) { return a.size() > b.size(); });
 }
 void Cleaner::place(const fs::path& p, const string& instead) { if (p.empty()) return; string s = narrow(p.wstring()); while (s.size() > 3 && (s.back() == '/' || s.back() == '\\')) s.pop_back(); if (s.size() < 4) return; places.push_back({ s, instead }); std::stable_sort(places.begin(), places.end(), [](auto& a, auto& b) { return a.first.size() > b.first.size(); }); }
@@ -96,9 +99,17 @@ string speed_words() {
 }
 // ---- the parts
 static string cut(const string& t) { constexpr size_t head = 300000, tail = 2000000; if (t.size() <= head + tail) return t; size_t a = t.rfind('\n', head), b = t.find('\n', t.size() - tail); if (a == t.npos || b == t.npos) a = head, b = t.size() - tail; return t.substr(0, a) + "\n... (" + size_of(b - a) + " left out here) ...\n" + t.substr(b + 1); }
-std::vector<ReportPart> report_parts(const fs::path& data, const fs::path& program, const std::vector<std::pair<string, string>>& more, const Cleaner* own) {
-    Cleaner c; if (own) c = *own; else know_this_pc(c); string setup; Ini i; read_file((data / "user/setup.ini").wstring(), setup); i.parse(setup); c.place(data, "<game>"); if (!program.empty() && program != data) c.place(program, "<program>");
+static Cleaner cleaner_for(const fs::path& data, const fs::path& program, const Cleaner* own, Ini& i) {
+    Cleaner c; if (own) c = *own; else know_this_pc(c); string setup; read_file((data / "user/setup.ini").wstring(), setup); i.parse(setup); c.place(data, "<game>"); if (!program.empty() && program != data) c.place(program, "<program>");
     static const struct { const char *name, *instead; } kPlaces[] = { { "disc", "<disc>" }, { "update", "<update>" }, { "decrypt", "<RPCS3>" }, { "rpcs3_from", "<your RPCS3>" }, { "disc_from", "<your copy of the disc>" }, { "update_from", "<your copy of the update>" } }; for (auto& p : kPlaces) if (string v; i.find("setup", p.name, v) && !v.empty()) if (fs::path x = fs::u8path(v); x.is_absolute()) c.place(x, p.instead);
+    return c;
+}
+string clean_line(const string& line, const fs::path& data, const fs::path& program, const Cleaner* own) { Ini i; return cleaner_for(data, program, own, i).clean(line); }
+string text_for_launcher(const string& how, const fs::path& data, const fs::path& program, const Cleaner* own) {
+    Ini i; string t = cleaner_for(data, program, own, i).clean(how) + "\r\n"; for (auto& p : report_parts(data, program, {}, own)) if (p.file == "about.txt" || p.file == "log.txt" || p.file == "setup.txt") { string x = p.text; if (x.size() > 200000) x = x.substr(0, 20000) + "\n[...]\n" + x.substr(x.size() - 180000); t += "\r\n===== " + p.file + "\r\n" + x; } return t;
+}
+std::vector<ReportPart> report_parts(const fs::path& data, const fs::path& program, const std::vector<std::pair<string, string>>& more, const Cleaner* own) {
+    Ini i; const Cleaner c = cleaner_for(data, program, own, i);
     static const struct { const char *from, *file, *what; } kFiles[] = { { "build/run/log.txt", "log.txt", "Log of the game" }, { "build/run/log_before.txt", "log_before.txt", "Log of the time before" }, { "build/run/log_card_lost.txt", "log_card_lost.txt", "Log of a lost graphics card" }, { "logs/setup.txt", "setup.txt", "Log of the setup" }, { "logs/setup_before.txt", "setup_before.txt", "Log of an earlier setup" }, { "user/settings.ini", "settings.ini", "Your settings" }, { "user/setup.ini", "setup.ini", "What the setup remembers" } };
 #ifndef _WIN32
     const auto here = files_here(data);
@@ -107,6 +118,9 @@ std::vector<ReportPart> report_parts(const fs::path& data, const fs::path& progr
 #endif
     std::vector<ReportPart> v; string port, t; for (auto& f : here) { if (!read_file((data / f.from).wstring(), t) || t.empty()) continue; if (port.empty()) if (size_t a = t.find("Twisted Metal, PC port "); a != t.npos) port = t.substr(a + 23, t.find_first_of("\r\n", a) - a - 23);
         if (string(f.file) == "settings.ini") { Ini s; s.parse(t); if (string d; s.find("sound", "device", d) && d != "auto") s.set("sound", "device", "another one than the system's choice"); t = s.text(); } v.push_back({ f.file, f.what, c.clean(cut(t)) }); }
+    // the tape (runtime/src/tape.cpp): what the game got from the controllers, to do the same again. It holds numbers and names of the game's own files, nothing that somebody has typed
+    static const struct { const char *file, *what; } kTapes[] = { { "tape.txt", "The buttons and the mouse, as the game got them" }, { "tape_part.txt", "The same, the piece before" }, { "tape_before.txt", "The same, of the start before" } };
+    for (auto& x : kTapes) if (read_file((data / "build/run" / x.file).wstring(), t) && t.starts_with("tape 1 ")) v.push_back({ x.file, x.what, t });
     auto all = more; if (!port.empty()) all.insert(all.begin(), { "version of the port", port }); if (string g; i.find("setup", "version", g)) all.push_back({ "version of the game", g }); v.insert(v.begin(), { { "about.txt", "This PC and the versions", c.clean(about(all)) }, { "speed.txt", "Pictures a second", speed_words() } }); string list = "What is in this report:\n"; for (auto& p : v) list += "  " + p.file + ": " + p.what + ", " + size_of(p.text.size()) + "\n"; v[0].text += "\n" + list + "Not in it: the game, saved games, pictures, names.\n"; return v;
 }
 string size_of(uint64_t n) { return n < 1024 ? "1 KB" : n < 10 << 20 ? std::to_string((n + 512) >> 10) + " KB" : std::to_string((n + (1 << 19)) >> 20) + " MB"; }

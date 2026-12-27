@@ -28,6 +28,7 @@ static void rows(const std::filesystem::path& user) {
         if (pc::value("upscaling") == "xess") return; const auto word = [&](int i) { return i >= 0 && i < (int)r.choices.size() ? r.choices[(size_t)i].value : string("quality"); }; const string now = word(r.index), own = word(r.original); std::erase_if(r.choices, [&](auto& c) { return c.value.starts_with("ultra_quality") && c.value != now; });
         for (int i = 0; i < (int)r.choices.size(); i++) { if (r.choices[(size_t)i].value == now) r.index = i; if (r.choices[(size_t)i].value == own) r.original = i; } });
     pc::grey("upscaling_quality", [] { return on() ? string() : string("Only while \"Upscaling\" is on."); });
+    pc::hide("dlss_preset", [] { return pc::value("upscaling") != "dlss"; }); pc::grey("dlss_preset", [] { return on() ? string() : string("Only while \"Upscaling\" is on."); });
     for (const char* k : { "supersampling", "antialiasing" }) pc::grey(k, [] { return on() ? string("Upscaling does this now.") : string(); });
     std::vector<pc::Choice> v; for (auto& d : rt::sound_devices()) v.push_back({ d.name, d.id, "Only this one. When it is not there, Windows' choice takes its place.", "" }); pc::set_choices("sound_device", 1, std::move(v), { "Not connected", "", "The chosen output is not there: Windows' choice plays until it is back.", "" });
 }

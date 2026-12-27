@@ -19,6 +19,7 @@ static bool ray(const Ppu& c, u8* m, P a, P b, camera::Hit& to) {
     for (u32 i = 0, n = std::min((u32)k.r[3] & 0xFF, room); i < n; i++) { const u8* h = m + at + i * 80; float t = lf(h + 16); if (!h[0] || (u32)ld16(h + 8) != 1 || !(t >= 0 && t <= 1) || (any && t >= to.t)) continue; any = true; to = { t, { lf(h + 32), lf(h + 36), lf(h + 40) }, { lf(h + 48), lf(h + 52), lf(h + 56) } }; }
     return any;
 }
+bool camera_ray(const Ppu& c, u8* m, P a, P b, camera::Hit& to) { return ray(c, m, a, b, to); }      // for the photo mode
 static TM_FUNC(place_camera) {                                         // 680C60: r3 = the camera, v2 = where, v3 = what it looks at, v4 = up. In a camera: +800 height / width, +812 tangent of half the vertical angle, +816 where the view begins
     u32 from = (u32)c.lr, who = (u32)c.r[3]; if (!off && from >= AT(0x754F8) && from < AT(0x7E5B8)) {                                           // from CarCamera.cpp, not from films or the vehicle selection
         const u8* k = m + who; P eye = lane(c.v[2]), look = lane(c.v[3]), to = eye; camera::View v{ lf(k + 816), lf(k + 812), lf(k + 800) }; camera::Hit first; int found = -1;

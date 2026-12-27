@@ -3,6 +3,7 @@
 #include "test.h"
 #include "dialogs.h"
 #include "pads.h"
+#include "pause_self.h"
 #include "input.h"
 #include <map>
 #include "window.h"
@@ -14,7 +15,7 @@ static bool taken(UINT m, WPARAM a = 0, LPARAM b = 0) { LRESULT r = 0; return wi
 static void key(int k) { send(WM_KEYDOWN, (WPARAM)k); send(WM_KEYUP, (WPARAM)k); }
 static u32 pad; static PadHost old_host; static void press(int code, bool on) { tmx::input::pretend_button(pad, tmx::input::PAD_CODE + code, on ? 255 : 0); Sleep(40); }
 static void begin(Ppu& c) { if (!window_hooks.message) old_host = pad_host; player_start(true); player_decides = true; send(WM_ACTIVATE, WA_INACTIVE); send(WM_ACTIVATE, WA_ACTIVE); if (pad) tmx::input::pretend_gone(pad); pad = 0; L(cellPadEnd); CHECK(!L(cellPadInit, 7)); }
-static void plug_in() { pad = tmx::input::pretend(tmx::input::DUALSENSE); press(3, true); for (int i = 0; i < 400 && !pads_held(); i++) Sleep(10); CHECK(pads_held() == 1u << PAD_TRIANGLE); press(3, false); }
+static void plug_in() { pad = tmx::input::pretend(tmx::input::DUALSENSE); Sleep(200); press(3, true); for (int i = 0; i < 400 && !pads_held(); i++) Sleep(10); CHECK(pads_held() == 1u << PAD_TRIANGLE); press(3, false); }
 static void end() { player_decides = false; pads_take(false); pad_host = old_host; window_hooks = {}; if (pad) tmx::input::pretend_gone(pad); pad = 0; }
 static Cover look(u32 w = 1280, u32 h = 720, const char* name = nullptr) {
     Cover v; bool any = window_hooks.cover(w, h, v); if (!any) return {}; CHECK(v.pixels && v.width && v.height > 1 && v.x >= 0 && v.y >= 0 && v.x + v.width <= w && v.y + v.height - 1 <= h);
@@ -49,6 +50,9 @@ static void t_old_settings(Ppu&) {
         for (auto n : { "settings.old.ini", "settings.old2.ini", "settings.old3.ini" }) DeleteFileA((dir + "/" + n).c_str()); settings_load(); standard(); std::string base = lists(); put(was); _putenv_s("TMX_SCALE", ""); settings_load(); CHECK(of("settings.old.ini") == was); std::string is = text(); CHECK(getenv("TMX_SCALE") && !strcmp(getenv("TMX_SCALE"), "3")); CHECK(has(is, "fullscreen = 1 ") && has(is, "scale = 3 ") && has(is, "\non = 0 ") && !has(is, "[mouse]") && has(is, "[launcher]\nseen = 7\n") && has(is, "mouse_car = steer ") && has(is, "mouse_speed = 250 ") && has(is, "\nsquare = none ") && has(is, "; 1: the whole screen"));
         CHECK(input::get("key.jump") == "X" && input::get("mouse_car") == "steer" && input::get("mouse_speed") == "250"); input::set("key.jump", "Left Ctrl"); input::set("mouse_car", "off"); std::string two; { std::map<std::string, std::string> k; for (auto& o : input::options()) k[o.name] = o.standard; input::set("mouse_car", k["mouse_car"]); input::set("mouse_speed", k["mouse_speed"]); input::set("key.jump", k["key.jump"]); two = lists(); } CHECK(two == base);   // no other key moved
         settings_load(); CHECK(text() == is && of("settings.old2.ini").empty()); CHECK(settings_renewed(is).empty() && settings_renewed(d).empty() && settings_renewed("[picture]\nscale = 2\n[keys]\ncross = X\n").empty()); put(was + "; again\n"); settings_load(); CHECK(of("settings.old.ini") == was && of("settings.old2.ini") == was + "; again\n"); auto ways = settings_apply(text(), false); CHECK(ways.size() == 2); for (auto& x : ways) CHECK(has(x, "[launcher]"));
+    for (auto [v, adaptive, motors] : { std::array{ "vibration", "medium", "on" }, { "Resistance", "medium", "off" }, { "off", "off", "off" } }) {      // the triggers' older option in such a file: its answer goes to the two new ones, whose defaults may not win
+        const std::string r = settings_renewed(std::string("[mouse]\npace = 1\n[controls]\ntriggers = ") + v + "\n"); CHECK(has(r, std::string("\nadaptive_triggers = ") + adaptive + " ") && has(r, std::string("\ntrigger_motors = ") + motors + " ") && !has(r, "\ntriggers =")); }
+    { const std::string r = settings_renewed("[mouse]\npace = 1\n[controls]\ntriggers = vibration\nadaptive_triggers = strong\n"); CHECK(has(r, "\nadaptive_triggers = strong ") && has(r, "\ntrigger_motors = off ") && has(r, "\ntriggers = vibration\n")); }      // somebody has chosen anew already
     { const std::string f = dir + "/settings.ini"; if (FILE* o = fopen(f.c_str(), "wb")) { fputs("[picture]\ndraw_distance = maximum\n", o); fclose(o); } _putenv_s("TMX_DRAW_DISTANCE", ""); settings_load(); CHECK(getenv("TMX_DRAW_DISTANCE") && !strcmp(getenv("TMX_DRAW_DISTANCE"), "maximum")); _putenv_s("TMX_DRAW_DISTANCE", ""); }
     for (auto& v : { "TMX_SCALE", "TMX_FULLSCREEN" }) _putenv_s(v, ""); _putenv_s("TMX_SOUND", "0"); standard(); paths.user = old;
 }
@@ -60,6 +64,14 @@ static void t_keys(Ppu& c) {
     send(WM_KEYDOWN, 'W'); feed_key('C', true); CHECK(two() == 0x20); send(WM_ACTIVATE, WA_INACTIVE); CHECK(!pad_host.key('W')); tmx::input::release_keys(); CHECK(two() == 0xFFFF); CHECK(!L(cellPadGetInfo2, info) && rd(info + 8) == 1); LRESULT r = send(WM_MOUSEACTIVATE, 0, MAKELPARAM(HTCLIENT, WM_LBUTTONDOWN)); CHECK(r == MA_ACTIVATEANDEAT); send(WM_ACTIVATE, WA_CLICKACTIVE); CHECK(!taken(WM_MOUSEACTIVATE, 0, MAKELPARAM(HTCLIENT, WM_LBUTTONDOWN))); CHECK(two() == 0); CHECK(!L(cellPadGetInfo2, info) && rd(info + 8) == 0);   // what was held when the window lost the keys is let go
     send(WM_ACTIVATE, MAKEWPARAM(WA_ACTIVE, 1)); CHECK(two() == 0xFFFF); send(WM_ACTIVATE, WA_ACTIVE);                  // minimised is not in front
     player_drives(false); end();
+}
+static void t_lost(Ppu& c) {
+    // a question is open and the controller goes: the one that goes on moves the cursor, and the question keeps the controllers until it is answered. The message stays as long as the game waits, whatever else is told meanwhile
+    begin(c); u32 f = native_descriptor(on_button), info = mem(128), data = mem(136); auto open = [&](u32 type, const char* t) { answers = button = 0; CHECK(!L(cellMsgDialogOpen2, type, str(t), f, 55, 0)); }; auto system = [&] { L(cellPadGetInfo2, info); return rd(info + 8); }; auto quiet = [&] { for (int i = 0; i < 160 && look().pixels; i++) Sleep(50); }; quiet();
+    const PauseHost was = pause_host; pause_host = { [] { return false; }, [] { return true; }, [] {} }; player_drives(true); plug_in(); CHECK(system() == 0); open(0x191, "Leave?"); look(); CHECK(system() == 1); auto told = [] { int n = 0; for (auto& x : notices_now()) n += x.text.find("controller is gone") != std::string::npos; return n; };
+      tmx::input::host.lost(0, true); CHECK(told() == 1); for (int i = 0; i < 7; i++) notice("another one"); CHECK(told() == 1 && notices_now().size() == 5); for (int i = 0; i < 65; i++) { look(); Sleep(100); } CHECK(told() == 1 && notices_now().size() == 1); CHECK(look().pixels); tmx::input::host.lost(0, true); CHECK(told() == 1);
+      press(13, true); tmx::input::host.lost(0, false); CHECK(!told()); press(13, false); CHECK(system() == 1); look(); CHECK(system() == 1); press(3, true); look(); L(cellPadGetData, 0, data); CHECK(rd(data) == 0 && system() == 1); press(3, false); look(); CHECK(!answer(c)); press(0, true); look(); CHECK(answer(c) == 2); L(cellPadGetData, 0, data); CHECK(rd(data) == 0); press(0, false); look(); CHECK(system() == 0); CHECK(!look().pixels);
+      player_drives(false); tmx::input::host.lost(0, true); CHECK(told() == 1); look(); quiet(); CHECK(!told()); tmx::input::host.lost(0, false); pause_host = was; tmx::input::pretend_gone(pad); pad = 0; for (int i = 0; i < 40 && !told(); i++) Sleep(20); CHECK(told()); quiet(); end();      // no player is known, or several: the game plays on, and the message goes by itself
 }
 static void t_dialogs(Ppu& c) {
     begin(c); events.clear(); CHECK(!L(cellSysutilRegisterCallback, 0, native_descriptor(on_event), 0)); u32 f = native_descriptor(on_button), info = mem(128), data = mem(136); auto open = [&](u32 type, const char* t) { answers = button = 0; CHECK(!L(cellMsgDialogOpen2, type, str(t), f, 55, 0)); }; auto system = [&] { L(cellPadGetInfo2, info); return rd(info + 8); };
@@ -95,4 +107,4 @@ static void t_close(Ppu& c) {                                         // the las
     begin(c); events.clear(); CHECK(!L(cellSysutilRegisterCallback, 0, native_descriptor(on_event), 0)); CHECK(!window_hooks.may_close()); CHECK(look(1280, 720, "closing").pixels); L(cellSysutilCheckCallback); CHECK(saw(0x101)); Dialog d; d.text = "Delete?"; d.buttons = Buttons::YES_NO; CHECK(dialog_ask(d) == Answer::CANCEL);
     u64 t = micros(); while (!window_hooks.may_close() && micros() - t < 6000000) Sleep(10); CHECK(micros() - t > 1200000 && micros() - t < 4000000); dialogs_give_up = false; L(cellSysutilUnregisterCallback, 0); end();
 }
-static Test tests[] = { { "playersettings", t_settings }, { "playerkeys", t_keys }, { "playerdialogs", t_dialogs }, { "playerkeyboard", t_keyboard }, { "playerold", t_old_settings }, { "playerclose", t_close } };
+static Test tests[] = { { "playersettings", t_settings }, { "playerkeys", t_keys }, { "playerlost", t_lost }, { "playerdialogs", t_dialogs }, { "playerkeyboard", t_keyboard }, { "playerold", t_old_settings }, { "playerclose", t_close } };

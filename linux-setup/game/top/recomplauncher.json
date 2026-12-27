@@ -390,6 +390,486 @@
       }
     },
     {
+      "id": "hdr",
+      "label": "HDR",
+      "help": "Sun, fire, sparks and lamps brighter than white, on a display with HDR.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Off (original)",
+          "set": {
+            "picture/hdr": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "picture/hdr": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/hdr": "0"
+      }
+    },
+    {
+      "id": "hdr_peak",
+      "label": "HDR brightest light",
+      "help": "What the display can do at most, in nits.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Auto",
+          "set": {
+            "picture/hdr_peak": "auto"
+          }
+        },
+        {
+          "label": "250",
+          "set": {
+            "picture/hdr_peak": "250"
+          }
+        },
+        {
+          "label": "300",
+          "set": {
+            "picture/hdr_peak": "300"
+          }
+        },
+        {
+          "label": "350",
+          "set": {
+            "picture/hdr_peak": "350"
+          }
+        },
+        {
+          "label": "400",
+          "set": {
+            "picture/hdr_peak": "400"
+          }
+        },
+        {
+          "label": "450",
+          "set": {
+            "picture/hdr_peak": "450"
+          }
+        },
+        {
+          "label": "500",
+          "set": {
+            "picture/hdr_peak": "500"
+          }
+        },
+        {
+          "label": "600",
+          "set": {
+            "picture/hdr_peak": "600"
+          }
+        },
+        {
+          "label": "700",
+          "set": {
+            "picture/hdr_peak": "700"
+          }
+        },
+        {
+          "label": "800",
+          "set": {
+            "picture/hdr_peak": "800"
+          }
+        },
+        {
+          "label": "900",
+          "set": {
+            "picture/hdr_peak": "900"
+          }
+        },
+        {
+          "label": "1000",
+          "set": {
+            "picture/hdr_peak": "1000"
+          }
+        },
+        {
+          "label": "1100",
+          "set": {
+            "picture/hdr_peak": "1100"
+          }
+        },
+        {
+          "label": "1200",
+          "set": {
+            "picture/hdr_peak": "1200"
+          }
+        },
+        {
+          "label": "1300",
+          "set": {
+            "picture/hdr_peak": "1300"
+          }
+        },
+        {
+          "label": "1400",
+          "set": {
+            "picture/hdr_peak": "1400"
+          }
+        },
+        {
+          "label": "1500",
+          "set": {
+            "picture/hdr_peak": "1500"
+          }
+        },
+        {
+          "label": "1600",
+          "set": {
+            "picture/hdr_peak": "1600"
+          }
+        },
+        {
+          "label": "1800",
+          "set": {
+            "picture/hdr_peak": "1800"
+          }
+        },
+        {
+          "label": "2000",
+          "set": {
+            "picture/hdr_peak": "2000"
+          }
+        },
+        {
+          "label": "2500",
+          "set": {
+            "picture/hdr_peak": "2500"
+          }
+        },
+        {
+          "label": "3000",
+          "set": {
+            "picture/hdr_peak": "3000"
+          }
+        },
+        {
+          "label": "4000",
+          "set": {
+            "picture/hdr_peak": "4000"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/hdr_peak": "auto"
+      }
+    },
+    {
+      "id": "hdr_scene",
+      "label": "HDR scene",
+      "help": "How bright white is in the 3D scene, in nits.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "80",
+          "set": {
+            "picture/hdr_scene": "80"
+          }
+        },
+        {
+          "label": "100",
+          "set": {
+            "picture/hdr_scene": "100"
+          }
+        },
+        {
+          "label": "120",
+          "set": {
+            "picture/hdr_scene": "120"
+          }
+        },
+        {
+          "label": "140",
+          "set": {
+            "picture/hdr_scene": "140"
+          }
+        },
+        {
+          "label": "160",
+          "set": {
+            "picture/hdr_scene": "160"
+          }
+        },
+        {
+          "label": "180",
+          "set": {
+            "picture/hdr_scene": "180"
+          }
+        },
+        {
+          "label": "200 (standard)",
+          "set": {
+            "picture/hdr_scene": "200"
+          }
+        },
+        {
+          "label": "220",
+          "set": {
+            "picture/hdr_scene": "220"
+          }
+        },
+        {
+          "label": "250",
+          "set": {
+            "picture/hdr_scene": "250"
+          }
+        },
+        {
+          "label": "280",
+          "set": {
+            "picture/hdr_scene": "280"
+          }
+        },
+        {
+          "label": "300",
+          "set": {
+            "picture/hdr_scene": "300"
+          }
+        },
+        {
+          "label": "350",
+          "set": {
+            "picture/hdr_scene": "350"
+          }
+        },
+        {
+          "label": "400",
+          "set": {
+            "picture/hdr_scene": "400"
+          }
+        },
+        {
+          "label": "450",
+          "set": {
+            "picture/hdr_scene": "450"
+          }
+        },
+        {
+          "label": "500",
+          "set": {
+            "picture/hdr_scene": "500"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/hdr_scene": "200"
+      }
+    },
+    {
+      "id": "hdr_menus",
+      "label": "HDR menus and signs",
+      "help": "How bright white is in menus, signs and films, in nits.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "80",
+          "set": {
+            "picture/hdr_menus": "80"
+          }
+        },
+        {
+          "label": "100",
+          "set": {
+            "picture/hdr_menus": "100"
+          }
+        },
+        {
+          "label": "120",
+          "set": {
+            "picture/hdr_menus": "120"
+          }
+        },
+        {
+          "label": "140",
+          "set": {
+            "picture/hdr_menus": "140"
+          }
+        },
+        {
+          "label": "160",
+          "set": {
+            "picture/hdr_menus": "160"
+          }
+        },
+        {
+          "label": "180",
+          "set": {
+            "picture/hdr_menus": "180"
+          }
+        },
+        {
+          "label": "200 (standard)",
+          "set": {
+            "picture/hdr_menus": "200"
+          }
+        },
+        {
+          "label": "220",
+          "set": {
+            "picture/hdr_menus": "220"
+          }
+        },
+        {
+          "label": "250",
+          "set": {
+            "picture/hdr_menus": "250"
+          }
+        },
+        {
+          "label": "280",
+          "set": {
+            "picture/hdr_menus": "280"
+          }
+        },
+        {
+          "label": "300",
+          "set": {
+            "picture/hdr_menus": "300"
+          }
+        },
+        {
+          "label": "350",
+          "set": {
+            "picture/hdr_menus": "350"
+          }
+        },
+        {
+          "label": "400",
+          "set": {
+            "picture/hdr_menus": "400"
+          }
+        },
+        {
+          "label": "450",
+          "set": {
+            "picture/hdr_menus": "450"
+          }
+        },
+        {
+          "label": "500",
+          "set": {
+            "picture/hdr_menus": "500"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/hdr_menus": "200"
+      }
+    },
+    {
+      "id": "hdr_black",
+      "label": "HDR dark parts",
+      "help": "For displays that swallow the darkest steps.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "As they are",
+          "set": {
+            "picture/hdr_black": "0"
+          }
+        },
+        {
+          "label": "+10%",
+          "set": {
+            "picture/hdr_black": "0.1"
+          }
+        },
+        {
+          "label": "+20%",
+          "set": {
+            "picture/hdr_black": "0.2"
+          }
+        },
+        {
+          "label": "+30%",
+          "set": {
+            "picture/hdr_black": "0.3"
+          }
+        },
+        {
+          "label": "+40%",
+          "set": {
+            "picture/hdr_black": "0.4"
+          }
+        },
+        {
+          "label": "+50%",
+          "set": {
+            "picture/hdr_black": "0.5"
+          }
+        },
+        {
+          "label": "+60%",
+          "set": {
+            "picture/hdr_black": "0.6"
+          }
+        },
+        {
+          "label": "+70%",
+          "set": {
+            "picture/hdr_black": "0.7"
+          }
+        },
+        {
+          "label": "+80%",
+          "set": {
+            "picture/hdr_black": "0.8"
+          }
+        },
+        {
+          "label": "+90%",
+          "set": {
+            "picture/hdr_black": "0.9"
+          }
+        },
+        {
+          "label": "+100%",
+          "set": {
+            "picture/hdr_black": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/hdr_black": "0"
+      }
+    },
+    {
+      "id": "hdr_look",
+      "label": "HDR light above white",
+      "help": "How far the lights go beyond white.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Faithful",
+          "set": {
+            "picture/hdr_look": "faithful"
+          }
+        },
+        {
+          "label": "Medium",
+          "set": {
+            "picture/hdr_look": "middle"
+          }
+        },
+        {
+          "label": "Strong",
+          "set": {
+            "picture/hdr_look": "strong"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/hdr_look": "middle"
+      }
+    },
+    {
       "id": "camera",
       "label": "Camera behind the car",
       "help": "Where the ground or a rock is in its way.",
@@ -503,6 +983,29 @@
       ],
       "defaults": {
         "game/pause_background": "1"
+      }
+    },
+    {
+      "id": "notify_updates",
+      "label": "Notify me of updates",
+      "help": "A small notice in the main menu when there is a new version. The port's page on GitHub is asked once at each start; nothing is loaded by itself.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "game/notify_updates": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "game/notify_updates": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "game/notify_updates": "1"
       }
     },
     {

@@ -1,4 +1,4 @@
-# Builds the release folder and zip of the Twisted Metal PC port: dist\TwistedMetal-<version>-windows-x64[.zip]
+# Builds the release folder and zip of the Twisted Metal PC port: dist\TwistedMetal2012-v<version>-Windows-x64[.zip]
 # Usage: & .\tools\make_release.ps1 [-Version TEXT] [-NoZip] [-Out FOLDER] [-Built FOLDER] [-LLVM FOLDER] [-Python FOLDER] [-OwnerTest]
 #
 # A release never contains anything of the game or anything made from it: no game files, no decrypted files, no translated code (generated\), no compiled translated code
@@ -25,7 +25,7 @@ if (-not $LauncherSource) { $LauncherSource = Join-Path $Project 'launcher' }
 if (-not $RuntimeSource) { $RuntimeSource = Join-Path $Project 'runtime' }
 if (-not $Tools) { $Tools = Join-Path $Project 'tools' }
 $Program = Join-Path $Built 'Twisted Metal.exe'; $Include = Join-Path $RuntimeSource 'include'
-$name = "TwistedMetal-$($Version -replace ' ', '-')-windows-x64"
+$name = "TwistedMetal2012-v$($Version -replace ' ', '-')-Windows-x64"      # the form that RecompLauncher asks for
 if (-not $Out) { $Out = Join-Path $Project "dist\$name" }
 if (Test-Path -LiteralPath $Out) { throw "$Out is there already. Remove it first (this script deletes nothing)." }
 function Add-Folder([string]$path) { New-Item -ItemType Directory -Force $path | Out-Null; $path }
@@ -113,8 +113,7 @@ if ($LASTEXITCODE) { throw "the game would not start from this release (see abov
 $bytes = (Get-ChildItem $Out -Recurse -File | Measure-Object Length -Sum).Sum
 "release folder: $Out ({0:N0} MB, {1} files)" -f ($bytes / 1MB), (Get-ChildItem $Out -Recurse -File).Count
 if (-not $NoZip) {
-  $zip = "$Out.zip"; if (Test-Path -LiteralPath $zip) { throw "$zip is there already" }
-  Add-Type -AssemblyName System.IO.Compression.FileSystem
-  [IO.Compression.ZipFile]::CreateFromDirectory($Out, $zip, 'Optimal', $true)
+  $zip = Join-Path (Split-Path $Out -Parent) "$name.zip"; if (Test-Path -LiteralPath $zip) { throw "$zip is there already" }
+  & (Join-Path $py 'python.exe') -I -B -X utf8 (Join-Path $pack 'make_zip.py') $Out $zip; if ($LASTEXITCODE) { throw "the zip is not right (see above): $zip" }      # one folder on top with the zip's name, whatever $Out is called
   "release zip: $zip ({0:N0} MB)" -f ((Get-Item $zip).Length / 1MB)
 }

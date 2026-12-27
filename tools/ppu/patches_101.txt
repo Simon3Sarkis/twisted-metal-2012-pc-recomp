@@ -532,6 +532,9 @@
 0060F228 FC21182A first    FPS =00617688 ; the same
 0060F92C FFA308BA first    FPS =00617D8C ; the same
 0010F4F0 4850A5A9 tick     FPS =0010DC20 ; the whole update of the sound manager: once per 1/30 s, as in the original (3D positions, volumes, the low pass, which sounds start, wait and end)
+0062047C 60790000 first FPS =006288DC ; a sound that goes on: every picture asks "does it still play? if not: stop it, begin it anew". The sound library needs a moment to begin, and above 30 the next picture asked before that: stopped and begun anew every 5 ms at 240. A new one has 1/30 s now, as in the original
+006203B8 7C640034 first FPS =00628818 ; the same question by itself (over 100 places): "no" stops the sound too
+0035B468 7C662814 first FPS =00361B48 ; the scripts of the 15 story events count pictures (200, one 185; at the end 100 or 300) for the ride of the camera around the arena: 6.7 s at 30, 1.7 s at 120, and the next speech cut the last one off. The adding of the script machine: such a count goes on once per 1/30 s
 004E6A14 7CC93014 first    FPS =004EEB1C ; tasks that wait for a number of pictures (ActionDispatch 10564, Destructible wait task F189C): the runtime counts the time instead, right also when the rate changes meanwhile
 004E6AA8 7CEA3814 first    FPS =004EEBB0 ; the same
 004E6C7C 7C05E840 first    FPS =004EED84 ; the same, compared

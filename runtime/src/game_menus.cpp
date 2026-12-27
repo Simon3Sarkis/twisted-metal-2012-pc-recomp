@@ -4,6 +4,7 @@
 #include "button_pictures.h"
 #include "input.h"
 #include "menu_inner.h"
+#include "new_version_menu.h"
 #include "upscale_menu.h"
 #include "trophies.h"
 #include "trophies_page.h"
@@ -165,7 +166,8 @@ NATIVE(options_frame) { { Frame f(c); Look at; u32 p = (u32)c.r[3]; hover(c, p, 
 NATIVE(main_enter) { { Frame f(c); u32 p = (u32)c.r[3], l = rd(p + 136); if (l) know_list(l); if (l && ld8(g + l + 32) == 4 && add_button(c, p, l, "MainMenu.btn4", upper(tr("EXIT GAME")))) log("menus: EXIT GAME is in the main menu"); } return original(c, m, 3); }
 NATIVE(main_ok) { u32 p = (u32)c.r[3], l = rd(p + 136); { Frame f(c); Look at = look(); if (at.clicked) { int i = line_at(at, kMainTop, 37.85f, ld8(g + l + 32), 60, 500); if (i < 0) { Does s = sign_at(c, p, at); if (s == Does::BACK) pads_send(PAD_CIRCLE); if (s != Does::CHOOSE) return 0; } else if (i != (s8)ld8(g + l + 48)) run(c, AT(0x5F1DB8), { l, (u64)i }); } if ((s8)ld8(g + l + 48) == 4) { open(c, p, true); return 0; } } return original(c, m, 4); }
 NATIVE(main_frame) {
-    { Frame f(c); Look at; u32 p = (u32)c.r[3]; hover(c, p, rd(p + 136), kMainTop, 37.85f, 60, 500, at); static double since; if (!main_checked && on_top(c, p)) { if (!since) since = seconds(); if (seconds() - since > 2.5) { main_checked = true; if (book->open_check() && ready_page(c, p)) { in_view.first = 0; back_to = p; to_page(c, p, page, true); return 0; } } } } return original(c, m, 5);
+    bool top;
+    { Frame f(c); Look at; u32 p = (u32)c.r[3]; hover(c, p, rd(p + 136), kMainTop, 37.85f, 60, 500, at); static double since; if (!main_checked && on_top(c, p)) { if (!since) since = seconds(); if (seconds() - since > 2.5) { main_checked = true; if (book->open_check() && ready_page(c, p)) { in_view.first = 0; back_to = p; to_page(c, p, page, true); return 0; } } } } { Frame f(c); top = on_top(c, (u32)c.r[3]); } updates_tick(top); return original(c, m, 5);
 }
 Hook all_hooks[] = { { 0xD07218, 12, 0x4915A0, options_enter }, { 0xD07218, 28, 0x4916F0, options_ok }, { 0xD07218, 0, 0x4916B0, options_frame }, { 0xD07118, 12, 0x48E9F0, main_enter }, { 0xD07118, 28, 0x48FAA4, main_ok }, { 0xD07118, 0, 0x48F6D8, main_frame },
     PAUSE_HOOKS, {} };
@@ -196,7 +198,7 @@ void start(bool window) {
     o.pad_cancels = [] { for (auto& d : input::devices()) if (d.kind != input::KEYS) { auto p = input::pictures(); if (p == input::KEYBOARD) p = d.pictures; return filled(tr("%1 or %2"), tr(input::label(p, input::CIRCLE)), input::label(p, input::START)); } return string(); };
     o.now = [](const string& key) { if (key != "resolution" && key != "supersampling") return string(); u32 w, h, p; gpu::size_now(w, h, p); if (key == "resolution") gpu::size_whole(w, h); if (!w) return string(); const string size = std::to_string(w) + " x " + std::to_string(h); return p < (u32)lround(atof(pc::value("supersampling").c_str()) * 100) && p ? filled(tr("This graphics card can do %1 at most: %2."), std::to_string(p) + "%", size) : p > (u32)lround(atof(pc::value("supersampling").c_str()) * 100) && p <= 100 && key != "resolution" ? filled(tr("Not below %1 x %2 while the processor makes the effects."), std::to_string(w), std::to_string(h)) : filled(tr(p < 100 && key != "resolution" ? "The 3D scene is now drawn at %1 x %2." : "Now drawn at %1 x %2."), std::to_string(w), std::to_string(h)); };
     o.check_file = paths.user + "/cache/picture_before.txt"; CreateDirectoryA(paths.user.c_str(), nullptr); CreateDirectoryA((paths.user + "/cache").c_str(), nullptr);
-    extras_into(o, ui::widen(paths.user), installed()); upscale_into(o); trophies_into(o);
+    extras_into(o, ui::widen(paths.user), installed()); upscale_into(o); trophies_into(o); updates_into(o);
 #if __has_include("photo.h")
     cards_wait = photo::open;                                         // no message over the photo mode
 #endif

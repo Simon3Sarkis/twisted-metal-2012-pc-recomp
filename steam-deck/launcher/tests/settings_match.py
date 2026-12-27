@@ -3,7 +3,7 @@ Every row that players see needs a setting of that name with the same default, w
 import re, sys
 from pathlib import Path
 R = Path(__file__).resolve().parents[2]; bad = []; S = {}; rows = {}; quoted = r'"((?:[^"\\]|\\.)*)"'
-for m in re.finditer(rf'^    \{{ "(\w+)", "(\w+)", "(TMX_\w+)", "([^"]*)", {quoted}, (\d), ([\d.]+), ([\d.]+) \}}', (R / 'runtime/src/settings.cpp').read_text('utf8'), re.M): S[m[1], m[2]] = m[4], m[5], int(m[6]), float(m[7]), float(m[8])
+for m in re.finditer(rf'^    \{{ "(\w+)", "(\w+)", "(TMX_\w+)", "([^"]*)", {quoted}, (\d), (-?[\d.]+), ([\d.]+) \}}', (R / 'runtime/src/settings.cpp').read_text('utf8'), re.M): S[m[1], m[2]] = m[4], m[5], int(m[6]), float(m[7]), float(m[8])
 def fits(k, v):                                                       # as fits() in settings.cpp
     _, text, kind, low, high = S[k]
     if kind == 0: return v in ('0', '1')

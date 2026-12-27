@@ -358,21 +358,54 @@ S Emitter::one(u32 w) {
     return "";
 }
 
-// Loops that may wait for another thread or the SPU: short of calls, and without stores or very small. To the compiler nothing in them changes the
-// memory they read, so it would read once and delete the loop. Their loads are made volatile.
+// Loops that may wait for another thread or the SPU: without stores or very small. To the compiler nothing in them changes the memory they read, so it would read once, or take the loop for one that ends anyway and delete it.
+// Their loads are made volatile. A call protects such a loop only if something happens in the function: the compiler looks into one that merely reads (is it done yet?) or does nothing at all (a short delay), and its loads wait as well.
 static bool is_call(u32 w) { return (is_jump(w) && w & 1) || f_op(w) == 17; }
 static bool is_store(u32 w) {
     u32 o = f_op(w), x = f_xo(w); if ((o >= 36 && o <= 39) || (o >= 44 && o <= 47) || (o >= 52 && o <= 55) || o == 62) return true;
-    return o == 31 && (x == 151 || x == 183 || x == 215 || x == 247 || x == 407 || x == 439 || x == 149 || x == 181 || x == 150 || x == 214 || x == 662 || x == 660 || x == 918 || x == 663 || x == 695 || x == 727 || x == 759 || x == 983 || x == 1014
+    return o == 31 && (x == 151 || x == 183 || x == 215 || x == 247 || x == 407 || x == 439 || x == 149 || x == 181 || x == 150 || x == 214 || x == 662 || x == 660 || x == 918 || x == 663 || x == 695 || x == 727 || x == 759 || x == 983 || x == 1014 || x == 725
         || x == 135 || x == 167 || x == 199 || x == 231 || x == 487);
 }
-static std::set<u32> waiting_loads(const Program& p, const Function& f) {
-    std::set<u32> r; for (u32 a : f.code) {
-        u32 w = p.im.w(a); if (!is_jump(w) || w & 1 || f_op(w) == 19) continue; u32 t = jump_target(a, w); if (t > a || t < f.start) continue;
-        auto i = std::lower_bound(f.code.begin(), f.code.end(), t), e = std::upper_bound(f.code.begin(), f.code.end(), a); bool call = false, store = false; for (auto k = i; k != e; ++k) { u32 x = p.im.w(*k); call |= is_call(x); store |= is_store(x); }
-        if (!call && (!store || e - i <= 16)) r.insert(i, e);
+static std::set<u32> split_waits;                                       // heads of waiting loops whose halves lie apart
+static bool only_reads(const Program& p, const Function& f) {           // no store, no call, no barrier, no clock, nothing left to others
+    if (p.hooks.count(f.start) || f.start == p.set_jump || f.start == p.long_jump) return false;
+    for (u32 a : f.code) {
+        u32 w = p.im.w(a), o = f_op(w), x = f_xo(w); if (is_store(w) || is_call(w) || p.patches.count(a) || o == 2 || o == 3) return false;
+        if (is_jump(w)) { if (o == 19 ? x != 16 : jump_target(a, w) < f.start || jump_target(a, w) >= f.end) return false; } else if (o == 19 ? x == 150 : o == 31 && (x == 20 || x == 84 || x == 598 || x == 854 || x == 371 || x == 4 || x == 68)) return false;
+    }
+    return !f.code.empty();
+}
+// The instructions of the loop that the jump from `last` back to `head` closes, along the jumps and not in the order of the memory: everything that comes to `last` without passing `head`. A compiler likes to put the waiting half of a loop at the end of the function, behind code that has nothing to do with it.
+// (27 December 2026: such a wait was not seen as one, the compiler here read the value once and made an endless jump of the rest; a slower PC stood still at the first menu.) Empty: more than `most`, that is no waiting loop
+static std::vector<u32> round(const std::map<u32, std::vector<u32>>& from, u32 head, u32 last, size_t most = 128) {
+    std::set<u32> in{ head, last }; std::vector<u32> todo; if (last != head) todo.push_back(last);
+    while (!todo.empty()) { const u32 a = todo.back(); todo.pop_back(); if (auto i = from.find(a); i != from.end()) for (u32 b : i->second) if (in.insert(b).second) { if (in.size() > most) return {}; todo.push_back(b); } }
+    return { in.begin(), in.end() };
+}
+static std::map<u32, std::vector<u32>> comes_from(const Program& p, const Function& f) {
+    std::map<u32, std::vector<u32>> r; for (u32 a : f.code) {
+        const u32 w = p.im.w(a); bool on = true; if (is_jump(w) && !is_call(w)) { if (f_op(w) != 19) if (const u32 t = jump_target(a, w); t >= f.start && std::binary_search(f.code.begin(), f.code.end(), t)) r[t].push_back(a); on = !jump_always(w); }
+        if (on && std::binary_search(f.code.begin(), f.code.end(), a + 4)) r[a + 4].push_back(a);
     }
     return r;
+}
+static std::set<u32> waiting_loads(const Program& p, const Function& f, std::set<u32>* through = nullptr, size_t* loops = nullptr) {
+    std::set<u32> r; for (u32 a : f.code) {
+        u32 w = p.im.w(a); if (!is_jump(w) || w & 1 || f_op(w) == 19) continue; u32 t = jump_target(a, w); if (t > a || t < f.start) continue;
+        auto i = std::lower_bound(f.code.begin(), f.code.end(), t), e = std::upper_bound(f.code.begin(), f.code.end(), a); bool call = false, store = false; std::set<u32> readers;
+        for (auto k = i; k != e; ++k) { u32 x = p.im.w(*k); store |= is_store(x); if (is_call(x)) { u32 to = f_op(x) == 18 ? jump_target(*k, x) : 0; if (to && p.only_read.count(to)) readers.insert(to); else call = true; } }
+        if (!call && (!store || e - i <= 16)) { r.insert(i, e); if (through) through->insert(readers.begin(), readers.end()); if (loops) *loops += !readers.empty(); }
+    }
+    if (p.careful_waits) { std::map<u32, std::vector<u32>> from; for (u32 a : f.code) {
+        u32 w = p.im.w(a); if (!is_jump(w) || w & 1 || f_op(w) == 19) continue; u32 t = jump_target(a, w); if (t > a || t < f.start || r.count(a) || !std::binary_search(f.code.begin(), f.code.end(), t)) continue;
+        if (from.empty()) from = comes_from(p, f); const std::vector<u32> in = round(from, t, a); if (in.empty()) continue; bool call = false, store = false; std::set<u32> readers;
+        for (u32 k : in) { u32 x = p.im.w(k); store |= is_store(x); if (is_call(x)) { u32 to = f_op(x) == 18 ? jump_target(k, x) : 0; if (to && p.only_read.count(to)) readers.insert(to); else call = true; } }
+        if (!call && (!store || in.size() <= 16)) { r.insert(in.begin(), in.end()); if (through) through->insert(readers.begin(), readers.end()); if (loops) { *loops += !readers.empty(); split_waits.insert(t); } }
+    } }
+    return r;
+}
+size_t find_waits(Program& p) {
+    size_t n = 0; for (auto& f : p.functions) if (only_reads(p, f)) p.only_read.insert(f.start); for (auto& f : p.functions) waiting_loads(p, f, &p.waited_in, &n); if (!p.careful_waits) { p.only_read.clear(); p.waited_in.clear(); } return n;      // without the option: as the first game was translated
 }
 static S as_volatile(S s) { for (const char* k : { "ld8(", "ld16(", "ld32(", "ld64(", "ldf(" }) for (size_t i = 0; (i = s.find(k, i)) != S::npos; i += strlen(k) + 1) if (!i || !isalnum((u8)s[i - 1])) s.insert(i + 2, "v"); return s; }
 
@@ -383,7 +416,7 @@ void Emitter::function(S& out, const Function& f, const char* linkage) {
     keeps_frame = false;
     if (p.set_jump) for (u32 a : f.code) { u32 w = p.im.w(a); if (f_op(w) == 18 && w & 1 && jump_target(a, w) == p.set_jump) keeps_frame = true; }
     if (f.start == p.long_jump && f.start) out += "tmx::u32 jb = (tmx::u32)c.r[3];\n";
-    std::set<u32> waits = waiting_loads(p, f); u32 next = f.start; bool open = true;             // open: control can reach `next` from the line before
+    std::set<u32> waits = waiting_loads(p, f); if (p.waited_in.count(f.start)) waits.insert(f.code.begin(), f.code.end()); u32 next = f.start; bool open = true;             // open: control can reach `next` from the line before
     for (u32 a : f.code) {
         if (a != next && open) die("hole in function %08X at %08X", f.start, next);
         at = a; u32 w = p.im.w(a);

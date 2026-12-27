@@ -11,16 +11,17 @@ struct Option {
     std::string key, page, label, help, part, name, otherwise;        // part and name: where it is in user/settings.ini; otherwise: the value without an entry
     bool ready, live;                                                 // ready: the game reads it. False: hidden from players. live: a change works while the game runs, else at its next start
     std::vector<Value> values; bool is_key = false;                   // is_key: the value is a list of keys, "W, Up"
+    double from = 0, to = 0;                                          // from < to: a number. Every one between them counts, with one place behind the point at most, and can be typed; the values are then only some of them
 };
 std::vector<Option>& options();                                       // the table; the display's own values are filled in by options_for_display
 void options_for_display(bool any = false);                             // lists of monitors and window sizes of this PC; any: every size instead, for files that are passed on
 extern bool show_unready;                                             // for our own tests only (--all-options): shows what the game cannot do yet
 struct Ini {                                                          // keeps every line, comment and unknown entry of the player's file
-    std::vector<std::string> lines; void parse(const std::string& text); std::string text() const; const std::string* find(std::string_view part, std::string_view name, std::string& out) const; void set(std::string_view part, std::string_view name, const std::string& value);
+    std::vector<std::string> lines; bool joined = false; /* parse: a part stood there twice */ void parse(const std::string& text); std::string text() const; const std::string* find(std::string_view part, std::string_view name, std::string& out) const; void set(std::string_view part, std::string_view name, const std::string& value);
 };
 class Settings {                                                      // what the shared launcher's SettingsModel is: rows with choices, changed by index, applied and saved
 public:
-    explicit Settings(std::wstring file); bool load(); bool save(); std::wstring file; Ini ini;
+    explicit Settings(std::wstring file); static Ini read(const std::string& text); /* rows of older versions become those of now */ bool load(); bool save(); std::wstring file; Ini ini;
     struct Row { const Option* option; std::vector<Value> values; int index; }; std::vector<Row> rows() const;     // only what players may see
     std::string value(const Option&) const; void choose(std::string_view key, int index); void choose_value(std::string_view key, const std::string& value); void restore_defaults();
     void hold(bool); bool pending() const; void apply(); void revert(); std::function<void(const Option&, const std::string&)> applied;    // hold: changes wait for apply() (pause menu)

@@ -105,4 +105,7 @@
  ('surfaces.cpp', 'known.info == info && still_right', 'still_right', 'surfaces'),
  ('surfaces.cpp', 'a.stamp != stamp || a.epoch', 'a.epoch', 'surfaces'),
  ('surfaces.cpp', '!(alone = false, x->valid.empty())', '!x->valid.empty()', 'surfaces'),
+ ('surfaces.cpp', 'if (of_others(d->pMessageIdName, d->pMessage))', 'if (false)', 'present'),
+ ('surfaces.cpp', ' && strstr(t, "vkCmdEndRenderPass"); }', '; }', 'present'),
+ ('surfaces.cpp', '{ kLayer, "enable_message_limit", VK_LAYER_SETTING_TYPE_BOOL32_EXT, 1, &no }, ', '', 'present'),
 ]
