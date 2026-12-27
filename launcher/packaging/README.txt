@@ -1,4 +1,4 @@
-Twisted Metal - PC version 1.0.1
+Twisted Metal - PC version 1.0.2
 ================================
 
 The PlayStation 3 game Twisted Metal (2012) as a PC program. It is made on your PC, once, from your own copy of the

@@ -161,7 +161,13 @@
       "gpu": "A graphics card with Vulkan 1.3",
       "ram": "8 GB",
       "storage": "2 GB with the game in a folder\n15 GB with a disc image (.iso)"
-    }
+    },
+    "recommended": {
+      "gpu": "A graphics card with 4 GB of memory of its own",
+      "ram": "16 GB",
+      "storage": "SSD"
+    },
+    "notes": "Built-in graphics start with lighter settings. Tested most on NVIDIA; reports from AMD and Intel are welcome."
   },
   "groups": [
     {
@@ -2592,6 +2598,41 @@
       }
     },
     {
+      "id": "speakers",
+      "label": "Speakers",
+      "help": "How many the game mixes its sound for.",
+      "group": "Audio",
+      "choices": [
+        {
+          "label": "Automatic",
+          "set": {
+            "sound/speakers": "auto"
+          }
+        },
+        {
+          "label": "Stereo",
+          "set": {
+            "sound/speakers": "stereo"
+          }
+        },
+        {
+          "label": "5.1 (original)",
+          "set": {
+            "sound/speakers": "5.1"
+          }
+        },
+        {
+          "label": "7.1 (simulated)",
+          "set": {
+            "sound/speakers": "7.1"
+          }
+        }
+      ],
+      "defaults": {
+        "sound/speakers": "auto"
+      }
+    },
+    {
       "id": "night_mode",
       "label": "Night mode",
       "help": "Quiet and loud closer together.",
@@ -2761,7 +2802,7 @@
           }
         },
         {
-          "label": "Full (Beta)",
+          "label": "Full",
           "set": {
             "controls/haptics": "full"
           }

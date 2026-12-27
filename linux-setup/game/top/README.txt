@@ -1,4 +1,4 @@
-Twisted Metal 1.0.1 - Steam Deck and Linux
+Twisted Metal 1.0.2 - Steam Deck and Linux
 ==========================================
 
 The PlayStation 3 game Twisted Metal (2012) as a native Linux program. It is made on your Steam Deck or Linux PC, once, from

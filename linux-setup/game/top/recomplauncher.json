@@ -1916,6 +1916,41 @@
       }
     },
     {
+      "id": "speakers",
+      "label": "Speakers",
+      "help": "How many the game mixes its sound for.",
+      "group": "Audio",
+      "choices": [
+        {
+          "label": "Automatic",
+          "set": {
+            "sound/speakers": "auto"
+          }
+        },
+        {
+          "label": "Stereo",
+          "set": {
+            "sound/speakers": "stereo"
+          }
+        },
+        {
+          "label": "5.1 (original)",
+          "set": {
+            "sound/speakers": "5.1"
+          }
+        },
+        {
+          "label": "7.1 (simulated)",
+          "set": {
+            "sound/speakers": "7.1"
+          }
+        }
+      ],
+      "defaults": {
+        "sound/speakers": "auto"
+      }
+    },
+    {
       "id": "night_mode",
       "label": "Night mode",
       "help": "Quiet and loud closer together.",
@@ -2085,7 +2120,7 @@
           }
         },
         {
-          "label": "Full (Beta)",
+          "label": "Full",
           "set": {
             "controls/haptics": "full"
           }

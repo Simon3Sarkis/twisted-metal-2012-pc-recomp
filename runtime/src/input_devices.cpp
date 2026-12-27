@@ -120,7 +120,14 @@ static void last_word(bool close) {
 }
 
 // ---- keyboard and mouse. Only while a window of ours is in front; otherwise they are not even registered
-static LRESULT CALLBACK window(HWND w, UINT m, WPARAM a, LPARAM b) { return DefWindowProcW(w, m, a, b); }
+static void raw(const RAWINPUT& r);
+// What arrives between raw_read() and the loop that takes the window's messages comes here. Until 26 December 2026 it was thrown away: 1 of 200 presses and releases, and a key whose release was lost stayed down
+static LRESULT CALLBACK window(HWND w, UINT m, WPARAM a, LPARAM b) {
+#ifdef _WIN32
+    if (m == WM_INPUT) { alignas(8) BYTE x[1024]; UINT n = sizeof x; if (GetRawInputData((HRAWINPUT)b, RID_INPUT, x, &n, sizeof(RAWINPUTHEADER)) != (UINT)-1) raw(*(const RAWINPUT*)x); }
+#endif
+    return DefWindowProcW(w, m, a, b);
+}
 static void raw(const RAWINPUT& r) {
     if (r.header.dwType == RIM_TYPEKEYBOARD) {
         const RAWKEYBOARD& k = r.data.keyboard; int v = k.VKey; bool e0 = k.Flags & RI_KEY_E0, up = k.Flags & RI_KEY_BREAK; if (v == 0 || v >= 255) return;   // 255: half of a longer code

@@ -32,6 +32,7 @@ static const Setting kSettings[] = {
     { "sound", "loops", "TMX_SOUND_LOOPS", "1", "1: the busiest parts of the sound engine run as code of this port, faster. 0: as translated from the game; big fights then have short gaps in the sound. If the game should ever stop inside the sound, try 0", 0, 0, 0 },
     { "sound", "reserve", "TMX_SOUND_RING", "8", "how many blocks the sound engine works ahead. 16 helps when a busy or slow PC has gaps in the sound, but everything is heard 0.04 s later: 8, 16", 3, 0, 0 },
     { "sound", "device", "TMX_SOUND_DEVICE", "auto", "where the sound is played. auto: the output that Windows uses; the game's own menu writes the number of another one here", 6, 0, 0 },
+    { "sound", "speakers", "TMX_SPEAKERS", "auto", "auto: as many as the PC's output has. stereo. 5.1: the game's own surround sound. 7.1: the same, with the rear sound shared between sides and back, because the game has no 7.1 of its own. Counts from the next start on: auto, stereo, 5.1, 7.1", 3, 0, 0 },
     { "sound", "night_mode", "TMX_NIGHT_MODE", "0", "1: quiet and loud come closer together, for playing at a low volume", 0, 0, 0 },
     { "game", "pause_background", "TMX_PAUSE_BACKGROUND", "1", "1: the game pauses when another window comes to the front. 0: it plays on", 0, 0, 0 },
     { "game", "language", "TMX_LANGUAGE", "auto", "texts and voices. auto = as Windows, if the game has that language, else English: auto, english, french, spanish", 3, 0, 0 },

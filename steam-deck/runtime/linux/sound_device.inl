@@ -5,7 +5,7 @@ static struct Device { u32 channels = 0, rate = 0; std::vector<std::array<float,
 static bool device_format(SDL_AudioSpec& s, int& frames) { static const bool on = SDL_InitSubSystem(SDL_INIT_AUDIO); return on && SDL_GetAudioDeviceFormat(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &s, &frames); }
 static u32 device_channels() { SDL_AudioSpec s{}; int n = 0; return device_format(s, n) ? (u32)s.channels : 0; }
 static void SDLCALL device_asks(void*, SDL_AudioStream* to, int bytes, int) {
-    u32 n = device.channels, want = ((u32)std::max(bytes, 0) + n * 4 - 1) / (n * 4); if (!want) return; device.frames.resize(want * SOUND_CHANNELS); device.mixed.resize(want * n); const double store_had = bridge.level; bridge.pull(device.frames.data(), want);
+    u32 n = device.channels, want = ((u32)std::max(bytes, 0) + n * 4 - 1) / (n * 4); if (!want) return; device.frames.resize(want * SOUND_CHANNELS); device.mixed.resize(want * n); const double store_had = bridge.level; bridge.pull(device.frames.data(), want); static SoundSpread spread; static const char* const speakers = getenv("TMX_SPEAKERS"); if (n == 8 && speakers && *speakers == '7') spread.run(device.frames.data(), want);
 #ifndef TMX_PUBLIC                                                    // for tests, not in what is given to others: TMX_DEVICE_LOG, TMX_DEVICE_FILE: what the device asked and got; TMX_DEVICE_SILENT: it gets silence
     static FILE* const asked = getenv("TMX_DEVICE_LOG") ? fopen(getenv("TMX_DEVICE_LOG"), "wb") : nullptr; if (asked) { double r[4] = { (double)micros(), (double)want, store_had, (double)bridge.dry }; fwrite(r, 1, sizeof r, asked); }
 #endif

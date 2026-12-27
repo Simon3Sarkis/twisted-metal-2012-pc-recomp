@@ -262,16 +262,16 @@ TEXTS = {
         "Windows montre le contenu d'un fichier zip sans le décompresser. Le programme ne fonctionne pas depuis là : décompressez-le d'abord.",
     'C: &rsaquo; Games &rsaquo; My game':
         'C: &rsaquo; Games &rsaquo; My game',
-    'TwistedMetal-1.0.1-windows-x64.zip':
-        'TwistedMetal-1.0.1-windows-x64.zip',
+    'TwistedMetal-1.0.2-windows-x64.zip':
+        'TwistedMetal-1.0.2-windows-x64.zip',
     'Open':
         'Ouvrir',
     'Extract All...':
         'Extraire tout...',
     'Copy':
         'Copier',
-    'TwistedMetal-1.0.1-windows-x64':
-        'TwistedMetal-1.0.1-windows-x64',
+    'TwistedMetal-1.0.2-windows-x64':
+        'TwistedMetal-1.0.2-windows-x64',
     'bin':
         'bin',
     'Twisted Metal - Guide.pdf':
@@ -602,6 +602,10 @@ TEXTS = {
         'Le téléchargement, oui. Le jeu installé, non : il est fait à partir de votre copie. Votre ami a besoin de la sienne.',
     'Steam Deck':
         'Steam Deck',
+    '5.1 or 7.1 speakers?':
+        'Des enceintes 5.1 ou 7.1 ?',
+    'The game mixes real 5.1, in the films too. It follows the number of speakers that is set in Windows; PC SETTINGS, AUDIO, **SPEAKERS** changes it from the next start on. The game has no 7.1 of its own: **7.1 (simulated)** shares its rear sound between the sides and the back.':
+        'Le jeu mixe un vrai 5.1, aussi dans les films. Il suit le nombre d\'enceintes réglé dans Windows ; PARAMÈTRES PC, AUDIO, **HAUT-PARLEURS** le change au prochain démarrage. Le jeu n\'a pas de 7.1 : **7.1 (simulé)** répartit le son arrière entre les côtés et l\'arrière.',
     'There is a version of its own for the Steam Deck and other Linux. It installs itself there from the same copy, without this PC. It brings its own short guide.':
         'Il existe une version à part pour le Steam Deck et les autres Linux. Elle s\'installe là-bas à partir de la même copie, sans ce PC. Elle a son propre petit guide.',
     'RecompLauncher':

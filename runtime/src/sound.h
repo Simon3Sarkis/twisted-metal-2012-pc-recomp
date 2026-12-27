@@ -21,6 +21,7 @@ private:
 };
 void sound_matrix(u32 channels, u32 mask, float gain[][SOUND_CHANNELS]);   // one row for each channel of the device
 u32 sound_channels();                                                 // speakers of the PC as the game should mix for them: 2, 6 or 8
+struct SoundSpread { static constexpr u32 LATE = 528; float line[LATE][2]{}, low[2]{}; u32 at = 0, own = 0; void run(float* eight, u32 frames); };      // 7.1 out of 5.1 (audio.cpp)
 extern std::atomic<void (*)(const float* block)> sound_tap;             // sees every mixed block, for recordings and tests
 extern u32 sound_waits;                                               // microseconds that the clock waits at most for a block that is late; 0: not
 struct SoundReport { u64 waited, waited_us, waited_most; u64 due, missed, gaps, longest;                    // blocks of the running ports since the game first wrote to them; those it had not done in time; how often it fell behind, and the most blocks at once

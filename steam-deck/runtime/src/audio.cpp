@@ -147,6 +147,10 @@ void sound_matrix(u32 channels, u32 mask, float gain[][SOUND_CHANNELS]) {
 std::atomic<bool> sound_quiet, sound_paused; static std::atomic<bool> sound_off, late_test; static float loud = 1;                  // sound_quiet: the program is about to end: fades out within 20 ms
 // The last way of the sound, the same for every device: from the console's eight channels to the speakers there are, night mode, the volume. Night mode off: not a bit is different
 static std::atomic<bool> night_on = [] { const char* e = getenv("TMX_NIGHT_MODE"); return e && *e == '1'; }(); void sound_night(bool on) { if (night_on.exchange(on) != on) log("sound: night mode %s", on ? "on" : "off"); }
+// 7.1 for a game that mixes 5.1 ([sound] speakers = 7.1, and never by itself): what is behind the player is shared between the speakers at the sides and those at the back. The back ones get it 11 ms later and duller, so that it surrounds instead of sitting between two speakers. Together as loud as before. A game that fills those channels itself is left alone
+void SoundSpread::run(float* x, u32 frames) {
+    for (u32 i = 0; i < frames; i++, x += SOUND_CHANNELS) for (u32 s = 0; s < 2; s++) { if (std::fabs(x[6 + s]) > 1e-4f) own = 48000; float& late = line[at][s]; const float now = x[4 + s], old = late; late = now; low[s] += (old - low[s]) * 0.6f; if (own) { if (s) own--; continue; } x[4 + s] = now * 0.8f; x[6 + s] = low[s] * 0.6f; if (s) at = (at + 1) % LATE; }
+}
 static void speak(const float* in, float* out, u32 frames, u32 n, const float (*gain)[SOUND_CHANNELS]) {
     static NightMode night; float* const first = out; for (u32 i = 0; i < frames; i++, in += SOUND_CHANNELS) for (u32 c = 0; c < n; c++) { float x = 0; for (u32 k = 0; k < SOUND_CHANNELS; k++) x += in[k] * gain[c][k]; *out++ = x; }
     night.process(first, frames, n, night_on); out = first; for (u32 i = 0; i < frames; i++, loud = std::clamp(loud + (sound_quiet || sound_paused || sound_off || late_test ? -1.0f : 1.0f) / 960, 0.0f, 1.0f)) for (u32 c = 0; c < n; c++, out++) *out = std::clamp(*out * loud, -1.0f, 1.0f);
@@ -164,14 +168,14 @@ static bool play(Com<IMMDeviceEnumerator>& all, HANDLE changed) {      // until 
     Com<IAudioClient> client; WAVEFORMATEXTENSIBLE f; if (!open_device(all, client, f)) return false; u32 rate = f.Format.nSamplesPerSec, n = f.Format.nChannels; f.Format.nSamplesPerSec = SOUND_RATE; f.Format.nAvgBytesPerSec = SOUND_RATE * f.Format.nBlockAlign;
     DWORD flags = AUDCLNT_STREAMFLAGS_EVENTCALLBACK | (rate == SOUND_RATE ? 0 : AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY); if (FAILED(client->Initialize(AUDCLNT_SHAREMODE_SHARED, flags, 0, 0, &f.Format, nullptr))) return false;
     struct Event { HANDLE h = CreateEventW(nullptr, FALSE, FALSE, nullptr); ~Event() { CloseHandle(h); } } wake; Com<IAudioRenderClient> render; UINT32 size = 0; REFERENCE_TIME step = 0; if (FAILED(client->SetEventHandle(wake.h)) || FAILED(client->GetBufferSize(&size)) || FAILED(client->GetDevicePeriod(&step, nullptr)) || FAILED(client->GetService(__uuidof(IAudioRenderClient), (void**)&render))) return false;
-    u32 period = (u32)(step * SOUND_RATE / 10000000), keep = std::min<u32>(size, period + period / 2); std::vector<std::array<float, SOUND_CHANNELS>> gain(n); sound_matrix(n, f.dwChannelMask, (float(*)[SOUND_CHANNELS])gain.data()); std::vector<float> frames;   // half a period more than the device takes at once, for a late thread
+    u32 period = (u32)(step * SOUND_RATE / 10000000), keep = std::min<u32>(size, period + period / 2); std::vector<std::array<float, SOUND_CHANNELS>> gain(n); sound_matrix(n, f.dwChannelMask, (float(*)[SOUND_CHANNELS])gain.data()); std::vector<float> frames; SoundSpread spread; const bool spreads = [&] { const char* e = getenv("TMX_SPEAKERS"); return e && *e == '7' && n >= 8 && (f.dwChannelMask & 0x630) == 0x630; }();   // half a period more than the device takes at once, for a late thread
     BYTE* to; if (FAILED(render->GetBuffer(keep, &to)) || FAILED(render->ReleaseBuffer(keep, AUDCLNT_BUFFERFLAGS_SILENT)) || FAILED(client->Start())) return false; tell_.ok = true;
     { Guard g_; report_.device = true; report_.opened++; report_.channels = n; report_.rate = rate; report_.period = period; report_.queued = keep; } log("sound: %u channels (speakers %X), %u Hz, period %u samples, about %.0f ms from the game's block to the device's end", n, (u32)f.dwChannelMask, rate, period, (SOUND_BLOCK + SoundBridge::AFTER + period / 2.0 + keep) * 1000 / SOUND_RATE);
     HANDLE events[2] = { changed, wake.h };
     for (;;) {
         if (WaitForMultipleObjects(2, events, FALSE, 1000) != WAIT_OBJECT_0 + 1) break;   // another device is the usual one now, or this one stands still
         UINT32 queued; if (FAILED(client->GetCurrentPadding(&queued))) break; if (queued >= keep) continue; u32 want = keep - queued; if (pulls++ > 20 && !queued) starved++, keep = std::min<u32>(size, keep + period / 2); if (FAILED(render->GetBuffer(want, &to))) break;
-        frames.resize(want * SOUND_CHANNELS); bridge.pull(frames.data(), want); speak(frames.data(), (float*)to, want, n, (const float(*)[SOUND_CHANNELS])gain.data());
+        frames.resize(want * SOUND_CHANNELS); bridge.pull(frames.data(), want); if (spreads) spread.run(frames.data(), want); speak(frames.data(), (float*)to, want, n, (const float(*)[SOUND_CHANNELS])gain.data());
         if (FAILED(render->ReleaseBuffer(want, 0))) break;
     }
     client->Stop(); { Guard g_; report_.device = false; } log("sound: the device is gone, or another one is to be used"); return true;
@@ -202,10 +206,10 @@ void sound_set(bool on) {                                             // [sound]
 }
 static bool wanted() { char b[8]; return !(GetEnvironmentVariableA("TMX_SOUND", b, sizeof b) == 1 && *b == '0'); }
 #ifndef _WIN32
-u32 sound_channels() { static const u32 count = [] { u32 n = wanted() ? device_channels() : 0; return n >= 8 ? 8u : n >= 6 ? 6u : 2u; }(); return count; }
+u32 sound_channels() { static const u32 count = [] { if (const char* e = getenv("TMX_SPEAKERS"); e && *e && strcmp(e, "auto")) return !strncmp(e, "7", 1) ? 8u : !strncmp(e, "5", 1) ? 6u : 2u; u32 n = wanted() ? device_channels() : 0; return n >= 8 ? 8u : n >= 6 ? 6u : 2u; }(); return count; }
 #else
 u32 sound_channels() {
-    static const u32 count = [] { u32 n = 0; if (!wanted()) return 2u; HANDLE t = CreateThread(nullptr, 0, [](void* p) -> DWORD { if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) return 0; { Com<IMMDeviceEnumerator> all; Com<IAudioClient> client; WAVEFORMATEXTENSIBLE f; if (sound_devices_made_up) all.p = sound_devices_made_up(); else CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), (void**)&all); if (open_device(all, client, f)) *(u32*)p = f.Format.nChannels; } CoUninitialize(); return 0; }, &n, 0, nullptr);
+    static const u32 count = [] { u32 n = 0; if (const char* e = getenv("TMX_SPEAKERS"); e && *e && strcmp(e, "auto")) return !strncmp(e, "7", 1) ? 8u : !strncmp(e, "5", 1) ? 6u : 2u; if (!wanted()) return 2u; HANDLE t = CreateThread(nullptr, 0, [](void* p) -> DWORD { if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) return 0; { Com<IMMDeviceEnumerator> all; Com<IAudioClient> client; WAVEFORMATEXTENSIBLE f; if (sound_devices_made_up) all.p = sound_devices_made_up(); else CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), (void**)&all); if (open_device(all, client, f)) *(u32*)p = f.Format.nChannels; } CoUninitialize(); return 0; }, &n, 0, nullptr);
         if (t) { WaitForSingleObject(t, INFINITE); CloseHandle(t); } return n >= 8 ? 8u : n >= 6 ? 6u : 2u; }(); return count;   // on a thread of its own, because the caller's use of COM is not ours to set
 }
 #endif
