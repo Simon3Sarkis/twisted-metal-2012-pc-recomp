@@ -33,17 +33,20 @@ void set_choices(std::string_view key, size_t keep, std::vector<Choice> more, co
 // ---- what suits this PC: the values of the first start and of "defaults". Everything else is as on the console
 Pc this_pc() {
     static const Pc pc = [] { Pc p; DEVMODEW d{}; d.dmSize = sizeof d; if (EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &d)) { p.width = (int)d.dmPelsWidth; p.height = (int)d.dmPelsHeight; }
-        IDXGIFactory1* f = nullptr; if (SUCCEEDED(CreateDXGIFactory1(__uuidof(IDXGIFactory1), (void**)&f))) { IDXGIAdapter1* a = nullptr; for (UINT i = 0; f->EnumAdapters1(i, &a) == S_OK; i++) { DXGI_ADAPTER_DESC1 x; if (SUCCEEDED(a->GetDesc1(&x)) && !(x.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)) p.graphics_memory = std::max(p.graphics_memory, (int)(x.DedicatedVideoMemory >> 20)); a->Release(); } f->Release(); } return p; }(); return pc;
+        IDXGIFactory1* f = nullptr; if (SUCCEEDED(CreateDXGIFactory1(__uuidof(IDXGIFactory1), (void**)&f))) { IDXGIAdapter1* a = nullptr; for (UINT i = 0; f->EnumAdapters1(i, &a) == S_OK; i++) { DXGI_ADAPTER_DESC1 x; if (SUCCEEDED(a->GetDesc1(&x)) && !(x.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)) if (const int own = (int)(x.DedicatedVideoMemory >> 20); own > p.graphics_memory || p.graphics.empty()) { p.graphics_memory = own; p.graphics.clear(); for (const WCHAR* c = x.Description; *c; c++) p.graphics += *c < 128 ? (char)*c : '?'; } a->Release(); } f->Release(); } return p; }(); return pc;
 }
+// Built-in graphics that are about as quick as a small card: Intel Arc, Radeon 680M, 780M, 880M, 890M and the 8000S. By the name, because the memory says nothing about them
+static bool quick_built_in(const std::string& n) { if (n.find("Arc") != n.npos) return true; for (const char* x : { "680M", "780M", "880M", "890M", "8040S", "8050S", "8060S" }) if (n.find(x) != n.npos) return true; return false; }
 std::string suits(const Option& o, const Pc& p) {
     auto has = [&](const std::string& v) { for (auto& x : o.values) if (x.value == v && x.unavailable.empty()) return true; return false; }; auto first = [&](std::initializer_list<const char*> l) { for (auto v : l) if (has(v)) return std::string(v); return o.otherwise; };
     if (o.key == "screen_mode") return first({ "1" });                // the whole screen, without a frame
     if (o.key == "aspect") return first({ "auto" });                  // the shape of the display; on a 16:9 display the console's
-    if (o.key == "frame_rate") return first({ "unlimited" });         // the game keeps its speed at any rate from 20 pictures a second on
-    if (o.key == "gpu_effects") return p.graphics_memory >= 1500 ? first({ "gpu" }) : o.otherwise;      // the picture effects on the graphics card, if it has some memory of its own
+    if (o.key == "frame_rate") return p.built_in() ? first({ "60", "unlimited" }) : first({ "unlimited" });      // the game keeps its speed at any rate from 20 pictures a second on. Built-in graphics share power and heat with the processor: what they draw beyond 60 is missing elsewhere, first in the sound
+    // The picture effects on the graphics card, on every one. 1.0.0 left them to the processor where the card has little memory of its own, so on all built-in graphics: blurred, slow and hot (issue 1). A card that cannot do them hands them back by itself (post_game.cpp)
+    if (o.key == "gpu_effects") return first({ "gpu" });
     if (o.key == "filtering") return p.graphics_memory >= 2000 ? first({ "16" }) : o.otherwise;
     if (o.key == "resolution") {                                      // the display's own, or the next smaller one; less where the graphics card has little memory of its own
-        int most = p.graphics_memory >= 7500 ? 1 << 20 : p.graphics_memory >= 3500 ? 1440 : p.graphics_memory >= 1500 ? 1080 : 720, best = 0; std::string v = o.otherwise; if (has("display") && p.height <= most) return "display";
+        int most = p.graphics_memory >= 7500 ? 1 << 20 : p.graphics_memory >= 3500 ? 1440 : p.graphics_memory >= 1500 || quick_built_in(p.graphics) ? 1080 : 720, best = 0; std::string v = o.otherwise; if (has("display") && p.height <= most) return "display";
         for (auto& x : o.values) if (int w = 0, h = 0; x.unavailable.empty() && sscanf(x.value.c_str(), "%dx%d", &w, &h) == 2 && h <= std::min(p.height, most) && h > best) { best = h; v = x.value; } return v;
     }
     if (o.key == "window_size") { int best = 0; std::string v = o.otherwise; for (auto& x : o.values) if (int w = 0, h = 0; sscanf(x.value.c_str(), "%dx%d", &w, &h) == 2 && w * 4 <= p.width * 3 && h * 4 <= p.height * 3 && h > best) { best = h; v = x.value; } return v; }      // for Alt+Enter: at most three quarters of the display

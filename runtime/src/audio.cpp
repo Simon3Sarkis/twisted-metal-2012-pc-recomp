@@ -41,6 +41,7 @@ static u64 count(SoundPort& p) {                                      // gives t
         if (p.begun) { missed_now = true; report_.due++; report_.missed++; report_.gaps += !p.missing++; report_.longest = std::max(report_.longest, p.missing); } return 0; }
     p.begun = true; report_.due++; return std::exchange(p.missing, 0);
 }
+SoundHeard sound_heard(bool at_end) { if (at_end) return { bridge.dry, report_.late, report_.waited_us }; Guard g_; return { bridge.dry, report_.late, report_.waited_us }; }      // at_end: from the last words, where the failing thread may hold this lock; plain numbers, one of them may be a moment old
 static bool ending; static u64 starved, pulls, latest_clock, latest_output;               // how often the device had played everything before more came; microseconds the two threads came late at most
 static void tell() {
     if (static bool ended; std::exchange(ending, false) && !ended) ended = true, sound::last();      // sound_watch.cpp

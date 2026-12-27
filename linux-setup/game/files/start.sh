@@ -12,10 +12,16 @@ say() { echo "$1" > "$P/output.txt"; [ -x "$S" ] && exec "$S" --repair; command 
 D=$(grep -c '^ID="\?steamos' /etc/os-release 2> /dev/null); L=$(/sbin/ldconfig -p 2> /dev/null || ldconfig -p 2> /dev/null); M=
 case "$L" in *libshaderc_shared.so.1*) ;; *) M="$H/lib/shaders";; esac; [ "$D" = 1 ] || M="$M${M:+:}$H/lib/films"
 [ -n "$M" ] && export LD_LIBRARY_PATH="$M${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# The settings of the first start: settings_first.ini is what suits the Deck and every PC with a graphics card of its own. Graphics that are built into the processor of another PC begin at 1280x720: at the size of the display they are too slow, and then the sound breaks off
+first() {
+  [ -f "$TMX_USER/settings.ini" ] && return; X="${TMX_TEST_SYS:-/sys}"; case "$(cat "$X/devices/virtual/dmi/id/product_name" 2> /dev/null)" in Jupiter|Galileo) W=display;; *) W=1280x720;; esac
+  for c in "$X"/class/drm/card[0-9]; do case "$(cat "$c/device/vendor" 2> /dev/null)" in 0x10de) W=display;; 0x1002) m=$(cat "$c/device/mem_info_vram_total" 2> /dev/null); [ "${m:-0}" -ge 3000000000 ] 2> /dev/null && W=display;; 0x8086) [ -s "$c/lmem_total_bytes" ] || [ -e "$c/device/tile0/vram0" ] && W=display;; esac; done
+  sed "s/^resolution = .*/resolution = $W/" "$H/settings_first.ini" > "$TMX_USER/settings.ini" 2> /dev/null
+}
 export TMX_USER="${TMX_USER:-$P}" TMX_LOG="${TMX_LOG:-$P/log.txt}" TMX_CONTROLLERS="${TMX_CONTROLLERS:-$H/gamecontrollerdb.txt}"
-if [ "$1" = --shaders ]; then [ -f "$TMX_USER/settings.ini" ] || cp "$H/settings_first.ini" "$TMX_USER/settings.ini" 2> /dev/null; exec "$H/twisted-metal"; fi      # the setup: the programs for the graphics chip
+if [ "$1" = --shaders ]; then first; exec "$H/twisted-metal"; fi      # the setup: the programs for the graphics chip
 if [ -f "$TMX_LOG.spu.bin" ]; then K="$P/stop_$(date +%Y%m%d_%H%M%S)"; mkdir -p "$K"; mv -f "$TMX_LOG" "$TMX_LOG.spu.bin" "$K/"; fi      # a stop inside the sound or physics: kept for looking into it
 [ -f "$TMX_LOG" ] && mv -f "$TMX_LOG" "${TMX_LOG%.txt}.before.txt"
 [ -d "$H/from_pc" ] && [ -x "$S" ] && "$S" --first-save "$TMX_USER" "$H/from_pc" > /dev/null 2>&1      # the saved game of the PC version, when there is none here yet
-[ -f "$TMX_USER/settings.ini" ] || cp "$H/settings_first.ini" "$TMX_USER/settings.ini" 2> /dev/null      # what suits the Deck; without it the game takes the console's
+first
 exec "$H/twisted-metal" "$@" > "$P/output.txt" 2>&1

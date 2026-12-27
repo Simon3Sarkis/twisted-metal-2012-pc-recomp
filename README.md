@@ -11,7 +11,7 @@ It is not an emulator, and it is not based on ps3recomp, RPCS3 or another port: 
 > the one I recommend: it has online play, a paint shop, new cars and more. This repository is a second, independent port. I had already
 > done a lot of work on it, so I'm releasing it as another option.
 
-**Version 1.0.0.** Downloads are on the [releases page](https://github.com/Simon3Sarkis/twisted-metal-2012-pc-recomp/releases).
+**Version 1.0.1.** Downloads are on the [releases page](https://github.com/Simon3Sarkis/twisted-metal-2012-pc-recomp/releases).
 
 ## Bring your own game
 
@@ -42,7 +42,7 @@ in the download. Nothing goes to the internet unless you press a button that say
   with them the platinum, need Sony's old servers
 - **Settings** in the game's own menus, nearly all of them at once, with APPLY; and outside the game in *Twisted Metal Configuration*
 - **Controllers:** Xbox, PlayStation, Nintendo, 8BitDo and many others; an unknown one can be taught. Keyboard and mouse, also in the menus.
-  Adaptive triggers on the DualSense, trigger vibration on Xbox One controllers and newer
+  Adaptive triggers on the DualSense, trigger vibration on Xbox One controllers and newer. Haptics (Beta) for a DualSense on its cable (Windows) and the Switch Pro
 - **Sound:** choice of the output, night mode
 - No shader stutter: the shaders are prepared in advance
 
@@ -57,19 +57,21 @@ your own copy.
 
 ## Known problems
 
-- Only tested with an NVIDIA card. In a PC, AMD and Intel cards are untested, and FSR 4 has never run: **reports are very welcome**
+- Only tested with an NVIDIA card. In a PC, AMD and Intel cards are untested, and FSR 4 has never run. A player with built-in Intel Arc graphics saw wrong colours in 1.0.0; 1.0.1 has a cure
+  that could not be tried on such a chip yet: **reports are very welcome**
   (PC SETTINGS, SYSTEM, SAVE A REPORT writes one file without your name and folders, and sends nothing)
 - The controllers were mostly tested as pretended ones, not with every real kind
 - Photo mode: in one machine room of the rooftops arena a wall is missing when your car is not in it
 - When the game stalls for a longer moment (80 ms and more), the sound can have a short gap
-- Stereo only, no 5.1
+- Stereo only for now. The game has a 5.1 mix of its own (its two extra channels for 7.1 stay empty); it is planned for the next version
+- Haptics (Beta): the strength was set by numbers, not by many hands. A DualSense by Bluetooth or on Linux, and Joy-Cons used as a pair, keep their normal vibration
 - Above 30 FPS the computer's cars may hurt you more than on the console (not measured)
 - Very rarely an explosion has a straight edge
 - No online play. Only the US disc (BCUS98106)
 
 ## Steam Deck and Linux
 
-There is a native version, with a setup of its own: `TwistedMetal2012-v1.0.0-SteamDeck-Linux.tar.gz` on the releases page makes and installs the game on the Deck itself,
+There is a native version, with a setup of its own: `TwistedMetal2012-v1.0.1-SteamDeck-Linux.tar.gz` on the releases page makes and installs the game on the Deck itself,
 from your own copy. No Windows PC and no Proton. On the Deck's desktop put it, your copy, RPCS3 for Linux and the PlayStation 3 system software into one folder, double click
 *Install Twisted Metal* and press INSTALL. It takes 15 to 20 minutes, once. The guide with pictures is inside. An installation made with the earlier add-on is found and goes on; saves and settings stay.
 Its source is in `steam-deck/` (the game) and `linux-setup/` (the setup). Other Linux: glibc 2.38 or newer and Vulkan 1.3. On Ubuntu 24.04 the installation, menus and films were tried, matches with a real

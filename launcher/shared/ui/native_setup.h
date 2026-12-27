@@ -18,12 +18,13 @@
  */
 
 #pragma once
-// Taken from the rexglue SDK (BSD 3-Clause, see launcher/shared/LICENSE). Changed for Twisted Metal: see native_setup.cpp.
+// Taken from the rexglue SDK (BSD 3-Clause, see launcher/shared/LICENSE). Changed for our PC ports: see native_setup.cpp.
 
 #include <atomic>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -104,11 +105,28 @@ struct GetItem {
   bool optional = false;
 };
 
+// The game's own look for the window in place of Windows' plain one: the parts as pictures, made by the program for every size. What is said, where it stands and what can be clicked stays the same.
+struct Skin {
+  enum Part { kGround, kButton, kButtonLit, kButtonDown, kMain, kMainLit, kMainDown, kMainOff, kTrack, kBar };
+  // Blue in the lowest byte, colours multiplied by alpha, width * height of them. kGround is the whole window; top and bottom: the part of it, in units, on which the
+  // contents stand. A button's picture is larger than the button by `reach` units on every side (a soft light round it).
+  std::function<std::vector<uint32_t>(Part, int width, int height, float scale, float top, float bottom)> paint;
+  float reach = 0.0f;
+  float width = 600.0f, margin = 24.0f;      // of the window, and from its edge to the part with the contents
+  float above = 18.0f, below = 12.0f;        // between the head and that part, and between it and the buttons
+  std::vector<uint8_t> font;                 // a TrueType file for the title, headings and buttons; empty: Windows' own
+  float font_size = 1.0f;                    // for letters that are smaller or larger than Windows' at the same size
+  bool capitals = false;                     // these texts in capitals
+  uint32_t text = 0, text2 = 0, off = 0, head = 0, head2 = 0, link = 0, line = 0, button = 0, main = 0, success = 0, caution = 0, error = 0;  // 0xRRGGBB; head: on the ground; button, main: the texts on them
+};
+
 struct Options {
+  // Optional: the look as it is known now. Asked at the start and after every search: another pointer = another look (the player's copy brought pictures).
+  std::function<std::shared_ptr<const Skin>()> skin;
   std::string game_name;     // "Forza Motorsport 3"
   std::string window_title;  // default: game_name + " Setup"
   std::string intro;         // one line under the name
-  std::vector<DiscSlot> discs;
+  std::vector<DiscSlot> discs;  // one that is `hidden` is not shown and not asked for
   // Checks a disc the player picked (slot index, path).
   std::function<DiscCheck(size_t, const std::filesystem::path&)> check_disc;
   // Optional: the game's own picture from a disc that checked out (slot, path): PNG bytes, e.g. the
@@ -160,6 +178,8 @@ struct Options {
   std::function<uint64_t(const Choices&)> space_needed;
   // Optional: why nothing can be installed in this folder (a drive that is not there, a name that is too long); empty = it can. Shown under the folder.
   std::function<std::string(const std::filesystem::path&)> check_dir;
+  // Optional: the same, for what depends on the other choices (not inside the player's copy of the game).
+  std::function<std::string(const Choices&)> check_place;
   // The steps, made when the player presses Install.
   std::function<std::vector<Step>(const Choices&)> make_steps;
   std::string done_text;  // under "<game> is installed"

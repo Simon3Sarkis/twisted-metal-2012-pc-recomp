@@ -1,5 +1,6 @@
 // The middle of the input layer: which device belongs to which player, what the game sees at each look, and which pictures belong on the screen. The devices themselves are in input_devices.cpp.
 #include "input_inner.h"
+#include "input_haptics.h"
 #include <cstdarg>
 
 namespace tmx::input {
@@ -226,7 +227,7 @@ void look(Pad& o, bool with_keys) {
     if (front && with_keys) for (int t = T_MENU_UP; t <= T_MENU_SELECT; t++) for (int c : config.key[t]) if (c < CODES_KEYS && keys.down[c]) o.press[presses((Target)t, IN_MENU, CLASSIC).a] = 255;
     for (int i = 0; i < 4; i++) o.stick[i] = (uint8_t)std::clamp((int)std::lround(127.5f + x[i] * 127.5f), 0, 255);
 }
-void rumble(uint32_t port, uint8_t small, uint8_t large) { { Lock l; Slot* s = pad_at(port); if (!s || ((s->small != 0) == (small != 0) && s->large == large)) return; s->small = small ? 1 : 0; s->large = large; s->fresh = true; } devices_wake(); }
+void rumble(uint32_t port, uint8_t small, uint8_t large) { if (port == 0) line_motors = small << 8 | large; { Lock l; Slot* s = pad_at(port); if (!s || ((s->small != 0) == (small != 0) && s->large == large)) return; s->small = small ? 1 : 0; s->large = large; s->fresh = true; } devices_wake(); }
 void light(uint32_t port, uint32_t rgb) { Lock l; if (Slot* s = pad_at(port)) if (s->rgb != rgb) { s->rgb = rgb; s->fresh = true; } }
 bool works_behind() { Lock l; return config.background; }
 void pause(bool on) { Lock l; paused_by_us = on; }

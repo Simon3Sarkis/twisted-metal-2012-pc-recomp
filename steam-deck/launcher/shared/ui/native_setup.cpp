@@ -21,14 +21,16 @@
 #include <cstdlib>
 #include <cstring>
 #include <format>
+#include <map>
 #include <mutex>
 #include <span>
 #include <thread>
+#include <tuple>
 
 #include <windows.h>
 #include <d2d1.h>
 #include <dwmapi.h>
-#include <dwrite.h>
+#include <dwrite_3.h>
 #include <objbase.h>
 #include <shellapi.h>
 #include <shlobj.h>
@@ -533,8 +535,8 @@ enum Hot : int {
   kOther = 500,    // + slot * 20 + number
 };
 
-constexpr float kWidth = 600.0f;
-constexpr float kMargin = 24.0f;
+float kWidth = 600.0f;   // a skin may have others (UseSkin)
+float kMargin = 24.0f;
 constexpr float kPad = 16.0f;
 constexpr float kButtonW = 104.0f;
 constexpr float kButtonH = 32.0f;
@@ -653,11 +655,22 @@ class SetupWindow : public StepContext {
               bool accent, bool enabled);
   void Toggle(ID2D1RenderTarget* rt, bool measure, int id, float x, float y, bool on);
   void Card(ID2D1RenderTarget* rt, bool measure, float y, float h);
+  bool UseSkin();                                                        // true: it is another one now
+  bool Part(ID2D1RenderTarget* rt, Skin::Part part, D2D1_RECT_F r, float reach = 0.0f, float shown = 1.0f);  // false: there is no skin
   float Status(ID2D1RenderTarget* rt, bool measure, float x, float y, float w, bool ok, bool warn,
                const std::string& message);
 
   const Options& options_;
   Theme theme_;
+  std::shared_ptr<const Skin> skin_;
+  struct Kept {
+    int width, height;
+    std::vector<uint32_t> px;
+  };
+  std::map<std::tuple<int, int, int, int, int>, Kept> parts_;  // part, size, and for the ground where the contents stand
+  ComPtr<IDWriteFontCollection1> own_fonts_;
+  std::wstring own_face_;
+  float height_ = 0.0f;  // of the page, from the last measuring pass
   HWND hwnd_ = nullptr;
   UINT dpi_ = 96;         // what the page is drawn with: the screen's, or less where the window would be taller than the screen
   UINT screen_dpi_ = 96;
@@ -730,7 +743,11 @@ class SetupWindow : public StepContext {
 float SetupWindow::Text(ID2D1RenderTarget* rt, bool measure, const std::string& text,
                         IDWriteTextFormat* format, float x, float y, float w, D2D1_COLOR_F color,
                         bool single_line, bool center, float h) {
-  const std::wstring wide = Wide(test.show_as.empty() ? text : Shown(text));
+  std::wstring wide = Wide(test.show_as.empty() ? text : Shown(text));
+  const bool own = skin_ && (format == f_title_.Get() || format == f_strong_.Get() || format == f_button_.Get());
+  if (own && skin_->capitals) {
+    CharUpperBuffW(wide.data(), DWORD(wide.size()));
+  }
   ComPtr<IDWriteTextLayout> layout;
   if (FAILED(dwrite_->CreateTextLayout(wide.c_str(), UINT32(wide.size()), format, std::max(w, 1.0f),
                                        h > 0 ? h : 10000.0f, &layout))) {
@@ -749,6 +766,10 @@ float SetupWindow::Text(ID2D1RenderTarget* rt, bool measure, const std::string& 
   DWRITE_TEXT_METRICS metrics{};
   layout->GetMetrics(&metrics);
   if (!measure && draw_brush_) {
+    if (own && color.r + color.g + color.b > 1.0f) {  // a hard shadow, as the game's letters have on metal
+      draw_brush_->SetColor(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.75f));
+      rt->DrawTextLayout(D2D1::Point2F(x + 1.0f, y + 1.5f), layout.Get(), draw_brush_, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+    }
     draw_brush_->SetColor(color);
     rt->DrawTextLayout(D2D1::Point2F(x, y), layout.Get(), draw_brush_, D2D1_DRAW_TEXT_OPTIONS_CLIP);
   }
@@ -770,6 +791,13 @@ void SetupWindow::Button(ID2D1RenderTarget* rt, bool measure, int id, D2D1_RECT_
   } else {
     fill = pressed ? theme_.button_pressed : hover ? theme_.button_hover : theme_.button;
     fg = !enabled ? theme_.text_off : pressed ? theme_.text2 : theme_.text;
+  }
+  if (Part(rt, accent ? !enabled ? Skin::kMainOff : pressed ? Skin::kMainDown : hover ? Skin::kMainLit : Skin::kMain
+                      : pressed ? Skin::kButtonDown : hover ? Skin::kButtonLit : Skin::kButton, r, skin_ ? skin_->reach : 0.0f,
+           accent || enabled ? 1.0f : 0.5f)) {
+    fg = Rgb(!enabled ? skin_->off : accent || hover ? skin_->main : skin_->button);
+    Text(rt, false, text, f_button_.Get(), r.left, r.top, r.right - r.left, fg, true, true, r.bottom - r.top);
+    return;
   }
   const D2D1_ROUNDED_RECT rr = D2D1::RoundedRect(r, 4.0f, 4.0f);
   draw_brush_->SetColor(fill);
@@ -815,6 +843,13 @@ void SetupWindow::Card(ID2D1RenderTarget* rt, bool measure, float y, float h) {
   if (measure) {
     return;
   }
+  if (skin_) {  // all stand on one part of the ground: a line between two is enough
+    if (y > cards_.front().first + 1.0f) {
+      draw_brush_->SetColor(theme_.card_stroke);
+      rt->FillRectangle(D2D1::RectF(kMargin + kPad, y - 3.0f, kWidth - kMargin - kPad, y - 2.0f), draw_brush_);
+    }
+    return;
+  }
   const D2D1_RECT_F r = D2D1::RectF(kMargin + 0.5f, y + 0.5f, kWidth - kMargin - 0.5f, y + h - 0.5f);
   draw_brush_->SetColor(theme_.card);
   rt->FillRoundedRectangle(D2D1::RoundedRect(r, 6.0f, 6.0f), draw_brush_);
@@ -833,6 +868,85 @@ float SetupWindow::Status(ID2D1RenderTarget* rt, bool measure, float x, float y,
   }
   const float h = Text(rt, measure, message, f_small_.Get(), x + 24.0f, y + 1.0f, w - 24.0f, theme_.text);
   return std::max(h + 1.0f, 18.0f);
+}
+
+bool SetupWindow::Part(ID2D1RenderTarget* rt, Skin::Part part, D2D1_RECT_F r, float reach, float shown) {
+  if (!skin_) {
+    return false;
+  }
+  float dpi_x = 96.0f, dpi_y = 96.0f;
+  rt->GetDpi(&dpi_x, &dpi_y);
+  const float scale = dpi_x / 96.0f;
+  r = D2D1::RectF(r.left - reach, r.top - reach, r.right + reach, r.bottom + reach);
+  const int w = std::max(1, int(std::lround((r.right - r.left) * scale))), h = std::max(1, int(std::lround((r.bottom - r.top) * scale)));
+  const bool ground = part == Skin::kGround && !cards_.empty();
+  const float top = ground ? cards_.front().first : 0.0f, bottom = ground ? cards_.back().first + cards_.back().second : 0.0f;
+  const auto key = std::make_tuple(int(part), w, h, int(top * 4), int(bottom * 4));
+  auto i = parts_.find(key);
+  if (i == parts_.end()) {
+    if (parts_.size() > 60) {  // the page grows and shrinks while it is searched
+      parts_.clear();
+    }
+    i = parts_.emplace(key, Kept{w, h, skin_->paint(part, w, h, scale, top, bottom)}).first;
+  }
+  ComPtr<ID2D1Bitmap> bitmap;
+  if (i->second.px.size() != size_t(w) * size_t(h) ||
+      FAILED(rt->CreateBitmap(D2D1::SizeU(UINT32(w), UINT32(h)), i->second.px.data(), UINT32(w) * 4,
+                              D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), dpi_x, dpi_y), &bitmap))) {
+    return true;
+  }
+  const float x = std::round(r.left * scale) / scale, y = std::round(r.top * scale) / scale;  // on whole pixels: no blur
+  rt->DrawBitmap(bitmap.Get(), D2D1::RectF(x, y, x + w / scale, y + h / scale), shown, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
+  return true;
+}
+
+bool SetupWindow::UseSkin() {
+  const std::shared_ptr<const Skin> now = options_.skin ? options_.skin() : nullptr;
+  if (now == skin_) {
+    return false;
+  }
+  skin_ = now;
+  parts_.clear();
+  own_fonts_.Reset();
+  own_face_.clear();
+  if (!skin_) {
+    return true;
+  }
+  kWidth = skin_->width;
+  kMargin = skin_->margin;
+  Theme& t = theme_;
+  t.dark = true;
+  t.bg = Rgb(0x0C1412);
+  t.text = Rgb(skin_->text);
+  t.text2 = Rgb(skin_->text2);
+  t.text_off = Rgb(skin_->off);
+  t.card_stroke = t.track = Rgb(skin_->line);
+  t.accent = t.accent_hover = t.accent_pressed = Rgb(skin_->link);
+  t.accent_text = Rgb(skin_->main);
+  t.success = Rgb(skin_->success);
+  t.caution = Rgb(skin_->caution);
+  t.error = Rgb(skin_->error);
+  // The letters from memory: Windows 10 1703 and later. Without them the texts are in Windows' own.
+  ComPtr<IDWriteFactory5> f5;
+  ComPtr<IDWriteInMemoryFontFileLoader> loader;
+  ComPtr<IDWriteFontFile> file;
+  ComPtr<IDWriteFontSetBuilder1> builder;
+  ComPtr<IDWriteFontSet> set;
+  if (skin_->font.empty() || !dwrite_ || FAILED(dwrite_.As(&f5)) || FAILED(f5->CreateInMemoryFontFileLoader(&loader)) ||
+      FAILED(f5->RegisterFontFileLoader(loader.Get())) ||
+      FAILED(loader->CreateInMemoryFontFileReference(f5.Get(), skin_->font.data(), UINT32(skin_->font.size()), nullptr, &file)) ||
+      FAILED(f5->CreateFontSetBuilder(&builder)) || FAILED(builder->AddFontFile(file.Get())) || FAILED(builder->CreateFontSet(&set)) ||
+      FAILED(f5->CreateFontCollectionFromFontSet(set.Get(), &own_fonts_)) || !own_fonts_->GetFontFamilyCount()) {
+    own_fonts_.Reset();
+    return true;
+  }
+  ComPtr<IDWriteFontFamily1> family;
+  ComPtr<IDWriteLocalizedStrings> names;
+  wchar_t name[128] = L"";
+  if (SUCCEEDED(own_fonts_->GetFontFamily(0, &family)) && SUCCEEDED(family->GetFamilyNames(&names)) && SUCCEEDED(names->GetString(0, name, 128))) {
+    own_face_ = name;
+  }
+  return true;
 }
 
 void SetupWindow::CreateFormats() {
@@ -856,6 +970,16 @@ void SetupWindow::CreateFormats() {
   make(text, 12.0f, DWRITE_FONT_WEIGHT_NORMAL, &f_small_);
   make(text, 14.0f, DWRITE_FONT_WEIGHT_NORMAL, &f_button_);
   make(icons, 16.0f, DWRITE_FONT_WEIGHT_NORMAL, &f_glyph_);
+  if (own_fonts_ && !own_face_.empty()) {
+    const float k = skin_->font_size;
+    auto own = [&](float size, ComPtr<IDWriteTextFormat>* out) {
+      dwrite_->CreateTextFormat(own_face_.c_str(), own_fonts_.Get(), DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size * k,
+                                L"en-us", out->ReleaseAndGetAddressOf());
+    };
+    own(30.0f, &f_title_);
+    own(16.0f, &f_strong_);
+    own(14.0f, &f_button_);
+  }
   dwrite_->CreateEllipsisTrimmingSign(f_small_.Get(), &ellipsis_);
 }
 
@@ -864,13 +988,14 @@ float SetupWindow::Draw(ID2D1RenderTarget* rt, bool measure) {
   cards_now_.clear();
   if (!measure) {
     rt->Clear(theme_.bg);
+    Part(rt, Skin::kGround, D2D1::RectF(0.0f, 0.0f, kWidth, height_));
     for (const auto& [top, height] : cards_) {
       Card(rt, false, top, height);
     }
   }
   const float x0 = kMargin + kPad;
   const float inner_w = kWidth - 2 * (kMargin + kPad);
-  float y = kMargin - 4.0f;
+  float y = std::min(kMargin, 28.0f) - 4.0f;
   // The game's picture left of its name, once known.
   const float art_size = 56.0f;
   const float head_x = art_ ? kMargin + art_size + 14.0f : kMargin;
@@ -882,19 +1007,19 @@ float SetupWindow::Draw(ID2D1RenderTarget* rt, bool measure) {
                      D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
     }
   }
-  y += Text(rt, measure, options_.game_name, f_title_.Get(), head_x, y, kWidth - kMargin - head_x, theme_.text);
+  y += Text(rt, measure, options_.game_name, f_title_.Get(), head_x, y, kWidth - kMargin - head_x, skin_ ? Rgb(skin_->head) : theme_.text);
   y += 2.0f;
   std::string intro = Beside() ? options_.beside_intro : options_.intro;
   if (page_ == Page::kInstalling && !options_.run_at_once) {
     intro = getting_ ? options_.get_busy : Beside() ? options_.beside_busy : options_.busy_text;
   }
   if (!intro.empty()) {
-    y += Text(rt, measure, intro, f_body_.Get(), head_x, y, kWidth - kMargin - head_x, theme_.text2);
+    y += Text(rt, measure, intro, f_body_.Get(), head_x, y, kWidth - kMargin - head_x, skin_ ? Rgb(skin_->head2) : theme_.text2);
   }
   if (art_) {
     y = std::max(y, head_top + 4.0f + art_size);
   }
-  y += 18.0f;
+  y += skin_ ? skin_->above : 18.0f;
 
   if (page_ == Page::kChoose) {
     if (options_.look) {
@@ -1029,7 +1154,15 @@ float SetupWindow::Draw(ID2D1RenderTarget* rt, bool measure) {
       Text(rt, measure, fmt::format("{}%", int(fraction * 100.0)), f_body_.Get(), kWidth - kMargin - kPad - 60.0f,
            cy - 20.0f, 60.0f, theme_.text2, true);
       cy += 12.0f;
-      if (!measure) {
+      if (skin_) {  // a real bar, as the game has them
+        if (!measure) {
+          Part(rt, Skin::kTrack, D2D1::RectF(x0, cy, x0 + inner_w, cy + 14.0f));
+          if (fraction > 0) {
+            Part(rt, Skin::kBar, D2D1::RectF(x0, cy, x0 + std::max(4.0f, float(inner_w * fraction)), cy + 14.0f));
+          }
+        }
+        cy += 10.0f;
+      } else if (!measure) {
         const D2D1_RECT_F track = D2D1::RectF(x0, cy, x0 + inner_w, cy + 4.0f);
         draw_brush_->SetColor(theme_.track);
         rt->FillRoundedRectangle(D2D1::RoundedRect(track, 2.0f, 2.0f), draw_brush_);
@@ -1076,7 +1209,7 @@ float SetupWindow::Draw(ID2D1RenderTarget* rt, bool measure) {
   }
 
   // Footer: the secondary button, then the primary (accent) one on the right.
-  y += 12.0f;
+  y += skin_ ? skin_->below : 12.0f;
   const float footer_h = page_ == Page::kChoose ? 40.0f : kButtonH;  // the one button of this page
   const D2D1_RECT_F primary = D2D1::RectF(kWidth - kMargin - kButtonW - (page_ == Page::kChoose ? 76.0f : 16.0f), y,
                                           kWidth - kMargin, y + footer_h);
@@ -1099,9 +1232,10 @@ float SetupWindow::Draw(ID2D1RenderTarget* rt, bool measure) {
       Button(rt, measure, kPrimary, primary, options_.run_at_once ? "Try again" : "Back", true, true);
       break;
   }
-  y += footer_h + kMargin;
+  y += footer_h + std::min(kMargin, 28.0f);
   if (measure) {
     cards_ = cards_now_;
+    height_ = y;
   }
   return y;
 }
@@ -1109,7 +1243,7 @@ float SetupWindow::Draw(ID2D1RenderTarget* rt, bool measure) {
 // The first card: a line per slot with a sign, what it is, where it is, and a way to change it. While the search runs: how far it is.
 float SetupWindow::DrawFound(ID2D1RenderTarget* rt, bool measure, float y) {
   const float x0 = kMargin + kPad, right = kWidth - kMargin - kPad, inner_w = right - x0, top = y;
-  const float tx = x0 + 28.0f, change_w = 72.0f, small_h = 28.0f, again_w = 92.0f, folder_w = 116.0f;
+  const float tx = x0 + 28.0f, change_w = 72.0f, small_h = 28.0f, again_w = skin_ ? 112.0f : 92.0f, folder_w = skin_ ? 140.0f : 116.0f;
   float cy = y + 14.0f;
   if (looking_) {
     std::string where;
@@ -1267,7 +1401,7 @@ float SetupWindow::DrawGet(ID2D1RenderTarget* rt, bool measure, float y) {
   if (get_items_.empty() || looking_) {
     return y;
   }
-  const float x0 = kMargin + kPad, right = kWidth - kMargin - kPad, inner_w = right - x0, top = y, get_w = 160.0f;
+  const float x0 = kMargin + kPad, right = kWidth - kMargin - kPad, inner_w = right - x0, top = y, get_w = skin_ ? 200.0f : 160.0f;
   bool needed = false, optional = false;
   uint64_t all = 0;
   for (const auto& i : get_items_) {
@@ -1328,7 +1462,7 @@ float SetupWindow::DrawFolded(ID2D1RenderTarget* rt, bool measure, float y) {
   const float x0 = kMargin + kPad, right = kWidth - kMargin - kPad, inner_w = right - x0, top = y;
   float cy = y + 12.0f;
   const float text_w = inner_w - kButtonW - 12.0f;
-  Text(rt, measure, "Installs into", f_body_.Get(), x0, cy, text_w, theme_.text, true);
+  Text(rt, measure, "Installs into", skin_ ? f_strong_.Get() : f_body_.Get(), x0, cy, text_w, theme_.text, true);
   Button(rt, measure, kOptions, D2D1::RectF(right - kButtonW, cy + 2.0f, right, cy + 2.0f + kButtonH), "Options...",
          false, true);
   Text(rt, measure, rex::path_to_show(choices_.install_dir), f_small_.Get(), x0, cy + 21.0f, text_w, theme_.text2,
@@ -1561,13 +1695,20 @@ void SetupWindow::UpdateSpace() {
   free_ = FreeSpace(choices_.install_dir);
   if (!dir_by_hand_ && !options_.in_place && options_.installed_at.empty() && options_.other_dir && needed_ && free_ < needed_) {  // too little room there: the drive where the player's things lie, if that has more
     const fs::path other = options_.other_dir(choices_);
-    if (!other.empty() && FreeSpace(other) >= needed_ && (!options_.check_dir || options_.check_dir(other).empty())) {
+    if (!other.empty() && FreeSpace(other) >= needed_ && (!options_.check_dir || options_.check_dir(other).empty()) && [&] {
+      Choices there = choices_;
+      there.install_dir = other;
+      return !options_.check_place || options_.check_place(there).empty();
+    }()) {
       REXLOG_INFO("Setup: too little room in {}, so {}", rex::path_to_utf8(choices_.install_dir), rex::path_to_utf8(other));
       choices_.install_dir = other;
       free_ = FreeSpace(other);
     }
   }
   dir_error_ = options_.check_dir && !choices_.install_dir.empty() ? options_.check_dir(choices_.install_dir) : "";
+  if (dir_error_.empty() && options_.check_place && !choices_.install_dir.empty()) {
+    dir_error_ = options_.check_place(choices_);
+  }
   together_ = options_.together ? options_.together(choices_) : "";
 }
 
@@ -1767,6 +1908,9 @@ void SetupWindow::Looked() {
   }
   KillTimer(hwnd_, kLookTimerId);
   looking_ = false;
+  if (UseSkin()) {  // the player's copy has been found, and it has brought pictures
+    CreateFormats();
+  }
   if (look_slot_ < 0) {
     looked_in_ = look_at_;
     shown_in_ = look_answer_.in;
@@ -2257,6 +2401,9 @@ LRESULT SetupWindow::Handle(UINT msg, WPARAM wp, LPARAM lp) {
     case WM_SETTINGCHANGE:
     case WM_THEMECHANGED:
       if (setup::test.theme.empty()) {
+        if (skin_) {
+          break;  // it has its own colours, light or dark
+        }
         theme_ = MakeTheme(SystemDark(), options_.accent);
         BOOL dark = theme_.dark;
         DwmSetWindowAttribute(hwnd_, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
@@ -2475,6 +2622,7 @@ Outcome SetupWindow::Run(Choices* chosen) {
                                  reinterpret_cast<IUnknown**>(dwrite_.GetAddressOf())))) {
     return Outcome::kUnavailable;
   }
+  UseSkin();
   CreateFormats();
 
   const HINSTANCE instance = GetModuleHandleW(nullptr);

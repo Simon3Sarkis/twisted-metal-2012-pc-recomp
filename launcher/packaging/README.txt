@@ -1,4 +1,4 @@
-Twisted Metal - PC version 1.0.0
+Twisted Metal - PC version 1.0.1
 ================================
 
 The PlayStation 3 game Twisted Metal (2012) as a PC program. It is made on your PC, once, from your own copy of the
@@ -30,7 +30,8 @@ Playing
   Configuration" (Start menu, or beside Twisted Metal.exe). Close the game first: while it runs, nothing is saved there.
 - No picture, or a wrong one, after a change? Close the game, start Twisted Metal Configuration, RESTORE DEFAULTS, SAVE.
 - F2 shows the frame rate, F11 or Alt+Enter changes between whole screen and window. Alt+F4 ends the game.
-- Controllers, keyboard and mouse work by themselves; what you used last leads.
+- Controllers, keyboard and mouse work by themselves; what you used last leads. Haptics for a DualSense on its USB cable and
+  a Switch Pro: PC SETTINGS, CONTROLS.
 - Photo mode: F3 in a match, or the tab in the pause menu. The pictures are in your folder Pictures\Twisted Metal.
 - HDR: switch it on in Windows first, then PC SETTINGS, DISPLAY, HDR and HDR CALIBRATION.
 - Any button skips a logo, held for one second it skips a film. SKIP INTRO (PC SETTINGS, SYSTEM) starts in the main menu.

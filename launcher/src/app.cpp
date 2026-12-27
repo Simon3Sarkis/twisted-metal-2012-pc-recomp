@@ -2,7 +2,7 @@
 // From then on the game's own window opens at once and nothing comes before it. What a new version of the port or a new graphics driver needs is made in that window, with a picture of how far it is.
 //   --setup               the setup window again, with everything chosen as it is (also: Shift held at the start, or from the game's settings)
 //   --repair              looks at every file that the setup made or copied and makes the bad ones again; then the game
-//   --engine              the game alone, as the variables TMX_... say it, without any of the above (docs/TECHNICAL.md)
+//   --engine              the game alone, as the variables TMX_... say it, without any of the above (docs/STATUS.md)
 //   --prepare --game PATH --update PATH --decrypt PATH [--system PS3UPDAT.PUP] [--data FOLDER] [--copy]      everything the setup does, without a window: prints "progress 0.40 text" lines (RecompLauncher's setup step). What is not said is as it was the last time (user/setup.ini)
 //   --add-update: the setup, for the update of a game that is set up already
 //   --prepare ... --without-update      if no update is said or found, on without it: the game as it came on the disc, version 1.00 (a wrong one that is said stays a mistake)
@@ -21,6 +21,7 @@
 #include "where.h"
 #include "bring_saves.h"
 #include "report.h"
+#include "skin.h"
 #include "../overlay/program.h"
 #include <algorithm>
 #include <atomic>
@@ -122,7 +123,7 @@ static uint64_t space_for(const setup::Choices& c, bool move_in) { Found d = che
 static std::vector<uint8_t> own_icon() { HRSRC r = FindResourceW(nullptr, MAKEINTRESOURCEW(ID_PICTURE), RT_RCDATA); HGLOBAL g = r ? LoadResource(nullptr, r) : nullptr; auto* p = g ? (const uint8_t*)LockResource(g) : nullptr; return p ? std::vector<uint8_t>(p, p + SizeofResource(nullptr, r)) : std::vector<uint8_t>(); }
 static const char* const kSaves = "Your saved games and settings stay.";
 static setup::Outcome first_start(setup::Choices* chosen, bool move_in, const Installed& before) {      // before: an earlier version of the port that is brought up to this one, where it is
-    setup::Options o; o.game_name = kName; o.art = own_icon(); o.intro = "PC version. It is made on this PC from your own copy of the game."; o.busy_text = "Installing. This takes a few minutes; it can be stopped and goes on from there."; o.nothing_changed = "Nothing in your own files was changed. You can try again: what is done already stays."; std::error_code w; o.done_text = fs::is_regular_file(home / kSettingsProgram, w) ? "The game starts now. Its settings are in its own menus, and in Twisted Metal Configuration." : "The game starts now. Its settings are in its own menus."; o.play_when_done = !args.stay; o.in_place = !move_in;
+    setup::Options o; o.skin = [] { return skin_now(); }; o.game_name = kName; o.art = own_icon(); o.intro = "PC version. It is made on this PC from your own copy of the game."; o.busy_text = "Installing. This takes a few minutes; it can be stopped and goes on from there."; o.nothing_changed = "Nothing in your own files was changed. You can try again: what is done already stays."; std::error_code w; o.done_text = fs::is_regular_file(home / kSettingsProgram, w) ? "The game starts now. Its settings are in its own menus, and in Twisted Metal Configuration." : "The game starts now. Its settings are in its own menus."; o.play_when_done = !args.stay; o.in_place = !move_in;
     installed_at = before.at; const bool set_up = !memory.get("disc").empty(); fill_page(o, home, downloads_at(), args.add_update);
     o.extra_label = "Play from the folder where the game lies (saves 13 GB)"; o.extra_shown = [](const setup::Choices& c) { std::error_code e; return !c.discs[0].empty() && fs::is_directory(c.discs[0], e); }; o.space_needed = [=](const setup::Choices& c) { return space_for(c, move_in); }; o.make_steps = [=](const setup::Choices& c) { return steps_for(c, move_in); }; o.check_dir = [=](const fs::path& p) { return unusable(move_in ? p / "data" : p, false); }; if (!move_in) o.preset.install_dir = data;
     o.other_dir = [](const setup::Choices& c) { const fs::path r = (c.discs[0].empty() ? home : fs::path(c.discs[0])).root_path(); return r.empty() || r.wstring().starts_with(L"\\\\") ? fs::path() : r / "Games" / kName; };
@@ -155,10 +156,15 @@ static one::Work repair_work() {                                      // every f
     auto more = code_work(); for (auto& s : more.steps) w.steps.push_back({ s.label, s.weight, [run = s.run](setup::StepContext& x) { return lost.empty() ? run(x) : std::string(); } }); return w;
 }
 // What suits this PC is chosen at the first start, when there is no user/settings.ini (pc::start). RecompLauncher's page may have written one before, with only the rows that were changed there: the game always writes these six, so without one of them it never wrote the file, and every row that is missing is chosen now
+// 1.0.0 left the picture effects to the processor on all built-in graphics by itself: blurred, slow, and with Intel's driver for Windows in wrong colours. Such a file is changed once, and only this row; whoever switches it off again keeps that
+static void effects_once(const std::wstring& file) {
+    if (!memory.get("effects_once").empty()) return; std::string t, v; if (!read_file(file, t) || t.find('\0') != t.npos) return; memory.set("effects_once", "1"); Ini i; i.parse(t); options_for_display(); if (!pc::this_pc().built_in()) return;
+    for (auto& o : options()) if (o.key == "gpu_effects" && i.find(o.part, o.name, v) && v == "cpu") { i.set(o.part, o.name, "gpu"); say(write_file(file, i.text()) ? "built-in graphics (" + pc::this_pc().graphics + "): the picture effects are done by the graphics card from now on, as version 1.0.0 should have chosen" : "settings.ini cannot be written"); }
+}
 static void first_settings() {
-    const std::wstring file = (data / "user/settings.ini").wstring(); if (GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES) { if (args.prepare) pc::start(file); return; }
-    std::string t, v; if (!read_file(file, t) || t.find('\0') != t.npos) return; Ini i; i.parse(t); options_for_display(); bool whole = true; for (auto& o : options()) for (const char* k : { "screen_mode", "window_size", "aspect", "resolution", "gpu_effects", "frame_rate" }) if (o.key == k) whole &= i.find(o.part, o.name, v) != nullptr; if (whole) return;
-    const pc::Pc p = pc::this_pc(); int n = 0; for (auto& o : options()) if (o.ready && !i.find(o.part, o.name, v)) i.set(o.part, o.name, o.is_key ? o.otherwise : pc::suits(o, p)), n++; say(write_file(file, i.text()) ? std::format("settings.ini was never written by the game: {} rows are chosen for this PC, the others stay", n) : "settings.ini cannot be written");
+    const std::wstring file = (data / "user/settings.ini").wstring(); if (GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES) { memory.set("effects_once", "1"); if (args.prepare) pc::start(file); return; }
+    std::string t, v; if (!read_file(file, t) || t.find('\0') != t.npos) return; Ini i; i.parse(t); options_for_display(); bool whole = true; for (auto& o : options()) for (const char* k : { "screen_mode", "window_size", "aspect", "resolution", "gpu_effects", "frame_rate" }) if (o.key == k) whole &= i.find(o.part, o.name, v) != nullptr; if (whole) { effects_once(file); return; }
+    memory.set("effects_once", "1"); const pc::Pc p = pc::this_pc(); int n = 0; for (auto& o : options()) if (o.ready && !i.find(o.part, o.name, v)) i.set(o.part, o.name, o.is_key ? o.otherwise : pc::suits(o, p)), n++; say(write_file(file, i.text()) ? std::format("settings.ini was never written by the game: {} rows are chosen for this PC, the others stay", n) : "settings.ini cannot be written");
 }
 // ---- without a window, for RecompLauncher
 struct Console : setup::StepContext { double from = 0, share = 1; std::string label, last; ULONGLONG when = 0; int percent = -1; void print(double f) { int p = (int)((from + f * share) * 1000); ULONGLONG t = GetTickCount64(); if (p == percent || t - when < 200) return; percent = p; when = t; std::lock_guard l(m); printf("progress %.3f %s%s%s\n", p / 1000.0, label.c_str(), last.empty() ? "" : ": ", last.c_str()); fflush(stdout); } void Progress(double f) override { print(f); } void Detail(std::string s) override { std::lock_guard l(m); last = std::move(s); } bool Cancelled() const override { return false; } std::mutex m; };

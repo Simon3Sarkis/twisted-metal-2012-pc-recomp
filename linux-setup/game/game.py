@@ -1,6 +1,6 @@
 """Twisted Metal (2012) for the general Linux setup (kit: linux_setup). Everything that is this game and no other: what the player's files have to look like, and the steps from them to the game's own code."""
 from words import _
-TITLE, PROGRAM, FOLDER, TITLE_ID, VERSION = 'Twisted Metal', 'twisted-metal', 'TwistedMetal', 'BCUS98106', '1.0.0'
+TITLE, PROGRAM, FOLDER, TITLE_ID, VERSION = 'Twisted Metal', 'twisted-metal', 'TwistedMetal', 'BCUS98106', '1.0.1'
 CODE = 'tmx_code.so'                                                   # the player's half: the game's own program, translated and compiled here
 EDITION = 'Twisted Metal, US edition (BCUS98106)'; SOUNDS_LIKE = ('twistedmetal',)
 SAMPLE = (('PS3_GAME/USRDIR/EBOOT.BIN', 16309120), ('PS3_GAME/USRDIR/audio/globals/weapons.bnk', 9869579), ('PS3_GAME/USRDIR/audio/globals/global.bnk', 3053440), ('PS3_GAME/USRDIR/tmxconfig.sdat', 22080), ('PS3_GAME/TROPDIR/NPWR00295_00/TROPHY.TRP', 4793392))      # always there; the first one is the program and begins with SCE if the copy is decrypted

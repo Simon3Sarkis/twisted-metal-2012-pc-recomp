@@ -12,6 +12,7 @@
 
 #include <memory>
 #include <string_view>
+#include <functional>
 #include <vector>
 
 #include <imgui.h>
@@ -78,6 +79,8 @@ class Painter : public TextMeasure {
 };
 
 // One style part; exposed for the tests.
+// Who paints the shapes of the kind kPainted. Asked for every frame: it has to keep what it has painted
+void PaintedWith(std::function<ImTextureID(int which, int width, int height, float scale, uint32_t seed)> how);
 void DrawShapes(ImDrawList* list, const Shapes& shapes, const Rect& part, const Rect& window,
                 float scale);
 

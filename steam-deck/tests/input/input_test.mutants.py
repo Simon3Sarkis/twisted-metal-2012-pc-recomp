@@ -9,7 +9,7 @@
     ('input.cpp', 'o.press[i] = config.pressure ? way[i] : way[i] ? 255 : 0;', 'o.press[i] = way[i];', 'pressure'),
     ('input_devices.cpp', 'axes >= 4 && buttons >= 10 && hats', 'false', 'plain'),
     ('input_devices.cpp', '(Uint16)(small ? 65535 * strength / 100 : 0)', '(Uint16)(small ? 65535 : 0)', 'feedback'),
-    ('input_devices.cpp', 'if (off || port < 0) small = large = 0;', '', 'feedback'),
+    ('input_devices.cpp', 'if (off || port < 0 || o.way) small = large = 0;', 'if (o.way) small = large = 0;', 'feedback'),
     ('input_devices.cpp', 'if (port != o.port_sent)', 'if (false)', 'players'),
     ('input_devices.cpp', 'if (c != o.rgb_sent)', 'if (false)', 'feedback'),
     ('input_devices.cpp', 'mode == 1 ? 1 : mode == 2 && level', 'mode == 2 && level', 'feedback'),

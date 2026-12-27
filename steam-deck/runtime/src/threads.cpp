@@ -68,7 +68,10 @@ void place_thread(bool spu) {
 }
 
 // The sound engine works in bursts of a few milliseconds, and one that ends too late is a hole in the sound: Windows gives it a processor first. Its load is one thread's at most. TMX_SOUND_PRIORITY=0: like all others
-void place_sound() { static const char* const e = getenv("TMX_SOUND_PRIORITY"); if (!(e && *e == '0') && !SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST)) log("Windows does not let the sound go first (error %lu)", GetLastError()); }
+// On a processor with quick and slow cores it also stays on the quick ones: on a slow one it needs about twice as long, and one such core is not enough for a big fight (a log from an Iris Xe laptop, December 2026: 99 % busy, behind 320 times in 24 minutes)
+std::vector<ULONG> quick_cores(const std::vector<Cpu>& all) { u32 most = 0, least = ~0u; std::vector<ULONG> r; for (auto& c : all) most = std::max(most, c.kind), least = std::min(least, c.kind); if (!all.empty() && most != least) for (auto& c : all) if (c.kind == most) r.push_back(c.set); return r; }
+void place_sound() { static const char* const e = getenv("TMX_SOUND_PRIORITY"); if (!(e && *e == '0')) { static const std::vector<ULONG> quick = quick_cores(cpus()); static bool told; if (!quick.empty() && SetThreadSelectedCpuSets(GetCurrentThread(), quick.data(), (ULONG)quick.size()) && !std::exchange(told, true)) log("the sound engine stays on the %zu quick processors of this PC", quick.size()); }
+    if (!(e && *e == '0') && !SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST)) log("Windows does not let the sound go first (error %lu)", GetLastError()); }
 
 // ---- thread local storage: { 0x30 bytes for the system, the program's image, zeros }; r13 points 0x7000 behind the image's start
 void tls_layout(u32 image, u32 file_size, u32 memory_size) { tls_image = image; tls_file = file_size; tls_size = memory_size; }

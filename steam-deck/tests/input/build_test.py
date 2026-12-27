@@ -9,7 +9,7 @@ if known: os.environ.setdefault('TMX_MAPPINGS', str(known[0]))
 os.environ.update({k: '0' for k in ('SDL_JOYSTICK_HIDAPI', 'SDL_XINPUT_ENABLED', 'SDL_JOYSTICK_RAWINPUT', 'SDL_JOYSTICK_DIRECTINPUT', 'SDL_JOYSTICK_WGI', 'SDL_JOYSTICK_GAMEINPUT')})      # a real controller that is plugged in would take a place
 CL = Path(r'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\Llvm\x64\bin\clang-cl.exe')
 FLAGS = '-nologo -std:c++20 -O2 -Z7 -EHsc -W4 -arch:AVX2 -clang:-ffp-contract=off -clang:-frounding-math -D_CRT_SECURE_NO_WARNINGS -Wno-unused-function -Wno-missing-field-initializers -Wno-unused-label'.split(); LIBS = 'user32 gdi32 shell32 winmm imm32 setupapi version ole32 oleaut32 advapi32 cfgmgr32'.split()
-PARTS = {'input': ['input', 'input_options', 'input_devices'], 'buttons': ['input', 'input_options', 'input_devices', 'button_pictures']}; what = sys.argv[1]
+PARTS = {'input': ['input', 'input_options', 'input_devices', 'input_haptics'], 'buttons': ['input', 'input_options', 'input_devices', 'input_haptics', 'button_pictures']}; what = sys.argv[1]
 def cc(src, obj, first=SRC): r = subprocess.run([str(CL), *FLAGS, f'-I{first}', f'-I{SRC}', f'-I{SDL / "include"}', f'-I{R / "runtime/include"}', '-c', str(src), f'-Fo{obj}'], capture_output=True, text=True); return r.returncode, r.stdout + r.stderr
 def link(objs, exe): r = subprocess.run([str(CL), '-nologo', *map(str, objs), str(SDL / 'SDL3-static.lib'), f'-Fe{exe}', '-link', *[x + '.lib' for x in LIBS]], capture_output=True, text=True); return r.returncode, r.stdout + r.stderr
 def build():

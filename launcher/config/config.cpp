@@ -11,6 +11,7 @@
 #include "game.h"
 #include "../overlay/style.h"
 #include "../overlay/world.h"
+#include "../src/art.h"
 #include "../src/options.h"
 #include "../src/pc_settings.h"
 #include "../src/pointer.h"
@@ -94,12 +95,17 @@ static void act() {                                                   // after e
 
 // ---- drawing
 static rex::ui::PauseMenuStyle look_of_window() {                     // the menu's look, with room for the line that says how things stand, on a ground of its own instead of a game
-    auto s = ui::make_pause_style(); s.layout.title_top = 40; s.layout.rows_top = 236; s.layout.panel_top = 206; s.layout.margin = std::min(s.layout.margin, 60.0f); s.layout.column_width = 400; s.layout.setting_height = 50; s.layout.help_height = 100; return s;
+    auto s = ui::make_pause_style(); s.layout.title_top = 40; s.layout.rows_top = 236; s.layout.panel_top = 206; s.layout.margin = std::min(s.layout.margin, 60.0f); s.layout.column_width = 400; s.layout.setting_height = 50; s.layout.help_height = 100;
+    // The same burnt metal and red paint as the setup window (src/skin.cpp) and the setup for Linux, painted for each size (src/art.cpp)
+    using namespace rex::ui::pause_menu; auto by = [](ui::Art a, uint32_t seed, float reach, Color tint = 0xFFFFFFFF) { return Painted({}, (int)a, seed, reach, tint); };
+    s.scrim = { by(ui::Art::backdrop, 1, 0) }; const Shapes row{ Fill({}, Flat(0x00000058)) }; s.column = { by(ui::Art::panel, 3, 40) }; s.settings_panel = { by(ui::Art::panel, 8, 18) }; s.box = { by(ui::Art::panel, 12, 18) }; s.help_panel = { by(ui::Art::panel, 5, 18) };
+    s.row_focused_part = { by(ui::Art::bar_red, 21, 4) }; s.setting_part = row; s.setting_focused_part = { by(ui::Art::bar_red, 41, 3) }; s.button_part = { by(ui::Art::bar_dark, 51, 4) }; s.button_focused_part = { by(ui::Art::bar_red, 61, 4) }; return s;
 }
 struct Canvas : ui::World {
     Painter painter; float font_scale = 0; string title = ui::resource(ID_FONT_TITLE); ~Canvas() { ImGui::SetCurrentContext(c); painter.Release(); }
     void paint(int w, int h) {
-        w = std::max(w, 64); h = std::max(h, 64); begin(w, h); const float scale = ScaleFor((float)w, (float)h); if (scale != font_scale && !title.empty()) { rex::ui::perf_overlay::Font f; f.name = "Anton"; f.ttf.assign(title.begin(), title.end()); painter.SetGameFont(MakeFontSizes(f, menu->style(), scale)); font_scale = scale; }
+        w = std::max(w, 64); h = std::max(h, 64); static int was_w, was_h; if (w != was_w || h != was_h) was_w = w, was_h = h, ui::art_forget();      /* pictures of another size: none of them is in use now */ static const bool painted = [] { PaintedWith([](int which, int pw, int ph, float s, uint32_t seed) { return ui::art((ui::Art)which, pw, ph, s, seed).id(); }); return true; }(); (void)painted;
+        begin(w, h); const float scale = ScaleFor((float)w, (float)h); if (scale != font_scale && !title.empty()) { rex::ui::perf_overlay::Font f; f.name = "Anton"; f.ttf.assign(title.begin(), title.end()); painter.SetGameFont(MakeFontSizes(f, menu->style(), scale)); font_scale = scale; }
         painter.SetPlainFonts(plain, strong); painter.Prepare(&drawer); menu->UpdateLayout((float)w, (float)h, painter); auto* list = ImGui::GetBackgroundDrawList(); painter.Draw(list, *menu, 1);
         if (const string t = status(); !t.empty()) {                  // between the title and the rows; smaller, then in two lines, when it is long
             const Layout& l = menu->layout(); const float room = l.title.width(), y = l.title.y1 + 14 * scale; float size = 25 * scale; const float wide = strong->CalcTextSizeA(size, FLT_MAX, 0, t.c_str()).x; if (wide > room) size = std::max(size * room / wide * 0.99f, 19 * scale); const ImU32 colour = running || !readable || damaged ? IM_COL32(255, 176, 96, 255) : IM_COL32(242, 236, 226, 255);

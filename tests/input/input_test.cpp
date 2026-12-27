@@ -1,6 +1,7 @@
 // The input layer with pretended controllers, keys and a mouse: what goes in at one end against what the game gets at the other. Nothing here touches a real device or a window.
 #include "input.h"
 #include "input_double.h"
+#include "input_haptics.h"
 #include "input_leader.h"
 #include "input_teach.h"
 #include <algorithm>
@@ -108,6 +109,24 @@ static void feedback() {  // motors, lamps, triggers
         if (k == DUALSHOCK_4 || k == DUALSENSE) { CHECK(back().rgb == 0x000040); CHECK(set("light", "red")); CHECK(soon([&] { return back().rgb == 0xFF0000; })); light(0, 0x123456); CHECK(soon([&] { return back().rgb == 0x123456; })); light(0, 0xFFFFFFFF); CHECK(set("light", "off")); CHECK(soon([&] { return back().rgb == 0; })); CHECK(set("light", "player")); }
         rumble(0, 1, 255); CHECK(soon([&] { return back().low == 65535; })); quiet(); CHECK(back().low == 0 && back().high == 0); pretend_quiet_never(); rumble(0, 0, 0); CHECK(set("trigger_motors", "off")); unplug(id);
     }
+}
+static std::atomic<uint32_t> blows_{ 0 };
+static void fine() {  // real haptics: the tones for a Switch controller instead of its motors, who keeps the motors, and that it ends
+    host.happens = [](uint32_t port, Happens& h) { if (port == 0) h.blows = blows_, h.blow = 1, h.side = 1; };
+    auto asleep = [](const std::vector<uint8_t>& e) { static const uint8_t rest[4] = { 0, 1, 0x40, 0x40 }; return e.size() == HD_PACKET && e[0] == 0x10 && !memcmp(e.data() + 2, rest, 4) && !memcmp(e.data() + 6, rest, 4); };
+    for (Kind k : { SWITCH_PRO }) {
+        const uint32_t id = plug(k); auto back = [&] { return pretend_feedback(id); }; rumble(0, 0, 200); CHECK(soon([&] { return back().low == 200 * 257; })); CHECK(back().effects == 0);      // off, as shipped: the motors
+        CHECK(set("haptics", "vibration")); CHECK(soon([&] { return back().low == 0 && back().effects > 2 && !asleep(back().effect); })); const uint32_t n = back().effects; Sleep(400); const uint32_t m = back().effects - n; CHECK(m > 8 && m < 30);      // tones now, and not too many packets
+        rumble(0, 0, 0); CHECK(soon([&] { return asleep(back().effect); })); const uint32_t s = back().effects; Sleep(200); CHECK(back().effects == s); blows_++; Sleep(100); CHECK(back().effects == s);      // still is still. "vibration": a blow of the game's own is not felt
+        CHECK(set("haptics", "full")); Sleep(100); blows_++; CHECK(soon([&] { const auto e = back().effect; return e.size() == HD_PACKET && e[9] > 0x50 && e[5] < 0x50; })); CHECK(soon([&] { return asleep(back().effect); }));      // it came from the right
+        rumble(0, 0, 255); CHECK(soon([&] { return !asleep(back().effect); })); front = false; CHECK(soon([&] { return asleep(back().effect); })); front = true; CHECK(soon([&] { return !asleep(back().effect); })); { const auto loud = [&] { const auto e = back().effect; return e.size() == HD_PACKET ? (e[5] - 0x40) * 2 : 0; }; Sleep(100); const int full = loud(); set("vibration", "0"); Sleep(100); CHECK(loud() == full); set("vibration", "100"); CHECK(set("haptics_strength", "25")); CHECK(soon([&] { return !asleep(back().effect) && loud() < full - 40; })); CHECK(set("haptics_strength", "100")); CHECK(soon([&] { return loud() == full; })); }      // a strength of its own
+        quiet(); CHECK(asleep(back().effect)); pretend_quiet_never(); CHECK(set("haptics", "off")); CHECK(soon([&] { return back().low == 65535; })); rumble(0, 0, 0); unplug(id);
+    }
+    CHECK(set("haptics", "full")); for (Kind k : { XBOX_360, XBOX_ONE, DUALSHOCK_4, DUALSENSE, JOYCON_LEFT, JOYCON_PAIR }) { const uint32_t id = plug(k); rumble(0, 0, 255); if (!soon([&] { return pretend_feedback(id).low == 65535; })) printf("  %s\n", kind_name(k)); CHECK(pretend_feedback(id).low == 65535); rumble(0, 0, 0); unplug(id); }      // no way to anything finer (Joy-Cons: the driver refuses, as SDL does for a pair): the motors
+    {   // the coils of one DualSense on a cable; with a second one both have their motors, and the coils again when it has gone
+        line_pretend(true); const uint32_t a = plug(DUALSENSE); rumble(0, 0, 255); Sleep(150); CHECK(pretend_feedback(a).low == 0); const uint32_t b = plug(DUALSENSE); rumble(1, 0, 255); CHECK(soon([&] { return pretend_feedback(a).low == 65535 && pretend_feedback(b).low == 65535; })); unplug(b); CHECK(soon([&] { return pretend_feedback(a).low == 0; })); line_pretend(false); CHECK(soon([&] { return pretend_feedback(a).low == 65535; })); rumble(0, 0, 0); unplug(a);
+    }
+    const uint32_t id = plug(SWITCH_PRO); rumble(0, 0, 255); CHECK(soon([&] { return pretend_feedback(id).effects > 0; })); CHECK(pretend_feedback(id).low == 0); rumble(0, 0, 0); unplug(id); CHECK(set("haptics", "off"));      // the one before it was refused, this one not
 }
 static void players() {  // hot plugging and places
     uint32_t a = plug(DUALSENSE), b = plug(XBOX_360), c = plug(SWITCH_PRO); CHECK(port_of(a) == 0 && port_of(b) == 1 && port_of(c) == 2); CHECK(connected() == 7); pretend_button(b, PAD_CODE, 255); CHECK(soon([&] { return pressed(pad(1)) == 1 << CROSS; })); CHECK(resting(pad(0)) && resting(pad(2))); if (!resting(pad(0))) show(pad(0)); if (!resting(pad(2))) show(pad(2));
@@ -336,6 +355,6 @@ static void cost() {
 }
 static void again() { for (int i = 0; i < 3; i++) { uint32_t id = plug(DUALSHOCK_4); rumble(0, 1, 255); soon([&] { return pretend_feedback(id).low > 0; }); stop(); CHECK(connected() == 1); CHECK(pretend_feedback(id).low == 0); pretend_gone(id); CHECK(start()); } }
 int main(int n, char** a) {
-    setvbuf(stdout, nullptr, _IONBF, 0); static const struct { const char* name; void (*f)(); } tests[] = { { "older", older }, { "kinds", kinds }, { "adaptive", adaptive }, { "the_end", the_end }, { "pressure", pressure }, { "plain", plain }, { "feedback", feedback }, { "players", players }, { "lost", lost }, { "held", held }, { "prompts", prompts }, { "quick", quick }, { "hands", hands_ }, { "letgo", letgo }, { "which", which }, { "actions", actions }, { "steering", steering }, { "turbo", turbo }, { "mouse", mouse }, { "motion", motion }, { "binding", binding }, { "pointer", pointer }, { "two", two }, { "twin", twin }, { "taught", taught }, { "waits", waits }, { "goes_on", goes_on }, { "family", family }, { "cost", cost }, { "again", again } };
+    setvbuf(stdout, nullptr, _IONBF, 0); static const struct { const char* name; void (*f)(); } tests[] = { { "older", older }, { "kinds", kinds }, { "adaptive", adaptive }, { "the_end", the_end }, { "pressure", pressure }, { "plain", plain }, { "feedback", feedback }, { "fine", fine }, { "players", players }, { "lost", lost }, { "held", held }, { "prompts", prompts }, { "quick", quick }, { "hands", hands_ }, { "letgo", letgo }, { "which", which }, { "actions", actions }, { "steering", steering }, { "turbo", turbo }, { "mouse", mouse }, { "motion", motion }, { "binding", binding }, { "pointer", pointer }, { "two", two }, { "twin", twin }, { "taught", taught }, { "waits", waits }, { "goes_on", goes_on }, { "family", family }, { "cost", cost }, { "again", again } };
     int all = 0; for (auto& t : tests) { bool want = n < 2; for (int i = 1; i < n; i++) want |= !strcmp(a[i], t.name); if (!want) continue; running = t.name; begin(); int was = bad; t.f(); printf("%-10s %s\n", t.name, bad == was ? "good" : "BAD"); all++; } stop(); printf("%d tests, %d mistakes\n", all, bad); return bad ? 1 : 0;
 }

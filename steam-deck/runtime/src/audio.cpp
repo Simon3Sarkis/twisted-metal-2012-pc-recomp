@@ -43,6 +43,7 @@ static u64 count(SoundPort& p) {                                      // gives t
         if (p.begun) { missed_now = true; report_.due++; report_.missed++; report_.gaps += !p.missing++; report_.longest = std::max(report_.longest, p.missing); } return 0; }
     p.begun = true; report_.due++; return std::exchange(p.missing, 0);
 }
+SoundHeard sound_heard(bool at_end) { if (at_end) return { bridge.dry, report_.late, report_.waited_us }; Guard g_; return { bridge.dry, report_.late, report_.waited_us }; }      // at_end: from the last words, where the failing thread may hold this lock; plain numbers, one of them may be a moment old
 static bool ending; static u64 starved, pulls, latest_clock, latest_output;               // how often the device had played everything before more came; microseconds the two threads came late at most
 static void tell() {
     if (static bool ended; std::exchange(ending, false) && !ended) ended = true, sound::last();      // sound_watch.cpp
@@ -74,7 +75,7 @@ static void period(u64 stamp) {
 #ifdef _WIN32
 constexpr u32 kWaits = 70000;
 #else
-constexpr u32 kWaits = 40000;                                         // Steam Deck: the store there holds 22 ms more. Seven made-up delays of 45 to 100 ms in turns left 95 ms of silence in 110 s with 40 ms and the quick way back (below), 277 ms with the PC's form: the owner's version stays as it was
+constexpr u32 kWaits = 40000;                                         // Steam Deck: the store there holds 22 ms more. Seven made-up delays of 45 to 100 ms in turns left 95 ms of silence in 110 s with 40 ms and the quick way back (below), 277 ms with the PC's form: the earlier version stays as it was
 #endif
 u32 sound_waits = [] { const char* e = getenv("TMX_SOUND_WAIT"); return e && *e ? std::min((u32)atoi(e), 100u) * 1000 : kWaits; }();
 static bool late_block() {                                            // a port that is being served has nothing at the read index

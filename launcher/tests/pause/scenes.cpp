@@ -83,7 +83,7 @@ FakeSettings::FakeSettings(bool long_texts) {
       "Borderless covers the screen; exclusive also lets you pick the refresh rate.", false,
       {"Windowed", "Borderless", "Exclusive"}, 1);
   add("Display", "Display", "The monitor the game is shown on.", false,
-      {"1: Monitor A", "2: Monitor B"}, 0);
+      {"1: DELL AW3423DWF", "2: LG ULTRAGEAR"}, 0);
   add("Display", "Refresh rate",
       "Exclusive fullscreen only; windowed and borderless use the desktop's rate.", false,
       {"Current (165 Hz)", "60 Hz", "120 Hz", "144 Hz", "165 Hz"}, 0);

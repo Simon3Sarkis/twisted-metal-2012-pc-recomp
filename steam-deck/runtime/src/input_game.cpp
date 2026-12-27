@@ -2,6 +2,8 @@
 #include "places.h"
 #include "input.h"
 #include "rt.h"
+#include <algorithm>
+#include <cmath>
 namespace tmx::input {
 using namespace tmx::rt;
 // Players: 17 blocks at PLAYER. +8E94 what it is (0 nobody; bit 0 a person, bit 1 the computer), +951C the number of its controller, +9524 its place on this screen (-1: not on this screen). VEHICLES: a pointer for each of the 17, 0 = none.
@@ -29,5 +31,23 @@ Where game_where(uint32_t port) {
     return IN_CAR;
 }
 uint32_t game_players() { uint32_t m = 0; if (loaded()) for (uint32_t i = 0, p = PLAYER; i < COUNT; i++, p += PLAYER_SIZE) if (word(p + PLAYER_(0x8E94)) & 1 && word(p + PLAYER_(0x9524)) < 4 && word(p + PLAYER_(0x951C)) < PORTS) m |= 1u << word(p + PLAYER_(0x951C)); return m; }
+// Real haptics. The car: +8520 its speed in three directions, +3950 where it looks, +28 its health, +5CF3 and every 160 behind it whether a wheel stands on the ground. Without the update they lie further on: +8550, +3990 (found by comparing the code of both versions; the wheels are not known there)
+void game_happens(uint32_t port, Happens& h) {
+    struct Was { uint32_t v = 0; float x[3]{}, own[2]{}, health = 0, turbo = 0; uint32_t left[13]{}, heavy = 0, blows = 0; float blow = 0, side = 0, load = 0; ULONGLONG boost = 0, blown = 0, at = 0; }; static Was all[PORTS]; if (port >= PORTS) return; Was& w = all[port];
+    h = {}; const Where where = game_where(port); const uint32_t v = game_vehicle(port); if (!v || where == IN_MENU || where == IN_SHOT || where == AT_GUN) { if (where == AT_GUN) h.left_fires = 13; h.heavy = w.heavy; h.blows = w.blows; w.v = 0; return; }
+    const uint32_t on = first_version ? 0x30 : 0; auto real = [](uint32_t a) { const uint32_t b = far_word(a); float f; memcpy(&f, &b, 4); return std::isfinite(f) ? f : 0.f; }; const ULONGLONG t = GetTickCount64();
+    float x[3], f[2]; for (int i = 0; i < 3; i++) x[i] = real(v + 0x8520 + on + 4 * i); for (int i = 0; i < 2; i++) f[i] = real(v + 0x3950 + (first_version ? 0x40 : 0) + 4 * i); const float speed = std::sqrt(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]), fast = std::clamp(speed / 210, 0.f, 1.f); if (speed > 1e4f) return; const float own[2] = { x[0] * f[0] + x[1] * f[1], x[1] * f[0] - x[0] * f[1] };
+    const float health = real(v + 0x28), turbo = real(v + CAR(0x4D70)); const bool same = w.v == v; bool ground = first_version; for (uint32_t j = 0; j < 4 && !ground; j++) ground = far_word(v + 0x5CF0 + 0x160 * j) & 1;
+    if (same) {
+        float d[3], hard = 0; for (int i = 0; i < 3; i++) d[i] = x[i] - w.x[i], hard += d[i] * d[i]; const float a = own[0] - w.own[0], b = own[1] - w.own[1]; hard = std::sqrt(std::min(hard, a * a + b * b + d[2] * d[2]));      // a blow is one for the world and for the car: a bend turns the speed but not in the car, a slide turns the car but not the speed
+        const float hurt = w.health - health; float blow = hard > 9 ? std::min((hard - 9) / 50 + .15f, 1.f) : 0; if (hurt > .5f) blow = std::max(blow, std::min(.2f + hurt / 60, 1.f));
+        if (blow > 0 && (t - w.blown > 220 || blow > w.blow + .2f)) { w.blows++; w.blow = blow; w.side = hard > 9 ? std::clamp(-(d[0] * f[1] - d[1] * f[0]) / hard, -1.f, 1.f) : 0; w.blown = t; }      // pushed to the left: it came from the right
+        const float push = own[0] - w.own[0]; if (hard > 0.0001f) w.load += (std::clamp(push * 1.5f, 0.f, 1.f) - w.load) * .25f; if (turbo < w.turbo - 0.0005f) w.boost = t + 150;
+    }
+    static const uint32_t kWeapons[13] = { 0x2D40, 0x510, 0x6C0, 0x870, 0x1BA0, 0xBB0, 0x1830, 0x14F0, 0xEC0, 0x12E0, 0xA20, 0x1D40, 0x16A0 }; if (version < 0) for (int i = 0; i < 13; i++) { const uint32_t n = far_word(v + kWeapons[i] + 0x11C); if (same && n < w.left[i]) w.heavy++; w.left[i] = n; }
+    w.v = v; memcpy(w.x, x, sizeof x); memcpy(w.own, own, sizeof own); w.health = health; w.turbo = turbo; const float g = fast * 4, gear = std::min(std::floor(g), 3.f);
+    if (where == IN_HELICOPTER) { h.engine = .45f + .2f * fast; h.load = .5f; } else { h.engine = .16f + (speed > .5f ? .22f + .5f * std::min(g - gear, 1.f) + .04f * gear : 0); h.load = w.load; h.road = ground ? fast : 0; }
+    h.boost = t < w.boost ? 1.f : 0.f; h.heavy = w.heavy; h.blows = w.blows; h.blow = w.blow; h.side = w.side; if (game_scheme(port) != RACE) h.left_fires = 13;
+}
 int game_first_port() { if (loaded()) for (uint32_t i = 0, p = PLAYER; i < COUNT; i++, p += PLAYER_SIZE) if (word(p + PLAYER_(0x8E94)) & 1 && word(p + PLAYER_(0x9524)) == 0) return (int)(word(p + PLAYER_(0x951C)) & 7); return -1; }
 }

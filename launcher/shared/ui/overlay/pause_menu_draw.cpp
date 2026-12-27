@@ -309,6 +309,9 @@ void RectFill(ImDrawList* list, float x0, float y0, float x1, float y1) {
 
 }  // namespace
 
+static std::function<ImTextureID(int, int, int, float, uint32_t)> painted_with;
+void PaintedWith(std::function<ImTextureID(int which, int width, int height, float scale, uint32_t seed)> how) { painted_with = std::move(how); }
+
 void DrawShapes(ImDrawList* list, const Shapes& shapes, const Rect& part, const Rect& window,
                 float scale) {
   std::vector<ImVec2> points;
@@ -349,6 +352,15 @@ void DrawShapes(ImDrawList* list, const Shapes& shapes, const Rect& part, const 
       case Shape::Kind::kRadial:
         DrawRadial(list, r);
         break;
+      case Shape::Kind::kPainted: {
+        const float reach = std::round(s.size * scale);
+        const int w = int(std::lround(r.width() + 2 * reach)), h = int(std::lround(r.height() + 2 * reach));
+        if (painted_with && w > 0 && h > 0) {
+          const float x = std::round(r.x0 - reach), y = std::round(r.y0 - reach);
+          list->AddImage(painted_with(s.count, w, h, scale, s.seed), ImVec2(x, y), ImVec2(x + float(w), y + float(h)));
+        }
+        break;
+      }
       case Shape::Kind::kLines:
         // At most 600 lines whatever the style says.
         for (int i = 0; s.step_x > 0.0f && i < 600; ++i) {

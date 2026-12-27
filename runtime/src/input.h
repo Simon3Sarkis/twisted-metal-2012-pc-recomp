@@ -2,6 +2,7 @@
 // It has no part of the game's runtime in it (the two exceptions are in input_game.cpp), so the launcher uses the same files. Every function may be called from any thread.
 #pragma once
 #include "input_triggers.h"
+#include "haptics.h"
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -43,8 +44,9 @@ struct Host {                                                         // what th
     void (*leads)(bool mouse);                                        // the mouse or a controller has taken the lead: show or hide the pointer now (nothing). Any thread, must come back at once
     uint32_t (*players)();                                            // the ports that have a player of this PC in the game now, a bit for each, 0 = not known (0). From the thread of the devices
     void (*triggers)(uint32_t port, Feels& out);                      // what lies in the triggers of this player now, for a DualSense (nothing). About a hundred times a second from the thread of the devices, while the option "adaptive_triggers" is on
+    void (*happens)(uint32_t port, Happens& out);                     // what is happening to this player now, for real haptics (nothing; haptics.h). About a hundred times a second from the thread of the devices, while the option "haptics" is on full
 };
-Where game_where(uint32_t port); Scheme game_scheme(uint32_t port); int game_first_port(); uint32_t game_players(); void game_triggers(uint32_t port, Feels& out);   // the answers for the game (input_game.cpp)
+Where game_where(uint32_t port); Scheme game_scheme(uint32_t port); int game_first_port(); uint32_t game_players(); void game_triggers(uint32_t port, Feels& out); void game_happens(uint32_t port, Happens& out);   // the answers for the game (input_game.cpp)
 extern Host host;                                                     // to be filled before start()
 bool start(); void stop();                                            // start comes back at once, controllers appear within a second or two; false = no thread. Both may be called again
 void quiet(bool close = false);                                       // for the end of the program: all motors off and all triggers loose now, and nothing is sent to a controller after that. They can still be read, for an error window. close: not even that, and it comes back when the last packet has gone out (some 30 ms, 0.8 s at most)

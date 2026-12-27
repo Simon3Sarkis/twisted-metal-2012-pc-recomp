@@ -1,4 +1,4 @@
-// The menus the other games would show, and settings that behave like the SDK's (SettingsModel).
+// The menus the five games would show, and settings that behave like the SDK's (SettingsModel).
 #pragma once
 
 #include <string>
@@ -12,7 +12,7 @@ struct Game {
   rex::ui::PauseMenuStyle style;
   std::vector<rex::ui::PauseMenuRow> rows;
 };
-// With `game_styles` headers the other games in their styles, else one in the plain style.
+// With `game_styles` headers the five games in their styles, else one in the plain style.
 std::vector<Game> Games();
 // The same menu with texts longer than any game's, and more rows than fit.
 std::vector<rex::ui::PauseMenuRow> LongRows();

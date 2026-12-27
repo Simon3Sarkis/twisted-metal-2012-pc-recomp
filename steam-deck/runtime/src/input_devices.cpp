@@ -1,12 +1,14 @@
 // The thread that owns the devices: controllers through SDL 3 (zlib licence), keyboard and mouse through Windows' raw input. Opening a controller can take more than a second and sending to one may wait for the radio, so nothing of it happens on the game's threads.
 #include "input_inner.h"
+#include "input_haptics.h"
 #include <SDL3/SDL.h>
 #include <atomic>
 typedef unsigned __int64 QWORD;                                         // NEXTRAWINPUTBLOCK needs it and no Windows header has it
 
 namespace tmx::input {
+static bool front;                                                     // a window of ours is in front (the thread of the devices only)
 static HANDLE thread, wake, ready, silent; static std::atomic<bool> quit, silence; static bool sdl;
-struct Open { SDL_Gamepad* pad; SDL_JoystickID id; double sent_at, battery_at, flick_at; int trigger_sent; uint32_t rgb_sent; int port_sent; bool moving, fresh; uint8_t was[PAD_CODES]; bool far_out[4]; float z_was; double z_at; };   // of this thread only, beside slots[]
+struct Open { SDL_Gamepad* pad; SDL_JoystickID id; double sent_at, battery_at, flick_at; int trigger_sent; uint32_t rgb_sent; int port_sent; bool moving, fresh; uint8_t was[PAD_CODES]; bool far_out[4]; float z_was; double z_at; int way; double haptic_at; bool tones, refused; Feeling feeling; };   // of this thread only, beside slots[]
 static Open open_pads[SLOTS]; static Doubles doubles;                 // doubles: one controller that is seen twice (input_double.h)
 
 static Kind kind_of(SDL_Gamepad* p) {
@@ -73,9 +75,26 @@ static void take(int k, double t) {  // what the controller does now
     bool flick = false; if (motion && t - o.flick_at > 0.5) { if (gyr[0] || gyr[1] || gyr[2]) flick = gyr[0] < -5; else if (t - o.z_at > 0.015) { flick = o.z_at > 0 && std::fabs(acc[2] - o.z_was) > 6; o.z_was = acc[2]; o.z_at = t; } if (flick) o.flick_at = t; }
     Lock l; Slot& s = slots[k]; if (s.info.kind == STEAM && std::max(std::abs((int)a[2]), std::abs((int)a[3])) > 6000) stick_at = t; if (lesson.on) return; if (s.info.twin) act = false; if (capturing) { if (down && !captured_code) captured_code = down; } else for (int i = 0; i < PAD_CODES; i++) if (v[i] > s.value[i]) s.peak[i] = std::max(s.peak[i], v[i]); memcpy(s.value, v, sizeof v); memcpy(s.axis, a, sizeof a); if (motion) { memcpy(s.accel, acc, sizeof acc); memcpy(s.gyro, gyr, sizeof gyr); s.motion_seen = true; } if (flick) s.flick = true; if (act) used(k, t);
 }
+// Real haptics (haptics.h). Which way there is for this controller: 0 none, 1 the coils of a DualSense on its cable, 2 the tones of a Switch controller
+static std::atomic<bool> pretends{ false };                           // a test has made up a controller: the coils of a real one on this PC are none of its business
+static double hushed;                                                  // quiet() was called: no tones until then, the program is about to end
+static bool one_wired;                                                 // exactly one DualSense hangs on a cable, looked at before each round: with a second one nobody knows whose sound output it is, so both keep their motors
+static int way_of(const Device& i, int how) { if (!how || i.port < 0 || i.twin) return 0; if (i.kind == DUALSENSE) return !i.wireless && one_wired && line_there() ? 1 : 0; return i.kind == SWITCH_PRO || i.kind == JOYCON_PAIR || i.kind == JOYCON_LEFT || i.kind == JOYCON_RIGHT ? 2 : 0; }
+static void haptic(int k, double t) {
+    Open& o = open_pads[k]; Device info; int how, strength; uint8_t small, large; bool still; { Lock l; const Slot& s = slots[k]; info = s.info; how = config.haptics; strength = config.haptics_strength; small = s.small; large = s.large; still = !front || paused_by_us || lesson.on || !s.there; }
+    const int way = o.refused && info.kind != DUALSENSE ? 0 : way_of(info, how); if (way != o.way) { if (o.way == 2 && !way) { Uint8 p[HD_PACKET]; Feeling::Tones none[2]{}; hd_packet(none, p); SDL_SendGamepadEffect(o.pad, p, sizeof p); } o.way = way; o.feeling.quiet(); Lock l; slots[k].fresh = true; }      // the motors begin or end now
+    if (!way || t - o.haptic_at < (way == 2 ? 0.03 : 0.008)) return; const float dt = (float)std::min(t - o.haptic_at, .1); o.haptic_at = t; Happens h; if (!still && how == (int)Haptics::FULL && host.happens) host.happens((uint32_t)info.port, h);
+    static uint32_t fired[SLOTS]; static double next[SLOTS]; if (h.left_fires > 0) { bool held = false; { Lock l; for (int c : config.pad[L2]) held |= c >= 0 && c < PAD_CODES && slots[k].value[c] > 76; } if (held && t >= next[k]) fired[k]++, next[k] = t + 1 / h.left_fires; } h.shots += fired[k];      // the counter goes on in a menu too: a counter that jumps would be a shot
+    auto tell = [&](Feeling& f) { if (still) f.quiet(); else f.motors(small, large), f.happens(h); };
+    if (way == 1) { std::lock_guard l(line.lock); line.how = (Haptics)how; line.strength = strength / 100.f; tell(line.feeling); return; }
+    tell(o.feeling); Feeling::Tones two[2]{}; if (!still) o.feeling.tones(two, dt, (Haptics)how, strength / 100.f); Uint8 p[HD_PACKET]; hd_packet(two, p); const bool moves = !hd_rests(p); if ((moves || o.tones) && !SDL_SendGamepadEffect(o.pad, p, sizeof p)) { o.refused = true; say("haptics: \"%s\" does not take them (%s), its motors are used", info.name.c_str(), SDL_GetError()); } o.tones = moves;
+}
+static void haptic_rest(int k) { if (open_pads[k].way != 2) return; Uint8 p[HD_PACKET]; Feeling::Tones none[2]{}; hd_packet(none, p); SDL_SendGamepadEffect(open_pads[k].pad, p, sizeof p); }      // before the end or a stop nothing goes on shaking
+// One DualSense on a cable that plays: its sound output is asked for. Two of them: input_haptics.cpp says so and leaves them alone
+static void haptic_line() { int wired = 0, mine = 0; bool wanted; { Lock l; wanted = config.haptics; for (auto& s : slots) if (s.there && s.info.kind == DUALSENSE && !s.info.wireless && !s.info.twin) wired++, mine += s.info.port >= 0; } one_wired = wired == 1; line_want(wanted && one_wired && mine && !pretends); }
 static void give(int k, double t, bool off) {  // motors, triggers, light
     Open& o = open_pads[k]; uint8_t small, large; uint32_t rgb; int port, strength, mode, colour; Device info; { Lock l; Slot& s = slots[k]; bool renew = o.moving && t - o.sent_at > 0.5; if (!s.fresh && !renew && !off) return; s.fresh = false; info = s.info; small = s.small; large = s.large; rgb = s.rgb; port = info.port; strength = config.rumble; mode = config.trigger_mode; colour = config.light; }
-    if (off || port < 0) small = large = 0; auto low = (Uint16)(large * 257 * strength / 100), high = (Uint16)(small ? 65535 * strength / 100 : 0);   // left motor heavy and slow, right one light and fast, as on the console
+    if (off || port < 0 || o.way) small = large = 0; auto low = (Uint16)(large * 257 * strength / 100), high = (Uint16)(small ? 65535 * strength / 100 : 0);   // left motor heavy and slow, right one light and fast, as on the console
     bool moving = low || high; if (moving || o.moving) { SDL_RumbleGamepad(o.pad, low, high, moving ? 1000 : 0); if (info.trigger_rumble) SDL_RumbleGamepadTriggers(o.pad, mode == 2 ? low : 0, mode == 2 ? low : 0, moving && mode == 2 ? 1000 : 0); o.sent_at = t; } o.moving = moving;   // one second at most without us
     if (info.adaptive_triggers) { int level = std::max(low, high) >> 8, want = off ? 0 : mode == 1 ? 1 : mode == 2 && level ? 2 + level : 0; if (want != o.trigger_sent && !(o.trigger_sent < 0 && !want)) {
         Uint8 e[47]{}; e[0] = 0x04 | 0x08; Uint8 f[11] = { 0x05 }; if (want == 1) { f[0] = 0x01; f[1] = 0x20; f[2] = 0x50; } else if (want) { f[0] = 0x06; f[1] = 40; f[2] = (Uint8)(1 + level * 62 / 255); } memcpy(e + 10, f, 11); memcpy(e + 21, f, 11); if (SDL_SendGamepadEffect(o.pad, e, sizeof e)) o.trigger_sent = want; } }
@@ -122,7 +141,7 @@ static DWORD WINAPI run(void*) {
     sdl = SDL_InitSubSystem(SDL_INIT_GAMEPAD); if (!sdl) say("controls: SDL does not start (%s), only keyboard and mouse", SDL_GetError());
     else { wchar_t p[MAX_PATH]; DWORD n = GetModuleFileNameW(nullptr, p, MAX_PATH); while (n && p[n - 1] != '\\') n--; std::wstring f(p, n); f += L"gamecontrollerdb.txt"; if (const wchar_t* x = _wgetenv(L"TMX_CONTROLLERS")) f = x; char u[MAX_PATH * 3]; WideCharToMultiByte(CP_UTF8, 0, f.c_str(), -1, u, sizeof u, nullptr, nullptr); int m = GetFileAttributesW(f.c_str()) == INVALID_FILE_ATTRIBUTES ? -1 : SDL_AddGamepadMappingsFromFile(u); if (std::string own = own_file(); !own.empty()) if (int k = SDL_AddGamepadMappingsFromFile(own.c_str()); k > 0) say("controls: %d of this player's own", k);
         say("controls: SDL %d.%d.%d ready after %.0f ms, %s%d more mappings", SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_MICRO_VERSION, (now() - begin) * 1000, m < 0 ? "no gamecontrollerdb.txt, " : "", std::max(m, 0)); }
-    SetEvent(ready); HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS); bool listening = false; double front_at = -1; bool front = false;
+    SetEvent(ready); HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS); bool listening = false; double front_at = -1; front = false; line_record();
     while (!quit) {
         double t = now(); int poll; bool wanted; { Lock l; poll = config.poll; wanted = config.keyboard_port >= 0 || host.menu; }
         if (t - front_at > 0.03) { front_at = t; front = in_front(); DWORD who = 0; GetWindowThreadProcessId(GetForegroundWindow(), &who); if (bool want = front && wanted && who == GetCurrentProcessId(); want != listening) { listening = !listening; raw_on(w, listening); if (!listening) release_keys(); } clip(front && listening && uses_mouse()); }
@@ -130,11 +149,11 @@ static DWORD WINAPI run(void*) {
         { static uint32_t told; uint32_t is; { Lock l; is = lost_now; } if (uint32_t news = is ^ told) { told = is; if (host.lost) for (uint32_t p = 0; p < PORTS; p++) if (news >> p & 1) host.lost(p, is >> p & 1); } }
         if (sdl) {
             players_are(host.players ? host.players() : 0); SDL_Event e; while (SDL_PollEvent(&e)) { if (e.type == SDL_EVENT_GAMEPAD_ADDED) arrive(e.gdevice.which); else if (e.type == SDL_EVENT_GAMEPAD_REMOVED) leave(e.gdevice.which); else if (e.type == SDL_EVENT_JOYSTICK_ADDED) unknown(e.jdevice.which); }
-            teach_step(now()); bool off = silence.exchange(false); t = now(); for (int k = 0; k < SLOTS; k++) if (open_pads[k].pad) { take(k, t); give(k, t, off); } look_for_doubles(t); if (off) SetEvent(silent);
+            teach_step(now()); bool off = silence.exchange(false); t = now(); haptic_line(); for (int k = 0; k < SLOTS; k++) if (open_pads[k].pad) { take(k, t); if (off) hushed = t + 2; if (t > hushed) haptic(k, t); give(k, t, off); if (off) haptic_rest(k); } look_for_doubles(t); if (off) SetEvent(silent);
         } else if (silence.exchange(false)) SetEvent(silent);
         bool any = false; for (auto& o : open_pads) any |= o.pad != nullptr; { Lock l; any |= lesson.on; } int wait = any || listening ? poll : 100; HANDLE h[2] = { wake, timer }; LARGE_INTEGER due; due.QuadPart = -10000ll * wait; if (timer && SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE)) WaitForMultipleObjects(2, h, FALSE, 200); else WaitForSingleObject(wake, (DWORD)wait);
     }
-    clip(false); if (listening) raw_on(w, false); { Lock l; lesson.on = false; } if (sdl) teach_step(now()); for (int k = 0; k < SLOTS; k++) if (open_pads[k].pad) { give(k, now(), true); SDL_CloseGamepad(open_pads[k].pad); open_pads[k] = Open{}; } if (sdl) SDL_QuitSubSystem(SDL_INIT_GAMEPAD); sdl = false; if (timer) CloseHandle(timer); DestroyWindow(w); return 0;
+    clip(false); if (listening) raw_on(w, false); { Lock l; lesson.on = false; } if (sdl) teach_step(now()); for (int k = 0; k < SLOTS; k++) if (open_pads[k].pad) { give(k, now(), true); haptic_rest(k); SDL_CloseGamepad(open_pads[k].pad); open_pads[k] = Open{}; } line_stop(); if (sdl) SDL_QuitSubSystem(SDL_INIT_GAMEPAD); sdl = false; if (timer) CloseHandle(timer); DestroyWindow(w); return 0;
 }
 bool devices_start() { if (thread) return true; if (!wake) { wake = CreateEventW(nullptr, FALSE, FALSE, nullptr); silent = CreateEventW(nullptr, FALSE, FALSE, nullptr); ready = CreateEventW(nullptr, TRUE, FALSE, nullptr); } ResetEvent(ready); quit = false; thread = CreateThread(nullptr, 0, run, nullptr, 0, nullptr); return thread != nullptr; }
 void devices_stop() { if (!thread) return; quit = true; SetEvent(wake); WaitForSingleObject(thread, 5000); CloseHandle(thread); thread = nullptr; }
@@ -149,6 +168,7 @@ static std::vector<Virtual*> virtuals; static SRWLOCK virtuals_lock = SRWLOCK_IN
 static Virtual* find(uint32_t id) { AcquireSRWLockShared(&virtuals_lock); Virtual* r = nullptr; for (auto* v : virtuals) if (v->id == id) r = v; ReleaseSRWLockShared(&virtuals_lock); return r; }
 template <class F> static bool SDLCALL note(void* u, F f) { auto* v = (Virtual*)u; AcquireSRWLockExclusive(&v->lock); f(v->back); ReleaseSRWLockExclusive(&v->lock); return true; }
 uint32_t pretend(Kind k, const char* name, uint16_t vendor, uint16_t product) {
+    pretends = true;
     static const uint16_t kIds[KINDS][2] = { { 0x0079, 0x0006 }, { 0x045E, 0x028E }, { 0x045E, 0x0B12 }, { 0x054C, 0x0268 }, { 0x054C, 0x09CC }, { 0x054C, 0x0CE6 }, { 0x057E, 0x2009 }, { 0x057E, 0x2008 }, { 0x057E, 0x2006 }, { 0x057E, 0x2007 }, { 0x28DE, 0x1205 }, {} };
     if (k >= KEYS || !wait_ready()) return 0; auto* v = new Virtual{}; v->plain = k == OTHER_PAD; v->back.player = -1; bool sony = k == DUALSHOCK_3 || k == DUALSHOCK_4 || k == DUALSENSE, nintendo = k == SWITCH_PRO || k == JOYCON_PAIR;
     SDL_VirtualJoystickSensorDesc sensors[2] = { { SDL_SENSOR_ACCEL, 100 }, { SDL_SENSOR_GYRO, 100 } }; SDL_VirtualJoystickDesc d; SDL_INIT_INTERFACE(&d); d.type = (Uint16)(v->plain ? SDL_JOYSTICK_TYPE_UNKNOWN : SDL_JOYSTICK_TYPE_GAMEPAD); d.vendor_id = vendor ? vendor : kIds[k][0]; d.product_id = product ? product : kIds[k][1]; d.name = name ? name : kind_name(k); d.userdata = v;
@@ -156,7 +176,7 @@ uint32_t pretend(Kind k, const char* name, uint16_t vendor, uint16_t product) {
     if (!v->plain) d.Rumble = [](void* u, Uint16 a, Uint16 b) { return note(u, [&](Feedback& f) { f.low = a; f.high = b; f.count++; }); };
     if (k == XBOX_ONE) d.RumbleTriggers = [](void* u, Uint16 a, Uint16 b) { return note(u, [&](Feedback& f) { f.left_trigger = a; f.right_trigger = b; }); };
     if (k == DUALSHOCK_4 || k == DUALSENSE) d.SetLED = [](void* u, Uint8 r, Uint8 g, Uint8 b) { return note(u, [&](Feedback& f) { f.rgb = (uint32_t)(r << 16 | g << 8 | b); }); };
-    if (k == DUALSENSE) d.SendEffect = [](void* u, const void* p, int n) { return note(u, [&](Feedback& f) { f.effect.assign((const uint8_t*)p, (const uint8_t*)p + n); f.effects++; }); };
+    if (k == DUALSENSE || k == SWITCH_PRO) d.SendEffect = [](void* u, const void* p, int n) { return note(u, [&](Feedback& f) { f.effect.assign((const uint8_t*)p, (const uint8_t*)p + n); f.effects++; }); };
     d.SetPlayerIndex = [](void* u, int n) { note(u, [&](Feedback& f) { f.player = n; }); }; if (d.sensors) d.SetSensorsEnabled = [](void*, bool) { return true; };
     SDL_LockJoysticks(); v->id = SDL_AttachVirtualJoystick(&d); if (v->id) { v->j = SDL_OpenJoystick(v->id); if (!v->plain) for (int i = 4; i < d.naxes; i++) SDL_SetJoystickVirtualAxis(v->j, i, -32768); } SDL_UnlockJoysticks(); if (!v->id) { say("controls: no pretended controller: %s", SDL_GetError()); delete v; return 0; }
     AcquireSRWLockExclusive(&virtuals_lock); virtuals.push_back(v); ReleaseSRWLockExclusive(&virtuals_lock); devices_wake(); return v->id;

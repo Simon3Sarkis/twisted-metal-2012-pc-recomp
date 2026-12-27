@@ -24,5 +24,5 @@ u32 sound_channels();                                                 // speaker
 extern std::atomic<void (*)(const float* block)> sound_tap;             // sees every mixed block, for recordings and tests
 extern u32 sound_waits;                                               // microseconds that the clock waits at most for a block that is late; 0: not
 struct SoundReport { u64 waited, waited_us, waited_most; u64 due, missed, gaps, longest;                    // blocks of the running ports since the game first wrote to them; those it had not done in time; how often it fell behind, and the most blocks at once
-    u64 blocks, sent, late; bool device; u32 channels, rate, period, queued; u64 opened, dry, spilled; double level; }; SoundReport sound_report();
+    u64 blocks, sent, late; bool device; u32 channels, rate, period, queued; u64 opened, dry, spilled; double level; }; SoundReport sound_report(); struct SoundHeard { u64 broke, behind, waited_us; }; SoundHeard sound_heard(bool at_end = false);      // since the start: how often the device had played everything there was (a break that is heard), how often the clock fell a tenth of a second behind, how long it waited for late blocks
 }

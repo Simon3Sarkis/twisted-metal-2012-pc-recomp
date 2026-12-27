@@ -94,6 +94,7 @@ struct Shape {
     kPolygon,   // `points`, filled; may be concave
     kStroke,    // a line through `points`, `width` thick at its middle; see `taper`, `smooth`
     kSpecks,  // `count` small irregular chips strewn inside the polygon `points`, up to `size` big
+    kPainted,  // a picture that the program paints for exactly this size (PaintedWith in pause_menu_draw.h); `count` says which, `size` how far it reaches over the area on every side
   };
   Kind kind = Kind::kFill;
   Area area;
@@ -154,6 +155,14 @@ inline Shape Brackets(Area area, Colors colors, float width, float length) {
   s.kind = Shape::Kind::kBrackets;
   s.width = width;
   s.size = length;
+  return s;
+}
+inline Shape Painted(Area area, int which, uint32_t seed, float reach = 0.0f, Color tint = 0xFFFFFFFF) {
+  Shape s = Fill(area, Flat(tint));
+  s.kind = Shape::Kind::kPainted;
+  s.count = which;
+  s.seed = seed;
+  s.size = reach;
   return s;
 }
 inline Shape Polygon(std::vector<Point> points, Colors colors) {

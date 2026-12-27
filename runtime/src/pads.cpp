@@ -97,7 +97,7 @@ static void controller_lost(uint32_t, bool gone) {                    // the thr
 }
 LIB(cellPadInit) {
     Lock l; if (most) return PAD_ALREADY; if (!A(0) || A(0) > MOST_PADS) return PAD_BAD;
-    input::host = { [] { return pad_host.in_front(); }, input::game_where, input::game_scheme, input::game_first_port, [](const char* s) { log("%s", s); }, input::host.menu, controller_lost, [] { static const std::string f = paths.user + "/controllers.txt"; return f.c_str(); }, input::host.leads, input::game_players, input::game_triggers }; if (!input::start()) log("controllers and keys do not work: no thread");
+    input::host = { [] { return pad_host.in_front(); }, input::game_where, input::game_scheme, input::game_first_port, [](const char* s) { log("%s", s); }, input::host.menu, controller_lost, [] { static const std::string f = paths.user + "/controllers.txt"; return f.c_str(); }, input::host.leads, input::game_players, input::game_triggers, input::game_happens }; if (!input::start()) log("controllers and keys do not work: no thread");
     most = A(0); for (auto& p : ports) p = Port{}; return OK;
 }
 LIB(cellPadEnd) { Lock l; if (!most) return PAD_NOT_STARTED; most = 0; hush(); return OK; }

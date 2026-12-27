@@ -58,6 +58,8 @@ TEXTS = {
         'Peut-on tous les gagner ?',
     "27 of the 40. Twelve need games over the network, and Sony's servers for them are gone. The platinum needs all the others, so it cannot be earned either.":
         "27 sur 40. Douze demandent des parties en réseau, et les serveurs de Sony n'existent plus. Le platine demande tous les autres : lui non plus ne peut pas être gagné.",
+    "**HAPTICS:** fine pulses instead of the simple motors, with a DualSense on its USB cable or a Switch Pro. VIBRATION is the game's own; FULL lets you feel the engine, the road, shots and crashes too, each on its side. Off is the original. Without the cable a DualSense keeps its motors.":
+        "**RETOUR HAPTIQUE :** des impulsions fines à la place des moteurs simples, avec une DualSense branchée en USB ou une Switch Pro. VIBRATIONS : celles du jeu ; COMPLET : vous sentez aussi le moteur, la route, les tirs et les chocs, chacun de son côté. Désactivé, c'est l'original. Sans câble, la DualSense garde ses moteurs.",
     '**DualSense:** ADAPTIVE TRIGGERS lets you feel weapons, gas and brake in the triggers, together with the vibration. **Xbox One and newer:** TRIGGER VIBRATION lets the triggers shake along. Both are off until you switch them on.':
         '**DualSense :** GÂCHETTES ADAPTATIVES fait sentir armes, gaz et frein dans les gâchettes, avec les vibrations. **Xbox One et plus récentes :** VIBRATION DES GÂCHETTES les fait vibrer aussi. Les deux sont désactivées au départ.',
     'DLSS PRESET':
@@ -260,16 +262,16 @@ TEXTS = {
         "Windows montre le contenu d'un fichier zip sans le décompresser. Le programme ne fonctionne pas depuis là : décompressez-le d'abord.",
     'C: &rsaquo; Games &rsaquo; My game':
         'C: &rsaquo; Games &rsaquo; My game',
-    'TwistedMetal-1.0.0-windows-x64.zip':
-        'TwistedMetal-1.0.0-windows-x64.zip',
+    'TwistedMetal-1.0.1-windows-x64.zip':
+        'TwistedMetal-1.0.1-windows-x64.zip',
     'Open':
         'Ouvrir',
     'Extract All...':
         'Extraire tout...',
     'Copy':
         'Copier',
-    'TwistedMetal-1.0.0-windows-x64':
-        'TwistedMetal-1.0.0-windows-x64',
+    'TwistedMetal-1.0.1-windows-x64':
+        'TwistedMetal-1.0.1-windows-x64',
     'bin':
         'bin',
     'Twisted Metal - Guide.pdf':
@@ -600,8 +602,8 @@ TEXTS = {
         'Le téléchargement, oui. Le jeu installé, non : il est fait à partir de votre copie. Votre ami a besoin de la sienne.',
     'Steam Deck':
         'Steam Deck',
-    'A version for the Steam Deck comes as an add-on. It is made on your PC from the same copy and then copied to the Deck. It brings its own short guide.':
-        'Une version pour le Steam Deck existe comme complément. Elle est fabriquée sur votre PC à partir de la même copie, puis copiée sur le Deck. Elle a son propre petit guide.',
+    'There is a version of its own for the Steam Deck and other Linux. It installs itself there from the same copy, without this PC. It brings its own short guide.':
+        'Il existe une version à part pour le Steam Deck et les autres Linux. Elle s\'installe là-bas à partir de la même copie, sans ce PC. Elle a son propre petit guide.',
     'RecompLauncher':
         'RecompLauncher',
     'If you use it: it can install and start this game too.':

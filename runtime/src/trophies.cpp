@@ -67,7 +67,8 @@ static void tell(u32 id, const Trophy& t, bool earlier) { if (t.grade == 'P') re
 static void use(const std::shared_ptr<Set>& s) {                      // the lock is held
     open_set = s; changed++; std::string v =
 #include "../../launcher/src/version.inc"
-    ; if (channel::start({ "ps3", v.substr(0, v.find(' ')), "", [](const char* line) { log("trophies: %s", line); } }) && getenv("TMX_PRESS")) channel::casual("test");      // a machine presses the buttons
+    ; std::vector<channel::Name> names; for (auto& [id, t] : s->trophies) if (t.grade != 'P' && t.event.empty() && !trophies::game::needs_servers(id)) names.push_back({ id, t.name, t.detail, t.grade == 'G' ? 50 : t.grade == 'S' ? 25 : 10 });      // in English, whatever the player reads: it is one list for all
+    if (channel::start({ "ps3", v.substr(0, v.find(' ')), "", [](const char* line) { log("trophies: %s", line); }, std::move(names) }) && getenv("TMX_PRESS")) channel::casual("test");      // a machine presses the buttons
     for (auto& [id, t] : s->trophies) if (t.when) tell(id, t, true);
 }
 // ---- the message. The launcher shows one of its own when it has said so, but knows nothing of the platinum: its list is finished with the others. The picture takes some milliseconds, so not on the game's thread

@@ -13,7 +13,7 @@ def older():                                                          # an insta
     subprocess.run(['powershell', '-NoProfile', '-Command', f'$s = (New-Object -ComObject WScript.Shell).CreateShortcut("{s / "Twisted Metal.lnk"}"); $s.TargetPath = "{at / EXE}"; $s.Save()'], check=True); return ''
 def damaged(home):                                                    # an installation that has lost a file, while the player's own copy is still there
     c = W / 'one/copy'; c.exists() or m.all_folder(c); m.game(home / 'data/game/disc', leave=('PS3_GAME/USRDIR/EBOOT.BIN',)); m.installed(home / 'data/game/update'); u = home / 'data/user'; u.mkdir(parents=True)
-    (u / 'setup.ini').write_text('[setup]\ndisc = game/disc\nupdate = game/update\n' + ''.join(f'{k} = {(c / v).as_posix()}\n' for k, v in dict(disc_from='Twisted Metal', update_from='RPCS3/dev_hdd0/game/BCUS98106', decrypt='RPCS3/rpcs3.exe').items()) + 'version = 1.06\ninstalled = 1.0.0\n', 'utf8')
+    (u / 'setup.ini').write_text('[setup]\ndisc = game/disc\nupdate = game/update\n' + ''.join(f'{k} = {(c / v).as_posix()}\n' for k, v in dict(disc_from='Twisted Metal', update_from='RPCS3/dev_hdd0/game/BCUS98106', decrypt='RPCS3/rpcs3.exe').items()) + 'version = 1.06\ninstalled = 1.0.1\n', 'utf8')
 SNAP = 'snap guide; close'
 PICTURES = {
     'dialog_repair': dict(exe=EXE, message=True, fill=damaged),
@@ -22,7 +22,7 @@ PICTURES = {
     'setup_progress': dict(exe=EXE, real=True, script='press install', take='progress', env=dict(TMX_JOBS='4'), line=['--snap-at', '80', '--no-shaders'], at=W / 'installed_real', **{'as': [(W / 'installed_real', 'C:\\Users\\You\\AppData\\Local\\Programs\\Twisted Metal')]}),
 }
 # Folders as Windows shows them (explorer_pictures.py)
-NAME = 'TwistedMetal2012-v1.0.0-Windows-x64'
+NAME = 'TwistedMetal2012-v1.0.1-Windows-x64'
 def zipped(d):                                                        # the download: a real zip file with the names that are in it
     import zipfile; d.mkdir(parents=True); z = zipfile.ZipFile(d / f'{NAME}.zip', 'w'); [z.writestr(f'{NAME}/{n}', b'x') for n in ('bin/VERSION', 'Twisted Metal - Guide.pdf', 'Twisted Metal Configuration.exe', EXE, 'README.txt', 'recomplauncher.json')]; z.writestr(f'{NAME}/bin/tools', os.urandom(1 << 20) * 100); z.close()
 def unpacked(d): release = W / 'release'; d.mkdir(parents=True); [__import__('shutil').copy2(p, d) for p in release.iterdir() if p.is_file()]; (d / 'bin').mkdir()

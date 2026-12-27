@@ -18,14 +18,19 @@
             "iso"
           ]
         }
-      ]
+      ],
+      "check": {
+        "ids": [
+          "BCUS98106"
+        ]
+      }
     },
     {
       "id": "update",
       "role": "update",
       "label": "Update 1.06 (recommended)",
       "optional": true,
-      "help": "All fixes and options of the port are tested with it. Without it the game plays as it came on the disc, version 1.00; it can be added later. RPCS3's folder, the folder BCUS98106 in its dev_hdd0/game, or a folder with the update's five packages (.pkg, 1.01 to 1.06).",
+      "help": "A folder with the update's five packages (.pkg, 1.01 to 1.06), RPCS3's folder, or the folder BCUS98106 in its dev_hdd0/game. If the RPCS3 you choose has the update installed, it is found there. Without it the game plays as it came on the disc, version 1.00; it can be added later. Everything is tested with 1.06; with an older update or without one some things may not work.",
       "formats": [
         {
           "type": "folder"
@@ -36,7 +41,7 @@
       "id": "decrypt",
       "role": "other",
       "label": "Your RPCS3 (rpcs3.exe), to decrypt the game",
-      "help": "With the PS3 system software installed in it: 4.93 or 4.92 are tested, another version may not work. Or a folder with the decrypted files (see README.txt).",
+      "help": "With the PS3 system software installed in it: 4.93 or 4.92 are tested, another version is taken too but may not work. Or a folder with the decrypted files (see README.txt).",
       "formats": [
         {
           "type": "file",
@@ -78,7 +83,8 @@
       "--play",
       "--data",
       "{data}"
-    ]
+    ],
+    "opens": "game"
   },
   "config": [
     {
@@ -92,7 +98,9 @@
     }
   ],
   "saves": [
-    "{data}/user"
+    "{data}/user/dev_hdd0/home/00000001/savedata",
+    "{data}/user/dev_hdd0/home/00000001/trophy",
+    "{data}/user/settings.ini"
   ],
   "folders": {
     "saves": [
@@ -105,9 +113,9 @@
         "path": "{data}/logs"
       }
     ],
-    "build": [
+    "run": [
       {
-        "path": "{data}/build"
+        "path": "{data}/build/run"
       }
     ]
   },
@@ -121,18 +129,38 @@
     {
       "id": "shaders",
       "label": "Shader cache",
-      "help": "Shaders made for your graphics card. Clearing only helps if graphics look wrong after an update.",
-      "clear": "build/run/shaders"
+      "help": "Shaders made for your graphics card. Clearing only helps if graphics look wrong after an update. The game makes them again while you play; Set Up Again makes them all at once.",
+      "clear": "run/shaders"
+    },
+    {
+      "id": "log",
+      "label": "Log",
+      "help": "What happened when the game last ran: Twisted Metal.log, without your name and folders. It is made for reports.",
+      "open": "logs"
     }
   ],
   "exit_codes": {
     "0": "ok",
-    "2": "The game has to be prepared again: files are missing or damaged.",
-    "3": "This PC cannot run the port: the processor is too old, or files of the port are missing."
+    "1": "The game was still being prepared, and that did not work. Press Play to go on with it. If that does not help, use Set Up Again.",
+    "2": "The game is not set up, or files of it are missing or damaged. Set it up again.",
+    "5": "The graphics card's driver has not let go of the game yet. Wait a moment and press Play again. If that does not help, restart the PC."
   },
   "system": {
     "windows": {
-      "version": "10"
+      "version": "10",
+      "graphics": {
+        "vulkan": "1.3"
+      }
+    },
+    "minimum": {
+      "os": "Windows 10 or 11 (64 bit)",
+      "cpu": "A processor with AVX2 and FMA (Intel from 2013, AMD from 2015)",
+      "cpu_features": [
+        "avx2"
+      ],
+      "gpu": "A graphics card with Vulkan 1.3",
+      "ram": "8 GB",
+      "storage": "2 GB with the game in a folder\n15 GB with a disc image (.iso)"
     }
   },
   "groups": [
@@ -144,6 +172,9 @@
     },
     {
       "id": "Effects"
+    },
+    {
+      "id": "Colour"
     },
     {
       "id": "Performance"
@@ -361,6 +392,486 @@
       }
     },
     {
+      "id": "hdr",
+      "label": "HDR",
+      "help": "Sun, fire, sparks and lamps brighter than white, on a display with HDR.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Off (original)",
+          "set": {
+            "picture/hdr": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "picture/hdr": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/hdr": "0"
+      }
+    },
+    {
+      "id": "hdr_peak",
+      "label": "HDR brightest light",
+      "help": "What the display can do at most, in nits.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Auto",
+          "set": {
+            "picture/hdr_peak": "auto"
+          }
+        },
+        {
+          "label": "250",
+          "set": {
+            "picture/hdr_peak": "250"
+          }
+        },
+        {
+          "label": "300",
+          "set": {
+            "picture/hdr_peak": "300"
+          }
+        },
+        {
+          "label": "350",
+          "set": {
+            "picture/hdr_peak": "350"
+          }
+        },
+        {
+          "label": "400",
+          "set": {
+            "picture/hdr_peak": "400"
+          }
+        },
+        {
+          "label": "450",
+          "set": {
+            "picture/hdr_peak": "450"
+          }
+        },
+        {
+          "label": "500",
+          "set": {
+            "picture/hdr_peak": "500"
+          }
+        },
+        {
+          "label": "600",
+          "set": {
+            "picture/hdr_peak": "600"
+          }
+        },
+        {
+          "label": "700",
+          "set": {
+            "picture/hdr_peak": "700"
+          }
+        },
+        {
+          "label": "800",
+          "set": {
+            "picture/hdr_peak": "800"
+          }
+        },
+        {
+          "label": "900",
+          "set": {
+            "picture/hdr_peak": "900"
+          }
+        },
+        {
+          "label": "1000",
+          "set": {
+            "picture/hdr_peak": "1000"
+          }
+        },
+        {
+          "label": "1100",
+          "set": {
+            "picture/hdr_peak": "1100"
+          }
+        },
+        {
+          "label": "1200",
+          "set": {
+            "picture/hdr_peak": "1200"
+          }
+        },
+        {
+          "label": "1300",
+          "set": {
+            "picture/hdr_peak": "1300"
+          }
+        },
+        {
+          "label": "1400",
+          "set": {
+            "picture/hdr_peak": "1400"
+          }
+        },
+        {
+          "label": "1500",
+          "set": {
+            "picture/hdr_peak": "1500"
+          }
+        },
+        {
+          "label": "1600",
+          "set": {
+            "picture/hdr_peak": "1600"
+          }
+        },
+        {
+          "label": "1800",
+          "set": {
+            "picture/hdr_peak": "1800"
+          }
+        },
+        {
+          "label": "2000",
+          "set": {
+            "picture/hdr_peak": "2000"
+          }
+        },
+        {
+          "label": "2500",
+          "set": {
+            "picture/hdr_peak": "2500"
+          }
+        },
+        {
+          "label": "3000",
+          "set": {
+            "picture/hdr_peak": "3000"
+          }
+        },
+        {
+          "label": "4000",
+          "set": {
+            "picture/hdr_peak": "4000"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/hdr_peak": "auto"
+      }
+    },
+    {
+      "id": "hdr_scene",
+      "label": "HDR scene",
+      "help": "How bright white is in the 3D scene, in nits.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "80",
+          "set": {
+            "picture/hdr_scene": "80"
+          }
+        },
+        {
+          "label": "100",
+          "set": {
+            "picture/hdr_scene": "100"
+          }
+        },
+        {
+          "label": "120",
+          "set": {
+            "picture/hdr_scene": "120"
+          }
+        },
+        {
+          "label": "140",
+          "set": {
+            "picture/hdr_scene": "140"
+          }
+        },
+        {
+          "label": "160",
+          "set": {
+            "picture/hdr_scene": "160"
+          }
+        },
+        {
+          "label": "180",
+          "set": {
+            "picture/hdr_scene": "180"
+          }
+        },
+        {
+          "label": "200 (standard)",
+          "set": {
+            "picture/hdr_scene": "200"
+          }
+        },
+        {
+          "label": "220",
+          "set": {
+            "picture/hdr_scene": "220"
+          }
+        },
+        {
+          "label": "250",
+          "set": {
+            "picture/hdr_scene": "250"
+          }
+        },
+        {
+          "label": "280",
+          "set": {
+            "picture/hdr_scene": "280"
+          }
+        },
+        {
+          "label": "300",
+          "set": {
+            "picture/hdr_scene": "300"
+          }
+        },
+        {
+          "label": "350",
+          "set": {
+            "picture/hdr_scene": "350"
+          }
+        },
+        {
+          "label": "400",
+          "set": {
+            "picture/hdr_scene": "400"
+          }
+        },
+        {
+          "label": "450",
+          "set": {
+            "picture/hdr_scene": "450"
+          }
+        },
+        {
+          "label": "500",
+          "set": {
+            "picture/hdr_scene": "500"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/hdr_scene": "200"
+      }
+    },
+    {
+      "id": "hdr_menus",
+      "label": "HDR menus and signs",
+      "help": "How bright white is in menus, signs and films, in nits.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "80",
+          "set": {
+            "picture/hdr_menus": "80"
+          }
+        },
+        {
+          "label": "100",
+          "set": {
+            "picture/hdr_menus": "100"
+          }
+        },
+        {
+          "label": "120",
+          "set": {
+            "picture/hdr_menus": "120"
+          }
+        },
+        {
+          "label": "140",
+          "set": {
+            "picture/hdr_menus": "140"
+          }
+        },
+        {
+          "label": "160",
+          "set": {
+            "picture/hdr_menus": "160"
+          }
+        },
+        {
+          "label": "180",
+          "set": {
+            "picture/hdr_menus": "180"
+          }
+        },
+        {
+          "label": "200 (standard)",
+          "set": {
+            "picture/hdr_menus": "200"
+          }
+        },
+        {
+          "label": "220",
+          "set": {
+            "picture/hdr_menus": "220"
+          }
+        },
+        {
+          "label": "250",
+          "set": {
+            "picture/hdr_menus": "250"
+          }
+        },
+        {
+          "label": "280",
+          "set": {
+            "picture/hdr_menus": "280"
+          }
+        },
+        {
+          "label": "300",
+          "set": {
+            "picture/hdr_menus": "300"
+          }
+        },
+        {
+          "label": "350",
+          "set": {
+            "picture/hdr_menus": "350"
+          }
+        },
+        {
+          "label": "400",
+          "set": {
+            "picture/hdr_menus": "400"
+          }
+        },
+        {
+          "label": "450",
+          "set": {
+            "picture/hdr_menus": "450"
+          }
+        },
+        {
+          "label": "500",
+          "set": {
+            "picture/hdr_menus": "500"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/hdr_menus": "200"
+      }
+    },
+    {
+      "id": "hdr_black",
+      "label": "HDR dark parts",
+      "help": "For displays that swallow the darkest steps.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "As they are",
+          "set": {
+            "picture/hdr_black": "0"
+          }
+        },
+        {
+          "label": "+10%",
+          "set": {
+            "picture/hdr_black": "0.1"
+          }
+        },
+        {
+          "label": "+20%",
+          "set": {
+            "picture/hdr_black": "0.2"
+          }
+        },
+        {
+          "label": "+30%",
+          "set": {
+            "picture/hdr_black": "0.3"
+          }
+        },
+        {
+          "label": "+40%",
+          "set": {
+            "picture/hdr_black": "0.4"
+          }
+        },
+        {
+          "label": "+50%",
+          "set": {
+            "picture/hdr_black": "0.5"
+          }
+        },
+        {
+          "label": "+60%",
+          "set": {
+            "picture/hdr_black": "0.6"
+          }
+        },
+        {
+          "label": "+70%",
+          "set": {
+            "picture/hdr_black": "0.7"
+          }
+        },
+        {
+          "label": "+80%",
+          "set": {
+            "picture/hdr_black": "0.8"
+          }
+        },
+        {
+          "label": "+90%",
+          "set": {
+            "picture/hdr_black": "0.9"
+          }
+        },
+        {
+          "label": "+100%",
+          "set": {
+            "picture/hdr_black": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/hdr_black": "0"
+      }
+    },
+    {
+      "id": "hdr_look",
+      "label": "HDR light above white",
+      "help": "How far the lights go beyond white.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Faithful",
+          "set": {
+            "picture/hdr_look": "faithful"
+          }
+        },
+        {
+          "label": "Medium",
+          "set": {
+            "picture/hdr_look": "middle"
+          }
+        },
+        {
+          "label": "Strong",
+          "set": {
+            "picture/hdr_look": "strong"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/hdr_look": "middle"
+      }
+    },
+    {
       "id": "camera",
       "label": "Camera behind the car",
       "help": "Where the ground or a rock is in its way.",
@@ -477,6 +988,29 @@
       }
     },
     {
+      "id": "skip_intro",
+      "label": "Skip intro",
+      "help": "When the game starts. A button also skips each logo; films are skipped by holding one.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Off (original)",
+          "set": {
+            "game/skip_intro": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "game/skip_intro": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "game/skip_intro": "0"
+      }
+    },
+    {
       "id": "resolution",
       "label": "Resolution",
       "help": "The size everything is drawn at. The 3D scene needs \"Effects on the graphics card\" for it, menus and signs don't.",
@@ -536,7 +1070,7 @@
           }
         },
         {
-          "label": "FSR 4",
+          "label": "FSR 4 (Beta)",
           "set": {
             "picture/upscaling": "fsr4"
           }
@@ -609,6 +1143,47 @@
       ],
       "defaults": {
         "picture/upscaling_quality": "quality"
+      }
+    },
+    {
+      "id": "dlss_preset",
+      "label": "DLSS preset",
+      "help": "Only with DLSS: which of NVIDIA's models makes the picture.",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "Default",
+          "set": {
+            "picture/dlss_preset": "default"
+          }
+        },
+        {
+          "label": "Preset J",
+          "set": {
+            "picture/dlss_preset": "j"
+          }
+        },
+        {
+          "label": "Preset K",
+          "set": {
+            "picture/dlss_preset": "k"
+          }
+        },
+        {
+          "label": "Preset L",
+          "set": {
+            "picture/dlss_preset": "l"
+          }
+        },
+        {
+          "label": "Preset M",
+          "set": {
+            "picture/dlss_preset": "m"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/dlss_preset": "default"
       }
     },
     {
@@ -725,7 +1300,7 @@
     {
       "id": "draw_distance",
       "label": "Draw distance",
-      "help": "How far away buildings, trees, grass and cars are drawn in full. Costs processor time.",
+      "help": "How far away buildings, trees, grass and cars are drawn in full. Costs processor time: at 200% about a tenth fewer pictures a second.",
       "group": "Graphics",
       "choices": [
         {
@@ -744,12 +1319,6 @@
           "label": "200%",
           "set": {
             "picture/draw_distance": "200"
-          }
-        },
-        {
-          "label": "300%",
-          "set": {
-            "picture/draw_distance": "300"
           }
         }
       ],
@@ -824,6 +1393,1126 @@
       ],
       "defaults": {
         "picture/glow": "1"
+      }
+    },
+    {
+      "id": "colour_exposure",
+      "label": "Exposure",
+      "help": "Brighter or darker, as a camera does it: 1 is twice as much light.",
+      "group": "Colour",
+      "choices": [
+        {
+          "label": "-3",
+          "set": {
+            "picture/colour_exposure": "-3"
+          }
+        },
+        {
+          "label": "-2.75",
+          "set": {
+            "picture/colour_exposure": "-2.75"
+          }
+        },
+        {
+          "label": "-2.5",
+          "set": {
+            "picture/colour_exposure": "-2.5"
+          }
+        },
+        {
+          "label": "-2.25",
+          "set": {
+            "picture/colour_exposure": "-2.25"
+          }
+        },
+        {
+          "label": "-2",
+          "set": {
+            "picture/colour_exposure": "-2"
+          }
+        },
+        {
+          "label": "-1.75",
+          "set": {
+            "picture/colour_exposure": "-1.75"
+          }
+        },
+        {
+          "label": "-1.5",
+          "set": {
+            "picture/colour_exposure": "-1.5"
+          }
+        },
+        {
+          "label": "-1.25",
+          "set": {
+            "picture/colour_exposure": "-1.25"
+          }
+        },
+        {
+          "label": "-1",
+          "set": {
+            "picture/colour_exposure": "-1"
+          }
+        },
+        {
+          "label": "-0.75",
+          "set": {
+            "picture/colour_exposure": "-0.75"
+          }
+        },
+        {
+          "label": "-0.5",
+          "set": {
+            "picture/colour_exposure": "-0.5"
+          }
+        },
+        {
+          "label": "-0.25",
+          "set": {
+            "picture/colour_exposure": "-0.25"
+          }
+        },
+        {
+          "label": "0 (original)",
+          "set": {
+            "picture/colour_exposure": "0"
+          }
+        },
+        {
+          "label": "+0.25",
+          "set": {
+            "picture/colour_exposure": "0.25"
+          }
+        },
+        {
+          "label": "+0.5",
+          "set": {
+            "picture/colour_exposure": "0.5"
+          }
+        },
+        {
+          "label": "+0.75",
+          "set": {
+            "picture/colour_exposure": "0.75"
+          }
+        },
+        {
+          "label": "+1",
+          "set": {
+            "picture/colour_exposure": "1"
+          }
+        },
+        {
+          "label": "+1.25",
+          "set": {
+            "picture/colour_exposure": "1.25"
+          }
+        },
+        {
+          "label": "+1.5",
+          "set": {
+            "picture/colour_exposure": "1.5"
+          }
+        },
+        {
+          "label": "+1.75",
+          "set": {
+            "picture/colour_exposure": "1.75"
+          }
+        },
+        {
+          "label": "+2",
+          "set": {
+            "picture/colour_exposure": "2"
+          }
+        },
+        {
+          "label": "+2.25",
+          "set": {
+            "picture/colour_exposure": "2.25"
+          }
+        },
+        {
+          "label": "+2.5",
+          "set": {
+            "picture/colour_exposure": "2.5"
+          }
+        },
+        {
+          "label": "+2.75",
+          "set": {
+            "picture/colour_exposure": "2.75"
+          }
+        },
+        {
+          "label": "+3",
+          "set": {
+            "picture/colour_exposure": "3"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/colour_exposure": "0"
+      }
+    },
+    {
+      "id": "colour_contrast",
+      "label": "Contrast",
+      "help": "Bright and dark further apart, or nearer together.",
+      "group": "Colour",
+      "choices": [
+        {
+          "label": "-100",
+          "set": {
+            "picture/colour_contrast": "-100"
+          }
+        },
+        {
+          "label": "-90",
+          "set": {
+            "picture/colour_contrast": "-90"
+          }
+        },
+        {
+          "label": "-80",
+          "set": {
+            "picture/colour_contrast": "-80"
+          }
+        },
+        {
+          "label": "-70",
+          "set": {
+            "picture/colour_contrast": "-70"
+          }
+        },
+        {
+          "label": "-60",
+          "set": {
+            "picture/colour_contrast": "-60"
+          }
+        },
+        {
+          "label": "-50",
+          "set": {
+            "picture/colour_contrast": "-50"
+          }
+        },
+        {
+          "label": "-40",
+          "set": {
+            "picture/colour_contrast": "-40"
+          }
+        },
+        {
+          "label": "-30",
+          "set": {
+            "picture/colour_contrast": "-30"
+          }
+        },
+        {
+          "label": "-20",
+          "set": {
+            "picture/colour_contrast": "-20"
+          }
+        },
+        {
+          "label": "-10",
+          "set": {
+            "picture/colour_contrast": "-10"
+          }
+        },
+        {
+          "label": "0 (original)",
+          "set": {
+            "picture/colour_contrast": "0"
+          }
+        },
+        {
+          "label": "+10",
+          "set": {
+            "picture/colour_contrast": "10"
+          }
+        },
+        {
+          "label": "+20",
+          "set": {
+            "picture/colour_contrast": "20"
+          }
+        },
+        {
+          "label": "+30",
+          "set": {
+            "picture/colour_contrast": "30"
+          }
+        },
+        {
+          "label": "+40",
+          "set": {
+            "picture/colour_contrast": "40"
+          }
+        },
+        {
+          "label": "+50",
+          "set": {
+            "picture/colour_contrast": "50"
+          }
+        },
+        {
+          "label": "+60",
+          "set": {
+            "picture/colour_contrast": "60"
+          }
+        },
+        {
+          "label": "+70",
+          "set": {
+            "picture/colour_contrast": "70"
+          }
+        },
+        {
+          "label": "+80",
+          "set": {
+            "picture/colour_contrast": "80"
+          }
+        },
+        {
+          "label": "+90",
+          "set": {
+            "picture/colour_contrast": "90"
+          }
+        },
+        {
+          "label": "+100",
+          "set": {
+            "picture/colour_contrast": "100"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/colour_contrast": "0"
+      }
+    },
+    {
+      "id": "colour_highlights",
+      "label": "Highlights",
+      "help": "Only what is bright: sky, fire, sunlit walls.",
+      "group": "Colour",
+      "choices": [
+        {
+          "label": "-100",
+          "set": {
+            "picture/colour_highlights": "-100"
+          }
+        },
+        {
+          "label": "-90",
+          "set": {
+            "picture/colour_highlights": "-90"
+          }
+        },
+        {
+          "label": "-80",
+          "set": {
+            "picture/colour_highlights": "-80"
+          }
+        },
+        {
+          "label": "-70",
+          "set": {
+            "picture/colour_highlights": "-70"
+          }
+        },
+        {
+          "label": "-60",
+          "set": {
+            "picture/colour_highlights": "-60"
+          }
+        },
+        {
+          "label": "-50",
+          "set": {
+            "picture/colour_highlights": "-50"
+          }
+        },
+        {
+          "label": "-40",
+          "set": {
+            "picture/colour_highlights": "-40"
+          }
+        },
+        {
+          "label": "-30",
+          "set": {
+            "picture/colour_highlights": "-30"
+          }
+        },
+        {
+          "label": "-20",
+          "set": {
+            "picture/colour_highlights": "-20"
+          }
+        },
+        {
+          "label": "-10",
+          "set": {
+            "picture/colour_highlights": "-10"
+          }
+        },
+        {
+          "label": "0 (original)",
+          "set": {
+            "picture/colour_highlights": "0"
+          }
+        },
+        {
+          "label": "+10",
+          "set": {
+            "picture/colour_highlights": "10"
+          }
+        },
+        {
+          "label": "+20",
+          "set": {
+            "picture/colour_highlights": "20"
+          }
+        },
+        {
+          "label": "+30",
+          "set": {
+            "picture/colour_highlights": "30"
+          }
+        },
+        {
+          "label": "+40",
+          "set": {
+            "picture/colour_highlights": "40"
+          }
+        },
+        {
+          "label": "+50",
+          "set": {
+            "picture/colour_highlights": "50"
+          }
+        },
+        {
+          "label": "+60",
+          "set": {
+            "picture/colour_highlights": "60"
+          }
+        },
+        {
+          "label": "+70",
+          "set": {
+            "picture/colour_highlights": "70"
+          }
+        },
+        {
+          "label": "+80",
+          "set": {
+            "picture/colour_highlights": "80"
+          }
+        },
+        {
+          "label": "+90",
+          "set": {
+            "picture/colour_highlights": "90"
+          }
+        },
+        {
+          "label": "+100",
+          "set": {
+            "picture/colour_highlights": "100"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/colour_highlights": "0"
+      }
+    },
+    {
+      "id": "colour_shadows",
+      "label": "Shadows",
+      "help": "Only what is dark: more to be seen in it, or less.",
+      "group": "Colour",
+      "choices": [
+        {
+          "label": "-100",
+          "set": {
+            "picture/colour_shadows": "-100"
+          }
+        },
+        {
+          "label": "-90",
+          "set": {
+            "picture/colour_shadows": "-90"
+          }
+        },
+        {
+          "label": "-80",
+          "set": {
+            "picture/colour_shadows": "-80"
+          }
+        },
+        {
+          "label": "-70",
+          "set": {
+            "picture/colour_shadows": "-70"
+          }
+        },
+        {
+          "label": "-60",
+          "set": {
+            "picture/colour_shadows": "-60"
+          }
+        },
+        {
+          "label": "-50",
+          "set": {
+            "picture/colour_shadows": "-50"
+          }
+        },
+        {
+          "label": "-40",
+          "set": {
+            "picture/colour_shadows": "-40"
+          }
+        },
+        {
+          "label": "-30",
+          "set": {
+            "picture/colour_shadows": "-30"
+          }
+        },
+        {
+          "label": "-20",
+          "set": {
+            "picture/colour_shadows": "-20"
+          }
+        },
+        {
+          "label": "-10",
+          "set": {
+            "picture/colour_shadows": "-10"
+          }
+        },
+        {
+          "label": "0 (original)",
+          "set": {
+            "picture/colour_shadows": "0"
+          }
+        },
+        {
+          "label": "+10",
+          "set": {
+            "picture/colour_shadows": "10"
+          }
+        },
+        {
+          "label": "+20",
+          "set": {
+            "picture/colour_shadows": "20"
+          }
+        },
+        {
+          "label": "+30",
+          "set": {
+            "picture/colour_shadows": "30"
+          }
+        },
+        {
+          "label": "+40",
+          "set": {
+            "picture/colour_shadows": "40"
+          }
+        },
+        {
+          "label": "+50",
+          "set": {
+            "picture/colour_shadows": "50"
+          }
+        },
+        {
+          "label": "+60",
+          "set": {
+            "picture/colour_shadows": "60"
+          }
+        },
+        {
+          "label": "+70",
+          "set": {
+            "picture/colour_shadows": "70"
+          }
+        },
+        {
+          "label": "+80",
+          "set": {
+            "picture/colour_shadows": "80"
+          }
+        },
+        {
+          "label": "+90",
+          "set": {
+            "picture/colour_shadows": "90"
+          }
+        },
+        {
+          "label": "+100",
+          "set": {
+            "picture/colour_shadows": "100"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/colour_shadows": "0"
+      }
+    },
+    {
+      "id": "colour_saturation",
+      "label": "Saturation",
+      "help": "How strong the colours are. -100: black and white.",
+      "group": "Colour",
+      "choices": [
+        {
+          "label": "-100",
+          "set": {
+            "picture/colour_saturation": "-100"
+          }
+        },
+        {
+          "label": "-90",
+          "set": {
+            "picture/colour_saturation": "-90"
+          }
+        },
+        {
+          "label": "-80",
+          "set": {
+            "picture/colour_saturation": "-80"
+          }
+        },
+        {
+          "label": "-70",
+          "set": {
+            "picture/colour_saturation": "-70"
+          }
+        },
+        {
+          "label": "-60",
+          "set": {
+            "picture/colour_saturation": "-60"
+          }
+        },
+        {
+          "label": "-50",
+          "set": {
+            "picture/colour_saturation": "-50"
+          }
+        },
+        {
+          "label": "-40",
+          "set": {
+            "picture/colour_saturation": "-40"
+          }
+        },
+        {
+          "label": "-30",
+          "set": {
+            "picture/colour_saturation": "-30"
+          }
+        },
+        {
+          "label": "-20",
+          "set": {
+            "picture/colour_saturation": "-20"
+          }
+        },
+        {
+          "label": "-10",
+          "set": {
+            "picture/colour_saturation": "-10"
+          }
+        },
+        {
+          "label": "0 (original)",
+          "set": {
+            "picture/colour_saturation": "0"
+          }
+        },
+        {
+          "label": "+10",
+          "set": {
+            "picture/colour_saturation": "10"
+          }
+        },
+        {
+          "label": "+20",
+          "set": {
+            "picture/colour_saturation": "20"
+          }
+        },
+        {
+          "label": "+30",
+          "set": {
+            "picture/colour_saturation": "30"
+          }
+        },
+        {
+          "label": "+40",
+          "set": {
+            "picture/colour_saturation": "40"
+          }
+        },
+        {
+          "label": "+50",
+          "set": {
+            "picture/colour_saturation": "50"
+          }
+        },
+        {
+          "label": "+60",
+          "set": {
+            "picture/colour_saturation": "60"
+          }
+        },
+        {
+          "label": "+70",
+          "set": {
+            "picture/colour_saturation": "70"
+          }
+        },
+        {
+          "label": "+80",
+          "set": {
+            "picture/colour_saturation": "80"
+          }
+        },
+        {
+          "label": "+90",
+          "set": {
+            "picture/colour_saturation": "90"
+          }
+        },
+        {
+          "label": "+100",
+          "set": {
+            "picture/colour_saturation": "100"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/colour_saturation": "0"
+      }
+    },
+    {
+      "id": "colour_temperature",
+      "label": "Temperature",
+      "help": "Warmer, more orange, or colder, more blue.",
+      "group": "Colour",
+      "choices": [
+        {
+          "label": "-100",
+          "set": {
+            "picture/colour_temperature": "-100"
+          }
+        },
+        {
+          "label": "-90",
+          "set": {
+            "picture/colour_temperature": "-90"
+          }
+        },
+        {
+          "label": "-80",
+          "set": {
+            "picture/colour_temperature": "-80"
+          }
+        },
+        {
+          "label": "-70",
+          "set": {
+            "picture/colour_temperature": "-70"
+          }
+        },
+        {
+          "label": "-60",
+          "set": {
+            "picture/colour_temperature": "-60"
+          }
+        },
+        {
+          "label": "-50",
+          "set": {
+            "picture/colour_temperature": "-50"
+          }
+        },
+        {
+          "label": "-40",
+          "set": {
+            "picture/colour_temperature": "-40"
+          }
+        },
+        {
+          "label": "-30",
+          "set": {
+            "picture/colour_temperature": "-30"
+          }
+        },
+        {
+          "label": "-20",
+          "set": {
+            "picture/colour_temperature": "-20"
+          }
+        },
+        {
+          "label": "-10",
+          "set": {
+            "picture/colour_temperature": "-10"
+          }
+        },
+        {
+          "label": "0 (original)",
+          "set": {
+            "picture/colour_temperature": "0"
+          }
+        },
+        {
+          "label": "+10",
+          "set": {
+            "picture/colour_temperature": "10"
+          }
+        },
+        {
+          "label": "+20",
+          "set": {
+            "picture/colour_temperature": "20"
+          }
+        },
+        {
+          "label": "+30",
+          "set": {
+            "picture/colour_temperature": "30"
+          }
+        },
+        {
+          "label": "+40",
+          "set": {
+            "picture/colour_temperature": "40"
+          }
+        },
+        {
+          "label": "+50",
+          "set": {
+            "picture/colour_temperature": "50"
+          }
+        },
+        {
+          "label": "+60",
+          "set": {
+            "picture/colour_temperature": "60"
+          }
+        },
+        {
+          "label": "+70",
+          "set": {
+            "picture/colour_temperature": "70"
+          }
+        },
+        {
+          "label": "+80",
+          "set": {
+            "picture/colour_temperature": "80"
+          }
+        },
+        {
+          "label": "+90",
+          "set": {
+            "picture/colour_temperature": "90"
+          }
+        },
+        {
+          "label": "+100",
+          "set": {
+            "picture/colour_temperature": "100"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/colour_temperature": "0"
+      }
+    },
+    {
+      "id": "colour_gamma",
+      "label": "Gamma",
+      "help": "The middle tones, for a bright or a dark room.",
+      "group": "Colour",
+      "choices": [
+        {
+          "label": "-100",
+          "set": {
+            "picture/colour_gamma": "-100"
+          }
+        },
+        {
+          "label": "-90",
+          "set": {
+            "picture/colour_gamma": "-90"
+          }
+        },
+        {
+          "label": "-80",
+          "set": {
+            "picture/colour_gamma": "-80"
+          }
+        },
+        {
+          "label": "-70",
+          "set": {
+            "picture/colour_gamma": "-70"
+          }
+        },
+        {
+          "label": "-60",
+          "set": {
+            "picture/colour_gamma": "-60"
+          }
+        },
+        {
+          "label": "-50",
+          "set": {
+            "picture/colour_gamma": "-50"
+          }
+        },
+        {
+          "label": "-40",
+          "set": {
+            "picture/colour_gamma": "-40"
+          }
+        },
+        {
+          "label": "-30",
+          "set": {
+            "picture/colour_gamma": "-30"
+          }
+        },
+        {
+          "label": "-20",
+          "set": {
+            "picture/colour_gamma": "-20"
+          }
+        },
+        {
+          "label": "-10",
+          "set": {
+            "picture/colour_gamma": "-10"
+          }
+        },
+        {
+          "label": "0 (original)",
+          "set": {
+            "picture/colour_gamma": "0"
+          }
+        },
+        {
+          "label": "+10",
+          "set": {
+            "picture/colour_gamma": "10"
+          }
+        },
+        {
+          "label": "+20",
+          "set": {
+            "picture/colour_gamma": "20"
+          }
+        },
+        {
+          "label": "+30",
+          "set": {
+            "picture/colour_gamma": "30"
+          }
+        },
+        {
+          "label": "+40",
+          "set": {
+            "picture/colour_gamma": "40"
+          }
+        },
+        {
+          "label": "+50",
+          "set": {
+            "picture/colour_gamma": "50"
+          }
+        },
+        {
+          "label": "+60",
+          "set": {
+            "picture/colour_gamma": "60"
+          }
+        },
+        {
+          "label": "+70",
+          "set": {
+            "picture/colour_gamma": "70"
+          }
+        },
+        {
+          "label": "+80",
+          "set": {
+            "picture/colour_gamma": "80"
+          }
+        },
+        {
+          "label": "+90",
+          "set": {
+            "picture/colour_gamma": "90"
+          }
+        },
+        {
+          "label": "+100",
+          "set": {
+            "picture/colour_gamma": "100"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/colour_gamma": "0"
+      }
+    },
+    {
+      "id": "colour_black",
+      "label": "Black level",
+      "help": "Lifts black, or lets more of the darkness sink into it.",
+      "group": "Colour",
+      "choices": [
+        {
+          "label": "-100",
+          "set": {
+            "picture/colour_black": "-100"
+          }
+        },
+        {
+          "label": "-90",
+          "set": {
+            "picture/colour_black": "-90"
+          }
+        },
+        {
+          "label": "-80",
+          "set": {
+            "picture/colour_black": "-80"
+          }
+        },
+        {
+          "label": "-70",
+          "set": {
+            "picture/colour_black": "-70"
+          }
+        },
+        {
+          "label": "-60",
+          "set": {
+            "picture/colour_black": "-60"
+          }
+        },
+        {
+          "label": "-50",
+          "set": {
+            "picture/colour_black": "-50"
+          }
+        },
+        {
+          "label": "-40",
+          "set": {
+            "picture/colour_black": "-40"
+          }
+        },
+        {
+          "label": "-30",
+          "set": {
+            "picture/colour_black": "-30"
+          }
+        },
+        {
+          "label": "-20",
+          "set": {
+            "picture/colour_black": "-20"
+          }
+        },
+        {
+          "label": "-10",
+          "set": {
+            "picture/colour_black": "-10"
+          }
+        },
+        {
+          "label": "0 (original)",
+          "set": {
+            "picture/colour_black": "0"
+          }
+        },
+        {
+          "label": "+10",
+          "set": {
+            "picture/colour_black": "10"
+          }
+        },
+        {
+          "label": "+20",
+          "set": {
+            "picture/colour_black": "20"
+          }
+        },
+        {
+          "label": "+30",
+          "set": {
+            "picture/colour_black": "30"
+          }
+        },
+        {
+          "label": "+40",
+          "set": {
+            "picture/colour_black": "40"
+          }
+        },
+        {
+          "label": "+50",
+          "set": {
+            "picture/colour_black": "50"
+          }
+        },
+        {
+          "label": "+60",
+          "set": {
+            "picture/colour_black": "60"
+          }
+        },
+        {
+          "label": "+70",
+          "set": {
+            "picture/colour_black": "70"
+          }
+        },
+        {
+          "label": "+80",
+          "set": {
+            "picture/colour_black": "80"
+          }
+        },
+        {
+          "label": "+90",
+          "set": {
+            "picture/colour_black": "90"
+          }
+        },
+        {
+          "label": "+100",
+          "set": {
+            "picture/colour_black": "100"
+          }
+        }
+      ],
+      "defaults": {
+        "picture/colour_black": "0"
       }
     },
     {
@@ -1054,32 +2743,137 @@
       }
     },
     {
-      "id": "triggers",
-      "label": "Trigger effects",
-      "help": "",
+      "id": "haptics",
+      "label": "Haptics",
+      "help": "DualSense on its USB cable, and Switch Pro.",
       "group": "Controls",
       "choices": [
         {
           "label": "Off (original)",
           "set": {
-            "controls/triggers": "off"
+            "controls/haptics": "off"
           }
         },
         {
-          "label": "Resistance (DualSense)",
+          "label": "Vibration",
           "set": {
-            "controls/triggers": "resistance"
+            "controls/haptics": "vibration"
           }
         },
         {
-          "label": "Vibrate with the game",
+          "label": "Full (Beta)",
           "set": {
-            "controls/triggers": "vibration"
+            "controls/haptics": "full"
           }
         }
       ],
       "defaults": {
-        "controls/triggers": "off"
+        "controls/haptics": "off"
+      }
+    },
+    {
+      "id": "haptics_strength",
+      "label": "Haptics strength",
+      "help": "Only for haptics; the motors have the row Vibration.",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "25%",
+          "set": {
+            "controls/haptics_strength": "25"
+          }
+        },
+        {
+          "label": "50%",
+          "set": {
+            "controls/haptics_strength": "50"
+          }
+        },
+        {
+          "label": "75%",
+          "set": {
+            "controls/haptics_strength": "75"
+          }
+        },
+        {
+          "label": "100% (original)",
+          "set": {
+            "controls/haptics_strength": "100"
+          }
+        },
+        {
+          "label": "125%",
+          "set": {
+            "controls/haptics_strength": "125"
+          }
+        },
+        {
+          "label": "150%",
+          "set": {
+            "controls/haptics_strength": "150"
+          }
+        }
+      ],
+      "defaults": {
+        "controls/haptics_strength": "100"
+      }
+    },
+    {
+      "id": "adaptive_triggers",
+      "label": "Adaptive triggers",
+      "help": "DualSense only. Works together with the vibration.",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "Off (original)",
+          "set": {
+            "controls/adaptive_triggers": "off"
+          }
+        },
+        {
+          "label": "Light",
+          "set": {
+            "controls/adaptive_triggers": "light"
+          }
+        },
+        {
+          "label": "Medium",
+          "set": {
+            "controls/adaptive_triggers": "medium"
+          }
+        },
+        {
+          "label": "Strong",
+          "set": {
+            "controls/adaptive_triggers": "strong"
+          }
+        }
+      ],
+      "defaults": {
+        "controls/adaptive_triggers": "off"
+      }
+    },
+    {
+      "id": "trigger_motors",
+      "label": "Trigger vibration",
+      "help": "Xbox One and newer.",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "Off (original)",
+          "set": {
+            "controls/trigger_motors": "off"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "controls/trigger_motors": "on"
+          }
+        }
+      ],
+      "defaults": {
+        "controls/trigger_motors": "off"
       }
     },
     {
@@ -1583,77 +3377,27 @@
             "key": "keys/lean_forward"
           },
           {
-            "label": "Cross",
-            "key": "buttons/cross"
-          },
-          {
-            "label": "Circle",
-            "key": "buttons/circle"
-          },
-          {
-            "label": "Square",
-            "key": "buttons/square"
-          },
-          {
-            "label": "Triangle",
-            "key": "buttons/triangle"
-          },
-          {
-            "label": "L1",
-            "key": "buttons/l1"
-          },
-          {
-            "label": "R1",
-            "key": "buttons/r1"
-          },
-          {
-            "label": "L2",
-            "key": "buttons/l2"
-          },
-          {
-            "label": "R2",
-            "key": "buttons/r2"
-          },
-          {
-            "label": "L3",
-            "key": "buttons/l3"
-          },
-          {
-            "label": "R3",
-            "key": "buttons/r3"
-          },
-          {
-            "label": "Select",
-            "key": "buttons/select"
-          },
-          {
-            "label": "Start",
-            "key": "buttons/start"
-          },
-          {
-            "label": "Up",
-            "key": "buttons/up"
-          },
-          {
-            "label": "Right",
-            "key": "buttons/right"
-          },
-          {
-            "label": "Down",
-            "key": "buttons/down"
-          },
-          {
-            "label": "Left",
-            "key": "buttons/left"
+            "label": "Photo mode",
+            "key": "keys/photo"
           }
         ],
         "names": {
           "Return": "Enter",
-          "Escape": "Escape",
-          "Space": "Space",
-          "LMB": "Mouse1",
-          "RMB": "Mouse2",
-          "MMB": "Mouse3"
+          "Escape": "Esc",
+          "Shift": "Left Shift",
+          "Ctrl": "Left Ctrl",
+          "Alt": "Left Alt",
+          "Up": "Up arrow",
+          "Down": "Down arrow",
+          "Left": "Left arrow",
+          "Right": "Right arrow",
+          "Mouse Left": "Left mouse button",
+          "Mouse Right": "Right mouse button",
+          "Mouse Middle": "Middle mouse button",
+          "Mouse 4": "Mouse button 4",
+          "Mouse 5": "Mouse button 5",
+          "Wheel Up": "Wheel up",
+          "Wheel Down": "Wheel down"
         }
       },
       "defaults": {
@@ -1689,22 +3433,7 @@
         "keys/detonate": "B",
         "keys/lean_back": "F",
         "keys/lean_forward": "T",
-        "buttons/cross": "Pad bottom",
-        "buttons/circle": "Pad right",
-        "buttons/square": "Pad left",
-        "buttons/triangle": "Pad top",
-        "buttons/l1": "Pad L1",
-        "buttons/r1": "Pad R1",
-        "buttons/l2": "Pad L2",
-        "buttons/r2": "Pad R2",
-        "buttons/l3": "Pad left stick press",
-        "buttons/r3": "Pad right stick press",
-        "buttons/select": "Pad select, Pad touchpad",
-        "buttons/start": "Pad start",
-        "buttons/up": "Pad d-pad up",
-        "buttons/right": "Pad d-pad right",
-        "buttons/down": "Pad d-pad down",
-        "buttons/left": "Pad d-pad left"
+        "keys/photo": "F3"
       }
     }
   ]
