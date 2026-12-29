@@ -1,11 +1,14 @@
 """Twisted Metal (2012) for the general Linux setup (kit: linux_setup). Everything that is this game and no other: what the player's files have to look like, and the steps from them to the game's own code."""
+from pathlib import Path
+import ps3
 from words import _
-TITLE, PROGRAM, FOLDER, TITLE_ID, VERSION = 'Twisted Metal', 'twisted-metal', 'TwistedMetal', 'BCUS98106', '1.0.3'
+TITLE, PROGRAM, FOLDER, TITLE_ID, VERSION = 'Twisted Metal', 'twisted-metal', 'TwistedMetal', 'BCUS98106', '1.0.4'
 PAGE = 'Simon3Sarkis/twisted-metal-2012-pc-recomp'                        # the public page with the releases: "Check for updates" looks there
 CODE = 'tmx_code.so'                                                   # the player's half: the game's own program, translated and compiled here
 EDITION = 'Twisted Metal, US edition (BCUS98106)'; SOUNDS_LIKE = ('twistedmetal',)
 SAMPLE = (('PS3_GAME/USRDIR/EBOOT.BIN', 16309120), ('PS3_GAME/USRDIR/audio/globals/weapons.bnk', 9869579), ('PS3_GAME/USRDIR/audio/globals/global.bnk', 3053440), ('PS3_GAME/USRDIR/tmxconfig.sdat', 22080), ('PS3_GAME/TROPDIR/NPWR00295_00/TROPHY.TRP', 4793392))      # always there; the first one is the program and begins with SCE if the copy is decrypted
 DISC_FILES, DISC_BYTES = 10506, 13_150_000_000                                                     # of a whole copy
+DISC_NAMES = ps3.names_of((Path(__file__).resolve().parent / 'disc_names.txt').read_text('utf8'))      # all of its files with their lengths: a copy whose names another program has cut is put right
 SYSTEMS, SYSTEMS_TEXT = ('4.92', '4.93'), '4.92 / 4.93'
 UPDATE = '1.06'; UPDATE_SAMPLE = (('USRDIR/globals/globals.psarc', 18315335), ('USRDIR/EBOOT.BIN', 16375792))
 PACKAGES = (('01.01', 87218192, '3b234dfe45e774b3e2d4efcdb979d0b63845b7fd'), ('01.02', 16464752, 'acd459b4269e97776ffd49bc0a3141f56929c1b0'), ('01.04', 24379904, '95164902847b04f47e75bd49042196e01eac7519'), ('01.05', 17679360, 'bdc9d10e862c2aa1ea957ef745e2face8e9fac50'), ('01.06', 19434944, 'b6e1c09d8d707bb8aaeca9dd160aad3739621d93'))      # Sony's public list for this game: version, length, SHA-1

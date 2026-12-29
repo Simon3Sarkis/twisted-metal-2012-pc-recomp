@@ -58,8 +58,8 @@ TEXTS = {
         'Peut-on tous les gagner ?',
     "27 of the 40. Twelve need games over the network, and Sony's servers for them are gone. The platinum needs all the others, so it cannot be earned either.":
         "27 sur 40. Douze demandent des parties en réseau, et les serveurs de Sony n'existent plus. Le platine demande tous les autres : lui non plus ne peut pas être gagné.",
-    "**HAPTICS:** fine pulses instead of the simple motors, with a DualSense on its USB cable or a Switch Pro. VIBRATION is the game's own; FULL lets you feel the engine, the road, shots and crashes too, each on its side. Off is the original. Without the cable a DualSense keeps its motors.":
-        "**RETOUR HAPTIQUE :** des impulsions fines à la place des moteurs simples, avec une DualSense branchée en USB ou une Switch Pro. VIBRATIONS : celles du jeu ; COMPLET : vous sentez aussi le moteur, la route, les tirs et les chocs, chacun de son côté. Désactivé, c'est l'original. Sans câble, la DualSense garde ses moteurs.",
+    "**HAPTICS:** fine pulses instead of the simple motors, with a DualSense on its USB cable or a Switch Pro. VIBRATION is the game's own; FULL lets you feel the engine, the road, each weapon, turbo and crashes too, with every controller that has motors. Off is the original.":
+        "**RETOUR HAPTIQUE :** des impulsions fines à la place des moteurs simples, avec une DualSense branchée en USB ou une Switch Pro. VIBRATIONS : celles du jeu ; COMPLET : vous sentez aussi le moteur, la route, chaque arme, le turbo et les chocs, avec toute manette qui a des moteurs. Désactivé, c'est l'original.",
     '**DualSense:** ADAPTIVE TRIGGERS lets you feel weapons, gas and brake in the triggers, together with the vibration. **Xbox One and newer:** TRIGGER VIBRATION lets the triggers shake along. Both are off until you switch them on.':
         '**DualSense :** GÂCHETTES ADAPTATIVES fait sentir armes, gaz et frein dans les gâchettes, avec les vibrations. **Xbox One et plus récentes :** VIBRATION DES GÂCHETTES les fait vibrer aussi. Les deux sont désactivées au départ.',
     'DLSS PRESET':

@@ -34,7 +34,11 @@ static bool work_(void* it, const Work& w, bool forget) {
 }
 static void end_(void* it) { Context* c = (Context*)it; c->calls->destroy(&c->it); delete c; }
 // ---- FSR 4
-static const char* suits4() { return card.properties.vendorID == 0x1002 && has_extension(VK_KHR_RAY_QUERY_EXTENSION_NAME) ? nullptr : "card"; }      // Radeon from the RX 6000 on: the first with ray tracing. Which of them FSR 4 really takes is said by AMD's own files (begin4)
+static const char* suits4() {
+#ifndef _WIN32
+    return "linux";                                                    // AMD offers FSR 4 as files for Windows only (SDK 2.4.0, December 2026)
+#endif
+    return card.properties.vendorID == 0x1002 && has_extension(VK_KHR_RAY_QUERY_EXTENSION_NAME) ? nullptr : "card"; }      // Radeon from the RX 6000 on: the first with ray tracing. Which of them FSR 4 really takes is said by AMD's own files (begin4)
 static VkPhysicalDeviceCooperativeMatrixFeaturesKHR matrix{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR };
 #ifdef VK_EXT_SHADER_FLOAT_8_EXTENSION_NAME
 static VkPhysicalDeviceShaderFloat8FeaturesEXT eight{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT8_FEATURES_EXT };

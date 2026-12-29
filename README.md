@@ -64,7 +64,7 @@ A huge thanks to the [K2XPC](https://github.com/dodoflump/K2XPC) project. This c
 - **Updates:** PC SETTINGS, SYSTEM, "Check for updates" shows what is new, downloads it, checks it and installs it; on Windows also in *Twisted Metal Configuration*
 - **Settings** in the game's own menus, nearly all of them at once, with APPLY; on Windows also outside the game in *Twisted Metal Configuration*
 - **Controllers:** Xbox, PlayStation, Nintendo, 8BitDo and many others; an unknown one can be taught. Keyboard and mouse, also in the menus.
-  Adaptive triggers on the DualSense, trigger vibration on Xbox One controllers and newer. Haptics for a DualSense on its cable (Windows) and the Switch Pro
+  Adaptive triggers on the DualSense, trigger vibration on Xbox One controllers and newer. Haptics, finest on a DualSense by its cable (Windows) and a Switch Pro
 - **Sound:** the game's own 5.1 in matches and films, choice of the output, night mode
 - No shader stutter: the shaders are prepared in advance
 
@@ -123,14 +123,14 @@ The port is not in the launcher's catalog yet. Until then: unpack the release, t
 
 ## Steam Deck and Linux
 
-There is a native version, with a setup of its own: `TwistedMetal2012-v1.0.3-Linux-x64.tar.gz` on the releases page makes and installs the game on the Deck itself,
-from your own copy. No Windows PC and no Proton. On the Deck's desktop put it, your copy, RPCS3 for Linux and the PlayStation 3 system software into one folder, double click
-*Install Twisted Metal* and press INSTALL. It takes 15 to 20 minutes, once. The guide with pictures is inside. An installation made with the earlier add-on is found and goes on; saves and settings stay.
+There is a native version, with a setup of its own: `TwistedMetal2012-v1.0.4-Linux-x64.tar.gz` on the releases page makes and installs the game on the Deck itself,
+from your own copy. No Windows PC and no Proton. On the Deck's desktop put it and your copy into one folder, double click
+*Install Twisted Metal* and press INSTALL. The setup gets RPCS3 for Linux, the PlayStation 3 system software and the update from their makers, if they are not there. It takes 15 to 20 minutes, once. The guide with pictures is inside. An installation made with the earlier add-on is found and goes on; saves and settings stay.
 Its source is in `steam-deck/` (the game) and `linux-setup/` (the setup). Other Linux: glibc 2.38 or newer and Vulkan 1.3. On Ubuntu 24.04 the installation, menus and films were tried, matches with a real
 graphics card were not: reports are welcome.
 
 Two arenas were measured at 60 FPS; the heaviest one makes 48 to 56 with many cars. With the internal resolution at 75 % it is faster and uses less power.
-It has what the Windows version has, also the photo mode, skipping and the trophy page. The upscalers (FSR, DLSS, XeSS) are missing. HDR is offered where the system offers it, but it could not be tried yet. It needs your copy with update 1.06 or as it is on the disc (1.00), not 1.01 to 1.05.
+It has what the Windows version has, also the photo mode, skipping and the trophy page. FSR 3 is built in; DLSS is an optional download for GeForce RTX cards. FSR 4 and XeSS exist for Windows only. HDR is offered where the system offers it, but it could not be tried yet. It needs your copy with update 1.06 or as it is on the disc (1.00), not 1.01 to 1.05.
 
 ## Known problems
 
@@ -141,7 +141,7 @@ It has what the Windows version has, also the photo mode, skipping and the troph
 - Photo mode: in one machine room of the rooftops arena a wall is missing when your car is not in it
 - When the game stalls for a longer moment (80 ms and more), the sound can have a short gap
 - 5.1 was measured here, not heard; a player with such speakers says that it works. The game has no 7.1 of its own, "7.1 (simulated)" shares its rear sound
-- Haptics: a DualSense by Bluetooth or on Linux, and Joy-Cons used as a pair, keep their normal vibration
+- Haptics: a DualSense by Bluetooth or on Linux, and Joy-Cons used as a pair, have only their motors. "Full" has each weapon with the update 1.06; with other versions of the game it has everything but the weapons
 - Above 30 FPS the computer's cars may hurt you more than on the console (not measured)
 - Very rarely an explosion has a straight edge
 - No online play. Only the US disc (BCUS98106)

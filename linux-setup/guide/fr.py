@@ -100,20 +100,20 @@ TEXTS = {
         "L'installation parcourt le dossier toute seule. Pavé tactile, écran, boutons, souris et clavier fonctionnent tous.",
     'A green sign: found, and it is right.':
         "Un signe vert : trouvé, et c'est le bon.",
-    'Where the game goes. **Change** offers the SD card and other folders.':
-        "Où va le jeu. **Changer** propose la carte SD et d'autres dossiers.",
+    'Where the game goes: beside the download. Below it are other places, and **Change** offers every folder.':
+        "Où va le jeu : à côté du téléchargement. Dessous, d'autres endroits ; **Changer** propose tous les dossiers.",
     'Everything is green? Press **INSTALL**.':
         'Tout est vert ? Appuyez sur **INSTALLER**.',
     'The files are only read. Nothing in your folder and nothing in your own RPCS3 is changed.':
         "Les fichiers sont seulement lus. Rien n'est modifié dans votre dossier ni dans votre propre RPCS3.",
     'Something is missing?':
         'Il manque quelque chose ?',
-    'The line says what, and where it comes from. Put it into the folder and press **LOOK AGAIN**, or let the setup get it.':
-        "La ligne dit quoi, et d'où cela vient. Mettez-le dans le dossier et appuyez sur **CHERCHER ENCORE**, ou laissez l'installation l'obtenir.",
+    'Only your copy of the game has to come from you. The setup gets the rest by itself, or you put it into the folder and press **LOOK AGAIN**.':
+        "Seule votre copie du jeu doit venir de vous. L'installation récupère le reste toute seule, ou vous le mettez dans le dossier et appuyez sur **CHERCHER ENCORE**.",
     'An empty circle: not found. A red sign: something is wrong with the file, and the line says what.':
         'Un cercle vide : pas trouvé. Un signe rouge : quelque chose ne va pas avec le fichier, et la ligne dit quoi.',
-    '**GET WHAT IS MISSING** brings RPCS3, the system software and the update from their makers. It shows first what it will get and from where. The game itself is never downloaded.':
-        "**OBTENIR CE QUI MANQUE** télécharge RPCS3, le logiciel système et la mise à jour chez leurs auteurs. Vous voyez d'abord quoi, et d'où. Le jeu lui-même n'est jamais téléchargé.",
+    '**INSTALL** shows first what is still to come and from where: RPCS3, the system software and the update, from their makers. **DOWNLOAD AND INSTALL** does all of it. The game itself is never downloaded.':
+        "**INSTALLER** montre d'abord ce qui manque encore, et d'où cela vient : RPCS3, le logiciel système et la mise à jour, chez leurs auteurs. **TÉLÉCHARGER ET INSTALLER** fait tout. Le jeu lui-même n'est jamais téléchargé.",
     'Press INSTALL':
         'Appuyer sur INSTALLER',
     'Now RPCS3 decrypts the game, and its program is translated and compiled for your device. On a Steam Deck that takes 15 to 20 minutes, once. The fan is louder meanwhile.':
@@ -172,8 +172,8 @@ TEXTS = {
         "Le mode photo est dans le menu pause, onglet **MODE PHOTO** : le match s'arrête, et une caméra libre survole la carte. Vos images sont dans le dossier Images (Pictures), `Twisted Metal`. **TROPHÉES** dans {menu:pc} montre les 40.",
     'A faster PC with Linux':
         'Un PC plus rapide sous Linux',
-    'Choose the resolution, the picture rate and the effects there, as on Windows. There is no upscaling (FSR, DLSS, XeSS) in the Linux version.':
-        "Choisissez-y la résolution, le nombre d'images et les effets, comme sous Windows. Il n'y a pas d'upscaling (FSR, DLSS, XeSS) dans la version Linux.",
+    'Choose the resolution, the picture rate and the effects there, as on Windows. **UPSCALING** gives more pictures a second: FSR 3 is built in and works on every card. DLSS, for GeForce RTX cards, is downloaded from NVIDIA when you ask for it there; nobody has tried it on Linux with such a card yet. FSR 4 and XeSS exist for Windows only.':
+        "Choisissez-y la résolution, le nombre d'images et les effets, comme sous Windows. **L'UPSCALING** donne plus d'images par seconde : FSR 3 est inclus et fonctionne avec toutes les cartes. DLSS, pour les cartes GeForce RTX, est téléchargé chez NVIDIA quand vous le demandez dans ce menu ; personne ne l'a encore essayé sous Linux avec une telle carte. FSR 4 et XeSS n'existent que pour Windows.",
     'A picture for the library? In the folder of the game there is **pictures for Steam**. On the desktop, in Steam, click on the grey field of the game with the right button: **Manage**, **Set custom artwork**.':
         'Une image pour la bibliothèque ? Dans le dossier du jeu se trouve **pictures for Steam**. Sur le bureau, dans Steam, cliquez avec le bouton droit sur la case grise du jeu : **Gérer**, **Définir une illustration personnalisée**.',
     'A new version, repair, saved games':
@@ -246,8 +246,8 @@ TEXTS = {
         'Bon à savoir',
     'Where is the game?':
         'Où est le jeu ?',
-    'In the folder **TwistedMetal** in your home folder, or where you chose. Saved games and settings are in the folder **player** in it.':
-        "Dans le dossier **TwistedMetal** de votre dossier personnel, ou là où vous l'avez choisi. Sauvegardes et réglages sont dans son dossier **player**.",
+    'In the folder **TwistedMetal** beside the download, or where you chose; installed before version 1.0.4: in your home folder. Saved games and settings are in the folder **player** in it.':
+        "Dans le dossier **TwistedMetal** à côté du téléchargement, ou là où vous l'avez choisi ; installé avant la version 1.0.4 : dans votre dossier personnel. Sauvegardes et réglages sont dans son dossier **player**.",
     'What may I delete?':
         'Que puis-je supprimer ?',
     'After the installation the whole folder with your files. Keep your copy of the game somewhere for a repair.':

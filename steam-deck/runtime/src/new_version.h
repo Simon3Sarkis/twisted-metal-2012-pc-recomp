@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string>
 namespace tmx::newer {
-struct Release { bool there = false, newer = false; std::string version, notes, page, url, file, sha256, trouble; uint64_t bytes = 0; };      // there: the page answered with a release that has a file for this system. trouble: a word: "net" (no way there), "none" (no public release yet), "busy" (too many questions from this address: later), "odd" (not to be understood, or no file or no checksum for this system)
+struct Release { bool there = false, newer = false; std::string version, notes, page, url, file, sha256, trouble; uint64_t bytes = 0; };      // there: the page answered with a release that has a file for this system. trouble: a word: "net" (no way there), "none" (no public release yet), "busy" (too many questions from this address: later), "later" (a newer version without a file for this system), "odd" (not to be understood, or no checksum)
 enum class State { NOTHING, ASKING, ASKED };
 bool has_page(); std::string page();                                  // "https://github.com/OWNER/NAME/releases"
 bool brought_by_launcher();                                           // started by RecompLauncher: that brings the updates

@@ -129,7 +129,7 @@ Fn* module_code(u32 at);                                              // null = 
 extern u32 sdk_version;
 
 // ---- SPU threads
-extern std::atomic<u32> line_sleepers; void line_changed(u32 ea, u32 size);   // to be called behind a store that an SPU may wait for, when line_sleepers is not 0
+extern std::atomic<u32> line_sleepers; void line_changed(u32 ea, u32 size); u32 shut_gate(u32 ea); void line_put16(u32 ea, const void* from);   // to be called behind a store that an SPU may wait for, when line_sleepers is not 0
 const char* spu_name(); std::string spu_load(); void report_spus(FILE* f); bool spu_keep(const void* store, const void* registers, const char* path);   // spu_keep: local store and registers to a file
 
 // ---- reports

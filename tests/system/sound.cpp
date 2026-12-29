@@ -184,7 +184,20 @@ static void adec(Ppu& c) {
         HANDLE t = CreateThread(nullptr, 0, [](void* v) -> DWORD { sleep_micros(60000); ((Player*)v)->hold = 0; return 0; }, &p, 0, nullptr); u64 t0 = micros(); CHECK(!L(cellAdecClose, h)); CHECK(micros() - t0 > 30000); size_t n = p.calls.size(); CHECK(p.calls.back().first == 0); sleep_micros(20000); CHECK(p.calls.size() == n); WaitForSingleObject(t, INFINITE); CloseHandle(t); CHECK(L(cellAdecClose, h) == E + 3); CHECK(L(cellAdecEndSeq, h) == E + 3);
     }
 }
-static Test kTests[] = { { "ports", ports }, { "mixer", mixer }, { "driver", driver }, { "bridge", bridge }, { "lateclock", late_clock }, { "uneven", uneven }, { "lateengine", lateengine }, { "clockbeat", clockbeat }, { "speakers", speakers }, { "silence", silence }, { "ac3", ac3 }, { "adec", adec } };
+// GitHub issue 3: after some films the game ends a sequence twice, gets an error for it, never closes the decoder and opens the next one in the same memory
+static void adecagain(Ppu& c) {
+    const u64 E = 0xFFFFFFFF80610000ull; auto s = track("unlock.avi", "02wb"); u32 k = mem(256); st32(g + k, 2); CHECK(!L(cellAdecQueryAttr, k, k + 16)); const u32 need = rd(k + 16), res = k + 32, cb = k + 64, par = k + 96, au = k + 160, work = mem(need), input = mem(1792 * 40); memcpy(g + input, &s[0], 1792 * 40); static u32 callback = native_descriptor(on_call);
+    st32(g + res, need); st32(g + res + 4, work); st32(g + res + 8, 1000); st32(g + res + 12, 0x4000); st32(g + cb, callback); st32(g + cb + 4, 0x1234); memset(g + par, 0, 64); g[par] = 1; g[par + 1] = 7; g[par + 2] = 1; stf(g + par + 4, 1); stf(g + par + 8, 1); g[par + 12] = 2; g[par + 13] = 6; stf(g + par + 20, 1); for (u32 i = 0; i < 6; i++) st32(g + par + 24 + i * 4, i);
+    auto give = [&](u32 h, u32 i) { st32(g + au, input + i * 1792); st32(g + au + 4, 1792); st32(g + au + 8, ~0u); st32(g + au + 12, ~0u); st64(g + au + 16, i); int tries = 0; u64 r; while ((r = L(cellAdecDecodeAu, h, au)) == E + 4 && tries++ < 20000) sleep_micros(200); return r; };
+    auto until = [&](auto f) { const u64 end = micros() + 5000000; while (!f() && micros() < end) sleep_micros(300); return f(); }; static Player p[5]; for (auto& x : p) x.item = mem(16), x.buffer = mem(40000);
+    auto film = [&](int n, u32 frames, bool ends) { player = &p[n]; CHECK(!L(cellAdecOpenEx, k, res, cb, k + 24)); const u32 h = rd(k + 24); CHECK(h == ((work + 127) & ~127u)); p[n].handle = h; CHECK(!L(cellAdecStartSeq, h, par)); for (u32 i = 0; i < frames; i++) CHECK(!give(h, i)); if (ends) { CHECK(!L(cellAdecEndSeq, h)); CHECK(until([&] { return !p[n].calls.empty() && p[n].calls.back().first == 3; })); CHECK(p[n].pcm.size() == frames); } return h; };
+    film(0, 20, false); CHECK(until([&] { return p[0].taken == 20; }));                                                          // never ended, never closed
+    u32 h = film(1, 20, true); CHECK(L(cellAdecEndSeq, h) == E + 2); const size_t n = p[1].calls.size();                         // ended twice, never closed
+    p[2].take = false; p[2].hold = 1; film(2, 3, false); CHECK(until([&] { return p[2].inside == 1; })); CHECK(p[1].calls.size() == n);      // still at work, and its callback comes back late
+    HANDLE t = CreateThread(nullptr, 0, [](void*) -> DWORD { sleep_micros(60000); p[2].hold = 0; return 0; }, nullptr, 0, nullptr); const u64 t0 = micros(); h = film(3, 20, true); CHECK(micros() - t0 > 30000); WaitForSingleObject(t, INFINITE); CloseHandle(t); const size_t m = p[2].calls.size(); CHECK(p[3].pcm == p[1].pcm);
+    CHECK(!L(cellAdecClose, h)); CHECK(L(cellAdecClose, h) == E + 3); h = film(4, 20, true); CHECK(p[4].pcm == p[1].pcm); CHECK(!L(cellAdecClose, h)); CHECK(p[2].calls.size() == m && p[1].calls.size() == n);      // and as it should be, afterwards
+}
+static Test kTests[] = { { "ports", ports }, { "mixer", mixer }, { "driver", driver }, { "bridge", bridge }, { "lateclock", late_clock }, { "uneven", uneven }, { "lateengine", lateengine }, { "clockbeat", clockbeat }, { "speakers", speakers }, { "silence", silence }, { "ac3", ac3 }, { "adec", adec }, { "adecagain", adecagain } };
 
 // queues of the game that come late or change: the surround mixer's thread makes its queue while the game already asks for it (95A174, 958DFC)
 static void notify(Ppu& c) {

@@ -66,8 +66,18 @@ class Install:
         return c[k]
     def have_now(self, prefix, least=1):                                   # the installed version has these files already, all of them (by their sizes)
         F = {n: v for n, v in self.had.get('files', {}).items() if n.startswith(prefix)}
-        try: return len(F) >= least and not any(n in self.bad for n in F) and all((self.to / n).stat().st_size == v[0] for n, v in F.items())
+        D = 'data/game/disc/'; plan = self.names_plan() if D.startswith(prefix) or prefix.startswith(D) else {}
+        def size_(n):
+            try: return (self.to / n).stat().st_size
+            except OSError:
+                b = plan.get(n[len(D):]) if n.startswith(D) else None  # broken off while the names were put right: it lies under its new one already, and the list learns of that in names_rightly
+                if not b: raise
+                return (self.to / D / b).stat().st_size
+        try: return len(F) >= least and not any(n in self.bad for n in F) and all(size_(n) == v[0] for n, v in F.items())
         except OSError: return False
+    def names_plan(self):                                              # {old name: new name} of names_rightly, if it was broken off
+        try: r = json.loads((self.work / 'names.json').read_text('utf8')); return {a: b for a, b in r.items() if isinstance(b, str)} if isinstance(r, dict) else {}
+        except (OSError, ValueError): return {}
     def lacks(self):                                                   # which of the player's things this installation still needs
         r = []; v = self.version; code = self.code_fits(); E = {Path(x[3]).name for x in self.g.encrypted(v)}; exe = all(self.old_part('data/' + x[3]) and self.old_right(x) for x in self.g.encrypted(v))
         if not self.have_disc() and not self.parts.get('game'): r.append('game')
@@ -83,7 +93,7 @@ class Install:
     def recipe(self):                                                  # everything of ours that the compiled code depends on, and the player's program
         if not hasattr(self, '_recipe'):
             c = 0
-            for p in [*(p for d in ('ppu', 'spu', 'scan') for p in below(self.bin / 'tools' / d) if p.suffix != '.txt' or p.name == self.g.CHANGES[self.version]), *below(self.bin / 'include'), *below(self.bin / 'code'), self.bin / 'llvm/bin/clang', self.bin / (self.g.PROFILE(self.version) or 'none')]:
+            for p in [*(p for d in ('ppu', 'spu', 'scan') for p in below(self.bin / 'tools' / d) if p.suffix != '.txt' or p.name == self.g.CHANGES[self.version] or p.name not in self.g.CHANGES.values()), *below(self.bin / 'include'), *below(self.bin / 'code'), self.bin / 'llvm/bin/clang', self.bin / (self.g.PROFILE(self.version) or 'none')]:
                 if p.is_file() and '__pycache__' not in p.parts: c = zlib.crc32(p.name.encode() + crc(p).to_bytes(4, 'little'), c)
             self._recipe = f'{zlib.crc32(repr((self.g.FLAGS, self.g.GROUPS, self.g.LINK, self.g.EBOOT[self.version])).encode(), c):08x}L'
         return self._recipe
@@ -121,7 +131,7 @@ class Install:
     def run(self):
         g = self.g; self.speed = 1.0; w = self.work; w.mkdir(parents=True, exist_ok=True); self.lock()
         try:
-            self.repair and self.look_for_damage(); lacks = self.lacks(); hurt = sorted(n for n in self.bad if n.startswith('data/game/'))
+            self.names_rightly(); self.repair and self.look_for_damage(); lacks = self.lacks(); hurt = sorted(n for n in self.bad if n.startswith('data/game/'))
             if hurt and set(lacks) & {'game', 'update'}: raise No(_('A file of the game is damaged: {f}. Repair needs your copy of the game: put it into the folder and look again.', f=hurt[0]))
             if lacks: raise No(_('Something is missing: {l}', l=', '.join(lacks)))
             need, room = self.need(), free(self.to)
@@ -154,6 +164,27 @@ class Install:
             raise No(_('This device says: {e}', e=f'{e.strerror or e} ({os.path.basename(str(e.filename or ""))})')) from e
         finally: self.unlock()
     repair = False
+    def names_rightly(self):
+        """An installation from an image whose first list has cut names (all setups before 29 December 2026 read only that one): the files lie there whole, but under names that the game does not ask for, and their folders in capitals too: sounds were missing. They get their true names, in the folder and in the list. It can be done again from any point"""
+        W = getattr(self.g, 'DISC_NAMES', ()); D = 'data/game/disc/'; F = self.had.get('files', {}); at = self.to / D; plan = self.work / 'names.json'
+        here = lambda: {n[len(D):]: v[0] for n, v in F.items() if n.startswith(D)}
+        if not W or not here() or any(p.is_symlink() for p in (self.to / 'data', self.to / 'data/game', self.to / 'data/game/disc')): return      # behind a link lies the player's own copy
+        def sum_(n):
+            try:
+                with open(at / n, 'rb') as f: b = here_[n]; k = min(b, 65536); a = f.read(k); f.seek(b - k); return ps3.ends_sum(a, f.read(k))
+            except OSError: return -1
+        def go(r):
+            r = {a: b for a, b in r.items() if D + a in F and D + b not in F}; done, bad = ps3.rename_all(at, r, here_)
+            for a, b in done.items(): F[D + b] = F.pop(D + a)
+            if done: write(self.to / LIST, json.dumps(self.had, indent=0).encode()); self.__dict__.pop('_seen', None); self.log(f'{len(done)} files of the disc had cut names and have their true ones now')
+            if bad: self.log(f'{len(bad)} files of the disc could not get their names: {bad[:6]}')
+            return not bad
+        here_ = here()
+        old = self.names_plan(); ok = go(old) if old else True      # broken off the last time: the names alone say no more which file is which, so it was written down before. It can also be a rest of another installation: only what the list of files still has counts
+        here_ = here(); r, absent = ps3.true_names(here_, W, sum_)
+        if r and ok: write(plan, json.dumps(r).encode()); ok = go(r)
+        if ok: plan.unlink(missing_ok=True)
+        if absent: self.log(f'{len(absent)} files of the disc are not in this installation: {sorted(absent)[:12]}')
     def look_for_damage(self):
         """Repair: every file is read. Nothing is deleted: what is damaged is made or fetched again and takes the place of the damaged one, or it is said what is needed for that"""
         self._tell('check', 0, _('Reading the installed files'), None); self.bad = set(wrong(self.to, lambda x: self._tell('check', x * .999, _('Reading the installed files'), None), self.stop)); L = self.had.get('files', {}); self.log(f'repair: {len(self.bad)} files are wrong: {sorted(self.bad)[:12]}')
@@ -228,7 +259,7 @@ class Install:
         if (l := self.parts.get('game')):
             with self.open_disc(l) as d: return d.read(d.find(name), 1 << 30)
         return (self.to / 'data/game/disc' / name).read_bytes()
-    def open_disc(self, l): return ps3.Iso(l.at) if l.image else ps3.Folder(l.at)
+    def open_disc(self, l): d = ps3.Iso(l.at) if l.image else ps3.Folder(l.at); d.name_rightly(getattr(self.g, 'DISC_NAMES', ())); return d
     def translate(self):
         w = self.work; key = self.recipe()
         if self.is_done('translate', key, None): return
@@ -325,7 +356,7 @@ class Install:
                 if src is None: self.L[n] = old.get(n) or [v[0], crc(t), t.stat().st_mtime_ns]; step(v[0]); continue
                 s = t.stat() if t.is_file() and not t.is_symlink() else None; k = seen.get(n) or (old.get(n) if len(old.get(n, [])) > 2 else None)
                 if n not in self.bad and s and s.st_size == v[0] and k and k[0] == v[0] and (k[2] == s.st_mtime_ns or self.repair and n in old and old[n][0] == v[0]): self.L[n] = k; step(v[0]); continue
-                t.parent.mkdir(parents=True, exist_ok=True); part = t.with_name(t.name + '~part'); part.unlink(missing_ok=True); d, name = src; own = name if d is None else d.path / name if isinstance(d, ps3.Folder) else None
+                t.parent.mkdir(parents=True, exist_ok=True); part = t.with_name(t.name + '~part'); part.unlink(missing_ok=True); d, name = src; own = name if d is None else d.at(name) if isinstance(d, ps3.Folder) else None
                 if own is not None and self.second_name(own, part): c = crc(part, None, step)      # a second name for the same file: no second copy
                 else:
                     c = 0

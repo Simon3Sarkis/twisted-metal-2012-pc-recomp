@@ -147,11 +147,11 @@ static void list_anew(u8* m, u32 list, u32 n) {
     n = std::min(n, 96u); for (u32 i = 0; i <= n; i++) { m[list + 8 * i] = 0xFF; m[list + 8 * i + 1] = i < n ? 0xFE : 0xFF; } m[list + 8 * n + 2] = m[list + 8 * n + 3] = 0xFF;
 }
 // A sound that was asked for less than 1/30 s ago (real time: the sound library has a clock of its own) may not have begun yet. On the console nobody asked again so soon; the game would take it for ended and stop it.
-// The last 128 sounds are known, each in a place of its own: when a new one comes, the one goes that nobody has asked for the longest. (With a place by number two sounds could drive each other out, and both would count as new for good.)
+// The last 256 sounds are known (the numbers of the game's sounds have 256 places), each in a place of its own: when a new one comes, the one goes that nobody has asked for the longest. (With a place by number two sounds could drive each other out, and both would count as new for good.)
 static bool new_sound(u32 handle) {
-    static thread_local struct { u32 handle[128]; u64 at[128], asked[128]; } seen; auto& s = seen; const u64 now = rt::micros(); int i = 0, old = 0;
-    while (i < 128 && s.handle[i] != handle) { if (s.asked[i] < s.asked[old]) old = i; i++; }
-    if (i == 128) { i = old; s.handle[i] = handle; s.at[i] = now; }
+    static thread_local struct { u32 handle[256]; u64 at[256], asked[256]; } seen; auto& s = seen; const u64 now = rt::micros(); int i = 0, old = 0;
+    while (i < 256 && s.handle[i] != handle) { if (s.asked[i] < s.asked[old]) old = i; i++; }
+    if (i == 256) { i = old; s.handle[i] = handle; s.at[i] = now; }
     s.asked[i] = now; return now - s.at[i] < 33333;
 }
 // Is this "count = 1 + count" of a story script the one of the camera's ride? Then the script asks for (float)count at once. Its other counts (points of the way) go on by themselves. `next`: the word after the adding

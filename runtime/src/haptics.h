@@ -14,6 +14,7 @@ struct Happens {                                                       // of one
     float side = 0;                                                    // -1 left .. 1 right: where the next blow comes from
     float left_fires = 0;                                              // shots a second while the console's L2 is held (the layer knows the button)
     uint32_t shots = 0, heavy = 0, blows = 0; float blow = 0;          // counters that only grow: a light shot, a heavy one, a blow; blow: how strong the newest one was
+    float weight = .75f;                                               // of the heavy shot: a light rocket is short and higher, the heaviest weapon deep and long
 };
 enum class Haptics : int { OFF, VIBRATION, FULL };                     // OFF: motors as on the console. VIBRATION: the game's own vibration, finer. FULL: and what happens in the game
 class Feeling {                                                        // the signal for one controller, both hands
@@ -21,7 +22,7 @@ public:
     void motors(uint8_t fine, uint8_t strong) { if (strong > large_ + 24) kick(hit_, (strong - large_) / 255.f * .55f, 0, 62, .07f); large_ = strong; small_ = fine; }      // as the console sets them: small on or off, large 0..255
     void happens(const Happens& h) {
         if (fresh_) { was_ = h; fresh_ = false; } now_ = h;
-        if (h.shots != was_.shots) kick(shot_, .34f, .25f, 150, .022f); if (h.heavy != was_.heavy) kick(shot_, .8f, 0, 78, .11f); if (h.blows != was_.blows && h.blow > 0) kick(hit_, .35f + .65f * std::min(h.blow, 1.f), h.side, 48 + 30 * (1 - std::min(h.blow, 1.f)), .09f + .13f * std::min(h.blow, 1.f));
+        if (h.shots != was_.shots) kick(shot_, .34f, .25f, 150, .022f); if (h.heavy != was_.heavy) { const float w = std::clamp(h.weight, 0.f, 1.f); kick(shot_, .5f + .4f * w, 0, 108 - 40 * w, .05f + .08f * w); } if (h.blows != was_.blows && h.blow > 0) kick(hit_, .35f + .65f * std::min(h.blow, 1.f), h.side, 48 + 30 * (1 - std::min(h.blow, 1.f)), .09f + .13f * std::min(h.blow, 1.f));
         was_ = h;
     }
     void quiet() { now_ = {}; was_ = {}; fresh_ = true; large_ = small_ = 0; shot_ = hit_ = {}; }

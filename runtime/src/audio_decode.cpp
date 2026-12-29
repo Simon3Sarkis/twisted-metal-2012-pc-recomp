@@ -49,11 +49,16 @@ void Decoder::run(Thread& t) {
 LIB(cellAdecQueryAttr) {  // ({ kind }, { memory, version, version of the decoder })
     if (!A(0) || !A(1)) return ARGUMENT; u32 kind = (u32)ld32(m + A(0)); if (kind != TYPE_AC3) stop("cellAdecQueryAttr: sound of kind %u; the game's movies have AC-3 only (kind 2)", kind); st32(m + A(1), MEMORY); st32(m + A(1) + 4, 0x491000); st32(m + A(1) + 8, 0); return OK;
 }
-LIB(cellAdecOpenEx) {  // ({ kind }, { size, memory, PPU priority, stack, SPURS, priorities[8], contention }, { callback, its argument }, handle*)
+static u64 close_decoder(Ppu& c, u32 handle);
+static u64 open_decoder(Ppu& c, u8* m, u32 stack_at) {                 // stack_at: where the size of the stack stands in the second argument
     if (!A(0) || !A(1) || !A(2) || !A(3)) return ARGUMENT; u32 kind = (u32)ld32(m + A(0)), size = (u32)ld32(m + A(1)), at = (u32)ld32(m + A(1) + 4), f = (u32)ld32(m + A(2)); if (kind != TYPE_AC3) stop("cellAdecOpenEx: sound of kind %u is not known", kind); if (!at || size < MEMORY || !f) return ARGUMENT;
-    auto d = std::make_shared<Decoder>(); d->memory = (at + 127) & ~127u; d->callback = f; d->user = (u32)ld32(m + A(2) + 4); d->handle = d->memory; Thread* t = thread_create("cellAdec", 0, 0, (s32)ld32(m + A(1) + 8), std::max<u32>((u32)ld32(m + A(1) + 12), 0x10000), false, [d](Thread& t) { d->run(t); }); if (!t) return FATAL;
+    // On the console a decoder is nothing but this memory. A game that ends a sequence twice gets an error the second time, does not close its decoder for that, and later makes a new one in the same place (seen in the player of 2006)
+    { const u32 handle = (at + 127) & ~127u; bool there, busy; { Open old(handle); there = old.d != nullptr; busy = there && (old.d->started || !old.d->commands.empty()); } if (there) { log("sound decoder %X was never closed%s: its memory gets a new one", handle, busy ? " and is still at work" : ""); close_decoder(c, handle); } }
+    auto d = std::make_shared<Decoder>(); d->memory = (at + 127) & ~127u; d->callback = f; d->user = (u32)ld32(m + A(2) + 4); d->handle = d->memory; Thread* t = thread_create("cellAdec", 0, 0, (s32)ld32(m + A(1) + 8), std::max<u32>((u32)ld32(m + A(1) + stack_at), 0x10000), false, [d](Thread& t) { d->run(t); }); if (!t) return FATAL;
     d->thread = t; AcquireSRWLockExclusive(&all_lock); bool fresh = all.emplace(d->handle, d).second; ReleaseSRWLockExclusive(&all_lock); if (!fresh) stop("cellAdecOpenEx: the memory at %X belongs to another decoder", at); st32(m + A(3), d->handle); log("sound decoder %X opened", d->handle); thread_start(t); return OK;
 }
+LIB(cellAdecOpenEx) { return open_decoder(c, m, 12); }                  // ({ kind }, { size, memory, PPU priority, stack, SPURS, priorities[8], contention }, { callback, its argument }, handle*)
+LIB(cellAdecOpen) { return open_decoder(c, m, 16); }                    // the older form: { size, memory, PPU priority, SPU priority, stack }
 LIB(cellAdecStartSeq) {  // (handle, { word size, output mode, LFE, cut, boost, compression, channels, stereo mode, -, -, scale, places[6] }); the thread takes it up in its turn
     if (!A(1)) return ARGUMENT; Open o(A(0)); if (!o.d) return ARGUMENT; const u8* p = m + A(1); Decoder::Command k{}; auto& f = k.format; f.channels = p[1] == 7 && p[2] ? 6 : 2; f.cut = (float)ldf(p + 4); f.boost = (float)ldf(p + 8); f.scale = (float)ldf(p + 20); for (u32 i = 0; i < Ac3::CHANNELS; i++) f.place[i] = (u32)ld32(p + 24 + i * 4);
     bool known = (p[1] == 7 && p[2] == 1) || (p[1] == 2 && p[2] == 0); if (p[0] != 1 || !known || p[12] != 2) stop("cellAdecStartSeq: word size %u, output mode %u, LFE %u, compression %u; known are float samples as 5.1 or stereo with line-out compression", p[0], p[1], p[2], p[12]);
@@ -69,8 +74,9 @@ LIB(cellAdecGetPcmItem) { if (!A(1)) return ARGUMENT; Open o(A(0)); if (!o.d) re
 LIB(cellAdecGetPcm) {  // (handle, buffer or null): hands the oldest item over and frees its slot
     Open o(A(0)); if (!o.d) return ARGUMENT; Decoder& d = *o.d; if (d.items.empty()) return EMPTY; u32 i = d.items.front(), item = d.slot(i) + ITEM; d.items.pop_front(); if (A(1)) memcpy(m + A(1), g + (u32)ld32(g + item + 8), (u32)ld32(g + item + 12)); d.used[i] = false; return OK;
 }
-LIB(cellAdecClose) {  // ends the thread behind the callback it is in; what is still queued is dropped
-    { Open o(A(0)); if (!o.d) return ARGUMENT; Decoder& d = *o.d; if (d.thread == &self(c)) stop("cellAdecClose inside the decoder's own callback"); d.closing = true; WakeAllConditionVariable(&d.news); Thread& t = self(c); t.on = d.handle; t.doing = "end of a sound decoder"; while (!d.ended) SleepConditionVariableSRW(&d.news, &d.lock, INFINITE, 0); t.doing = nullptr; }
-    AcquireSRWLockExclusive(&all_lock); all.erase(A(0)); ReleaseSRWLockExclusive(&all_lock); return OK;
+static u64 close_decoder(Ppu& c, u32 handle) {                        // ends the thread behind the callback it is in; what is still queued is dropped
+    { Open o(handle); if (!o.d) return ARGUMENT; Decoder& d = *o.d; if (d.thread == &self(c)) stop("cellAdecClose inside the decoder's own callback"); d.closing = true; WakeAllConditionVariable(&d.news); Thread& t = self(c); t.on = d.handle; t.doing = "end of a sound decoder"; while (!d.ended) SleepConditionVariableSRW(&d.news, &d.lock, INFINITE, 0); t.doing = nullptr; }
+    AcquireSRWLockExclusive(&all_lock); all.erase(handle); ReleaseSRWLockExclusive(&all_lock); return OK;
 }
+LIB(cellAdecClose) { return close_decoder(c, A(0)); }
 }

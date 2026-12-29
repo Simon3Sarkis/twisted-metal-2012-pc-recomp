@@ -58,8 +58,8 @@ TEXTS = {
         '¿Se pueden ganar todos?',
     "27 of the 40. Twelve need games over the network, and Sony's servers for them are gone. The platinum needs all the others, so it cannot be earned either.":
         '27 de 40. Doce necesitan partidas en red, y los servidores de Sony ya no existen. El platino necesita todos los demás, así que tampoco se puede ganar.',
-    "**HAPTICS:** fine pulses instead of the simple motors, with a DualSense on its USB cable or a Switch Pro. VIBRATION is the game's own; FULL lets you feel the engine, the road, shots and crashes too, each on its side. Off is the original. Without the cable a DualSense keeps its motors.":
-        "**RESPUESTA HÁPTICA:** pulsos finos en lugar de los motores simples, con un DualSense conectado por USB o un Switch Pro. VIBRACIÓN: la del juego; COMPLETA: también notas el motor, la carretera, los disparos y los choques, cada uno en su lado. Desactivada es el original. Sin cable, el DualSense conserva sus motores.",
+    "**HAPTICS:** fine pulses instead of the simple motors, with a DualSense on its USB cable or a Switch Pro. VIBRATION is the game's own; FULL lets you feel the engine, the road, each weapon, turbo and crashes too, with every controller that has motors. Off is the original.":
+        "**RESPUESTA HÁPTICA:** pulsos finos en lugar de los motores simples, con un DualSense conectado por USB o un Switch Pro. VIBRACIÓN: la del juego; COMPLETA: también notas el motor, la carretera, cada arma, el turbo y los choques, con cualquier mando que tenga motores. Desactivada es el original.",
     '**DualSense:** ADAPTIVE TRIGGERS lets you feel weapons, gas and brake in the triggers, together with the vibration. **Xbox One and newer:** TRIGGER VIBRATION lets the triggers shake along. Both are off until you switch them on.':
         '**DualSense:** GATILLOS ADAPTATIVOS te hace sentir armas, gas y freno en los gatillos, junto con la vibración. **Xbox One y posteriores:** VIBRACIÓN DE LOS GATILLOS los hace vibrar también. Ambos están desactivados al principio.',
     'DLSS PRESET':

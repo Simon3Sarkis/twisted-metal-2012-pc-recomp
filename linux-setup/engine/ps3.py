@@ -1,5 +1,5 @@
 """What the files of a PlayStation 3 game say about themselves: PARAM.SFO, disc images (.iso), update packages (.pkg), the system software (PS3UPDAT.PUP), trophies. Only reads; only what is open (nothing here has a key)."""
-import hashlib, os, struct
+import hashlib, os, struct, zlib
 from pathlib import Path
 class Stopped(Exception): pass
 BLOCK = 1 << 20
@@ -25,14 +25,88 @@ def digest(p, kind='sha1', step=lambda n: None, without=0):            # of a fi
     return h.hexdigest()
 def short(v): return v[1:] if len(v) == 5 and v[0] == '0' else v        # "01.06" -> "1.06"
 class NotRight(Exception): pass                                        # the file is not what it should be; the words are a key for the page: encrypted, cut, damaged, no_image, no_ps3
-class Iso:
+# ---- the names of a disc. Programs that make an image or a copy may cut them (31 letters, capitals, one dot): then the game does not find its files. disc_names.txt has every file of the disc: "/FOLDER", then "BYTES NAME" or "BYTES NAME|SUM".
+# The same rule stands in the Windows setup (launcher/src/disc_names.cpp)
+def names_of(text):                                                    # [(name, bytes, sum or None)]
+    r = []; at = ''
+    for l in text.splitlines():
+        if not l: continue
+        if l[0] == '/': at = l[1:] + '/' * (len(l) > 1); continue
+        n, _s, x = l.partition(' '); x, _s, c = x.partition('|'); r.append((at + x, int(n), int(c, 16) if c else None))
+    return r
+def ends_sum(first, last): return zlib.crc32(last, zlib.crc32(first))   # of the first and the last 64 KB
+def true_names(have, wanted, sum_):
+    """have: {name: bytes}; sum_(name): ends_sum of it. {name here: name on the disc}, and the names that are not there at all. Same folder and same length to the byte, always. Then: what is left of the name is its beginning, but for a number of up to three digits
+    at its end; if there is a choice the contents decide. Or: at least the first letters are the same, and the contents"""
+    low = lambda s: ''.join(c.lower() if 'A' <= c <= 'Z' else c for c in s); folder = lambda n: low(n.rpartition('/')[0])
+    def letters(n): n = low(n.rpartition('/')[2]); n = n.rpartition('.')[0] or n; return ''.join(c for c in n if c.isascii() and c.isalnum())
+    there = {}; [there.setdefault(low(n), n) for n in have]; r = {}; gone = []; right = set(); known = {low(w[0]) for w in wanted}
+    for w in wanted:
+        h = w[0] if w[0] in have else there.get(low(w[0]))             # the right name goes first: AUDIO/a and audio/a can both be there. So no new name is ever the old name of another file
+        if h is None: gone.append(w); continue
+        right.add(h)
+        if h != w[0]: r[h] = w[0]                                      # large and small letters: here the game would not find it
+    if not gone: return r, []
+    free = {}; [free.setdefault((folder(h), n), []).append(h) for h, n in have.items() if n and h not in right and low(h) not in known]; pairs = []; of_want, of_have = {}, {}
+    for w in gone:
+        for h in free.get((folder(w[0]), w[1]), ()):
+            x, y = letters(w[0]), letters(h); k = len(os.path.commonprefix([x, y])); cut = k > 0 and k >= min(6, len(y)) and len(y) - k <= 3 and (len(y) == k or y[k:].isdigit())
+            if cut or k >= 6: pairs.append((not cut, -k, len(pairs), w, h)); of_want[w[0]] = of_want.get(w[0], 0) + cut; of_have[h] = of_have.get(h, 0) + cut
+    done, used, sums = set(), set(), {}
+    for whole, _k, _i, w, h in sorted(pairs, key=lambda p: p[:3]):
+        if w[0] in done or h in used: continue
+        if w[2] is not None and (whole or of_want[w[0]] > 1 or of_have[h] > 1):
+            if h not in sums: sums[h] = sum_(h)
+            if sums[h] != w[2]: continue
+        done.add(w[0]); used.add(h); r[h] = w[0]
+    return r, [w[0] for w in gone if w[0] not in done]
+def rename_all(folder, r, bytes_of):
+    """The files of an installation of ours get other names, folders too: r = {old: new} from true_names, bytes_of = {old: bytes}. On a drive that tells large letters from small ones AUDIO and audio are two folders: the right one is made, the old one goes when it is empty.
+    Stopped at any point it can be called again with the same r. ({old: new} of all that lie under their new names now, [what failed, in words])"""
+    folder = Path(folder); done, bad = {}, []
+    for a, b in r.items():
+        x, y = folder / a, folder / b
+        try:
+            if x.is_file():
+                other = os.path.lexists(y) and not (y.exists() and os.path.samefile(x, y))      # large and small letters may be one file
+                if other and x.stat().st_size != bytes_of.get(a) and y.is_file() and y.stat().st_size == bytes_of.get(a): pass      # the one under the right name is the whole one
+                else: y.parent.mkdir(parents=True, exist_ok=True); os.replace(x, y)       # what lies at y and is not in the list of files is a rest of something broken off
+            if y.is_file(): done[a] = b                                # also when it was moved before the device was switched off
+        except OSError as e: bad.append(f'{a}: {type(e).__name__}: {e.strerror or e}')
+    old = {p for a in r for p in Path(a).parents if p.parts}
+    for p in sorted(old, key=lambda p: -len(p.parts)):
+        try: (folder / p).rmdir()                                      # only an empty one goes
+        except OSError: pass
+    return done, bad
+def mend(folder, wanted):
+    """Files of an installation of ours that lie under cut names get their true ones. ({old name: new name}, names that are not there at all)"""
+    d = Folder(folder); have = {n: d.bytes(n) for n in d.files}; r, absent = true_names(have, wanted, d.sum_of); did, bad = rename_all(d.path, r, have); return did, absent + [r[a] for a in r if a not in did]
+class Names:                                                           # what Iso and Folder have in common
+    def sum_of(self, name): n = min(self.bytes(name), 65536); return ends_sum(self.part(name, 0, n), self.part(name, self.bytes(name) - n, n))
+    def name_rightly(self, wanted):                                    # from now on find() and files have the names of the disc; what is absent is given back
+        if not wanted: return []
+        r, absent = true_names({n: self.bytes(n) for n in self.files}, wanted, self.sum_of); self.files = {r.get(n, n): v for n, v in self.files.items()}; self.own = {v: k for k, v in r.items()}; return absent
+class Iso(Names):
     """A disc image, ISO 9660, files in several pieces as PS3 discs have them. files: {path: [(place, bytes), ..]}. only_head: just what lies directly on the disc and in PS3_GAME"""
     def __init__(self, path, only_head=False):
         self.path, self.head, self.files, self.end = Path(path), only_head, {}, 0; self.f = open(path, 'rb')
         try:
             self.size = os.fstat(self.f.fileno()).st_size; v = self.raw(16 * 2048, 2048)
             if len(v) < 2048 or v[:6] != b'\1CD001': raise NotRight('no_image')
-            self.folder(*struct.unpack_from('<I4xI', v, 158), '', 0)
+            self.wide = False; self.own = {}; bad = None
+            try: self.folder(*struct.unpack_from('<I4xI', v, 158), '', 0)
+            except NotRight as e: bad = e
+            for k in range(17, 32):                                    # a second list of the same files (Joliet): in an image that a program on a PC made, names of the first are cut to about 30 letters, in capitals, with one dot at most. The list that says more is taken
+                w = self.raw(k * 2048, 2048)
+                if len(w) < 2048 or w[1:6] != b'CD001' or w[0] == 255: break
+                if w[0] != 2 or w[88:91] not in (b'%/@', b'%/C', b'%/E'): continue
+                one, self.files, end, self.end, self.wide = self.files, {}, self.end, 0, True; says = lambda l: (sum(map(len, l)), sum(c.islower() for n in l for c in n))
+                try: self.folder(*struct.unpack_from('<I4xI', w, 158), '', 0); ok = bad or len(self.files) >= len(one) and says(self.files) > says(one)
+                except NotRight: ok = False
+                if ok: bad = None
+                else: self.files, self.end = one, end
+                break
+            if bad: raise bad
         except BaseException: self.f.close(); raise
     def close(self): self.f.close()
     def __enter__(self): return self
@@ -48,7 +122,7 @@ class Iso:
             if n < 34 or at + n > size or 33 + d[at + 32] > n: raise NotRight('damaged')
             e = d[at:at + n]; at += n; where, length = struct.unpack_from('<I4xI', e, 2); flags = e[25]; name = e[33:33 + e[32]]
             if name in (b'\0', b'\1'): continue
-            name = name.decode('latin1').partition(';')[0]; name = name[:-1] if name.endswith('.') and not flags & 2 else name
+            name = name.decode('utf-16-be' if self.wide else 'latin1', 'replace').partition(';')[0]; name = name[:-1] if name.endswith('.') and not flags & 2 else name
             if any(c in name for c in '/\\:') or name in ('', '.', '..'): raise NotRight('damaged')
             full = path + name
             if flags & 2:
@@ -58,6 +132,13 @@ class Iso:
             self.files.setdefault(full, []).append((where * 2048, length))
     def bytes(self, name): return sum(n for _a, n in self.files[name])
     def find(self, name): return next((n for n in self.files if n.lower() == name.lower()), None)
+    def part(self, name, at, n):
+        r = b''
+        for p, k in self.files[name]:
+            if at >= k: at -= k; continue
+            r += self.raw(p + at, min(n - len(r), k - at)); at = 0
+            if len(r) >= n: break
+        return r
     def blocks(self, name):                                            # what is in a file, piece by piece
         for at, n in self.files[name]:
             while n:
@@ -70,11 +151,11 @@ class Iso:
             r += b
             if len(r) >= most: break
         return r[:most]
-class Folder:                                                          # a copy of the disc as a folder, with the same words as Iso
+class Folder(Names):                                                          # a copy of the disc as a folder, with the same words as Iso
     def __init__(self, path):
-        self.path = Path(path); self.end = self.size = 0; self.files = {}
+        self.path = Path(path); self.end = self.size = 0; self.files = {}; self.own = {}
         for d, sub, names in os.walk(self.path):
-            r = os.path.relpath(d, self.path)
+            r = os.path.relpath(d, self.path).replace(os.sep, '/')
             if r == '.': sub[:] = [s for s in sub if s == 'PS3_GAME']; names = [n for n in names if n == 'PS3_DISC.SFB']      # only the disc itself, not what somebody has put beside it
             for n in names: p = os.path.join(d, n); self.files[(n if r == '.' else f'{r}/{n}')] = [(0, os.path.getsize(p))]
     def close(self): pass
@@ -82,11 +163,14 @@ class Folder:                                                          # a copy 
     def __exit__(self, *a): pass
     def bytes(self, name): return self.files[name][0][1]
     def find(self, name): return next((n for n in self.files if n.lower() == name.lower()), None)
+    def at(self, name): return self.path / self.own.get(name, name)      # nothing is renamed in the player's folder: own says how a file is called there
+    def part(self, name, at, n):
+        with open(self.at(name), 'rb') as f: f.seek(at); return f.read(n)
     def blocks(self, name):
-        with open(self.path / name, 'rb') as f:
+        with open(self.at(name), 'rb') as f:
             while b := f.read(BLOCK): yield b
     def read(self, name, most=BLOCK):
-        with open(self.path / name, 'rb') as f: return f.read(most)
+        with open(self.at(name), 'rb') as f: return f.read(most)
 def disc_id(disc):                                                     # PS3_DISC.SFB can be read even on an encrypted disc: "BCUS-98106" stands in it
     n = disc.find('PS3_DISC.SFB'); b = disc.read(n, 0x230) if n else b''; v = b[0x220:0x230].split(b'\0')[0].decode('latin1').replace('-', '') if b[:4] == b'.SFB' and len(b) == 0x230 else ''; return v if len(v) == 9 else ''
 class Package:

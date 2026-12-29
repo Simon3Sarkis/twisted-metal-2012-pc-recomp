@@ -107,7 +107,12 @@ std::vector<ReportPart> report_parts(const fs::path& data, const fs::path& progr
         if (string(f.file) == "settings.ini") { Ini s; s.parse(t); if (string d; s.find("sound", "device", d) && d != "auto") s.set("sound", "device", "another one than Windows' choice"); t = s.text(); } v.push_back({ f.file, f.what, c.clean(cut(t)) }); }
     // the tape (runtime/src/tape.cpp): what the game got from the controllers, to do the same again. It holds numbers and names of the game's own files, nothing that somebody has typed
     static const struct { const char *file, *what; } kTapes[] = { { "tape.txt", "The buttons and the mouse, as the game got them" }, { "tape_part.txt", "The same, the piece before" }, { "tape_before.txt", "The same, of the start before" } };
-    for (auto& x : kTapes) if (read_file((data / "build/run" / x.file).wstring(), t) && t.starts_with("tape 1 ")) v.push_back({ x.file, x.what, t });
+#ifdef _WIN32
+    const fs::path tapes = data / "build/run";
+#else                                                                   // beside the log, wherever that is (tape.cpp)
+    const fs::path tapes = fs::path(here[0].from).parent_path();
+#endif
+    for (auto& x : kTapes) if (read_file((tapes / x.file).wstring(), t) && t.starts_with("tape 1 ")) v.push_back({ x.file, x.what, t });
     auto all = more; if (!port.empty()) all.insert(all.begin(), { "version of the port", port }); if (string g; i.find("setup", "version", g)) all.push_back({ "version of the game", g }); v.insert(v.begin(), { { "about.txt", "This PC and the versions", c.clean(about(all)) }, { "speed.txt", "Pictures a second", speed_words() } }); string list = "What is in this report:\n"; for (auto& p : v) list += "  " + p.file + ": " + p.what + ", " + size_of(p.text.size()) + "\n"; v[0].text += "\n" + list + "Not in it: the game, saved games, pictures, names.\n"; return v;
 }
 string size_of(uint64_t n) { return n < 1024 ? "1 KB" : n < 10 << 20 ? std::to_string((n + 512) >> 10) + " KB" : std::to_string((n + (1 << 19)) >> 20) + " MB"; }

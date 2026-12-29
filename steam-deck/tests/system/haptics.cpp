@@ -20,6 +20,10 @@ static void signal(Ppu&) {
     { Feeling f; Happens h; f.happens(h); double most = 0, step = 0; for (int i = 0; i < 100; i++) { h = { 1, 1, 1, 1, (i % 3) - 1.f, 0, (uint32_t)i, (uint32_t)i, (uint32_t)i, 1 }; f.motors(1, i % 2 ? 255 : 0); f.happens(h); const Heard x = hear(f, .02f, Haptics::FULL); most = std::max(most, x.most); step = std::max(step, x.step); } printf("  all at once: at most %.3f, steps of %.3f\n", most, step); CHECK(most <= 1 && most > .7 && step < .35); }      // never too much for the coil, and no crack
     { Feeling f, g; f.motors(0, 200); g.motors(0, 200); const double a = hear(f, .5f, Haptics::VIBRATION).left, b = hear(g, .5f, Haptics::VIBRATION, .5f).left; CHECK(std::fabs(b / a - .5) < .02); Feeling n; n.motors(1, 255); CHECK(hear(n, .3f, Haptics::VIBRATION, 0).most == 0); }
 }
+static void weights(Ppu&) {      // each weapon its own: the light rocket is higher, softer and shorter than the heaviest
+    Heard h[2]; double tail[2]; for (int i = 0; i < 2; i++) { Feeling f; Happens x; x.weight = (float)i; f.happens(x); x.heavy = 1; f.happens(x); h[i] = hear(f, .08f, Haptics::FULL); hear(f, .1f, Haptics::FULL); tail[i] = hear(f, .1f, Haptics::FULL).left; } printf("  light and heavy: %.2f and %.2f, %.0f and %.0f hertz, afterwards %.4f and %.4f\n", h[0].most, h[1].most, h[0].hertz, h[1].hertz, tail[0], tail[1]);
+    CHECK(h[1].most > h[0].most * 1.3); CHECK(h[0].hertz > h[1].hertz * 1.2); CHECK(tail[1] > tail[0] * 4);
+}
 static void tones(Ppu&) {
     Feeling::Tones t[2]{}; uint8_t p[HD_PACKET]; hd_packet(t, p); const uint8_t rest[10] = { 0x10, 0, 0, 1, 0x40, 0x40, 0, 1, 0x40, 0x40 }; CHECK(!memcmp(p, rest, sizeof p));      // what the controllers know as rest
     auto low = [&](float a, float hz) { t[0] = { a, hz, 0, 0 }; hd_packet(t, p); return (p[4] >> 7) | (p[5] - 0x40) << 1; }; auto high = [&](float a, float hz) { t[0] = { 0, 0, a, hz }; hd_packet(t, p); return p[3] >> 1; };
@@ -29,4 +33,4 @@ static void tones(Ppu&) {
     int last = -1; for (float a = 0; a <= 1; a += .001f) { const int l = low(a, 100); CHECK(l >= last); last = l; }
     Feeling f; Happens h; f.happens(h); h.blows = 1; h.blow = 1; h.side = 1; f.happens(h); f.tones(t, .015f, Haptics::FULL, 1); CHECK(t[1].low > .9f && t[0].low < .01f); for (int i = 0; i < 200; i++) f.tones(t, .015f, Haptics::FULL, 1); CHECK(t[0].low == 0 && t[1].low < .001f); f.motors(0, 255); f.tones(t, .015f, Haptics::VIBRATION, .5f); CHECK(t[0].low > .25f && t[0].low < .35f);
 }
-static Test t1("hapticsignal", signal), t2("haptictones", tones);
+static Test t1("hapticsignal", signal), t2("haptictones", tones), t3("hapticweights", weights);

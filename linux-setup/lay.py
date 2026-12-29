@@ -17,7 +17,7 @@ def wanted(B):
     for n in ('translate.py', 'isa.py', 'facts.py', 'sizes.json'): w[f'setup/tools/spu/{n}'] = D / 'tools/spu' / n
     for n in ('module.cpp', 'parts.h'): w[f'setup/code/{n}'] = D / 'launcher/code' / n
     tree(H / 'code', 'setup/code/linux')
-    for n in ('game.py', 'saves.py', 'words_fr.json', 'words_es.json'): w[f'setup/game/{n}'] = H / 'game' / n
+    for n in ('game.py', 'saves.py', 'disc_names.txt', 'words_fr.json', 'words_es.json'): w[f'setup/game/{n}'] = H / 'game' / n
     return w
 if __name__ == '__main__':
     B, O = map(Path, sys.argv[1:3])

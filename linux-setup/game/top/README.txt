@@ -1,4 +1,4 @@
-Twisted Metal 1.0.3 - Steam Deck and Linux
+Twisted Metal 1.0.4 - Steam Deck and Linux
 ==========================================
 
 The PlayStation 3 game Twisted Metal (2012) as a native Linux program. It is made on your Steam Deck or Linux PC, once, from
@@ -13,7 +13,7 @@ The guide with pictures: "Twisted Metal - Steam Deck and Linux - Guide.pdf" (Fre
      Needed     RPCS3 for Linux (.AppImage, from rpcs3.net). It decrypts the game once. This program has no keys
      Needed     the PS3 system software (PS3UPDAT.PUP, from playstation.com), if your RPCS3 does not have it yet
      Optional   update 1.06: its five packages (.pkg)
-   "Get what is missing" downloads RPCS3, the system software and the update from their makers. The game never.
+   Only the game has to come from you: the setup gets the rest from its makers when you press INSTALL. The game never.
 3. Double click "Install Twisted Metal" (another Linux: right click on "Install Twisted Metal.sh", Run as a Program).
 4. Press INSTALL. 15 to 20 minutes on a Steam Deck. It can be stopped and goes on from there.
 5. Play: in Steam under Non-Steam, or in the menu of the desktop.
@@ -28,7 +28,10 @@ Good to know
 - A new version: in the game PC SETTINGS, SYSTEM, CHECK FOR UPDATES. It is downloaded and checked on your yes. By hand: unpack
   the new download and start this setup, it finds the installed game and goes on with it. Also with the add-on that was made on
   a PC before. Saved games and settings stay.
-- The game is in the folder TwistedMetal in your home folder; saved games and settings in "player" there.
+- The game is in the folder TwistedMetal beside the download, or where you chose (installed before 1.0.4: in your home
+  folder); saved games and settings in "player" there.
+- Upscaling (PC SETTINGS, GRAPHICS): FSR 3 is built in. DLSS is downloaded from NVIDIA when you ask for it there; it was not
+  tried on Linux with a GeForce card yet. FSR 4 and XeSS exist for Windows only.
 - Repair: start the setup again and press REPAIR.
 - To remove it: delete that folder, the entry in Steam, and .local/share/applications/twisted-metal.desktop.
 - At each start the game asks this port's page on GitHub once whether there is a newer version. "Notify me of updates" in

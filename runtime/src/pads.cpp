@@ -29,10 +29,14 @@ void pads_quiet(bool close) { input::quiet(close); }                            
 static void hush() { for (u32 p = 0; p < PORTS; p++) input::rumble(p, 0, 0); }
 // Buttons without hands, for automatic runs: TMX_PRESS="12:start,14.5:cross/0.3,20:lx-/2" = { seconds since the start : name / seconds held (0.2) }. TMX_PRESS=@file: the file may grow while
 // the game runs, and what is new in it counts from the moment it is read. They work with any window in front.
+// "20:mouse+800/2" moves the mouse 800 counts to the right in 2 seconds, mousey+ down, mouse- and mousey- the other way: as a real one, through the layer.
 struct Press { double from, to; PadInput input; }; static std::vector<Press> presses; static const char* press_text = getenv("TMX_PRESS");
+struct MouseWay { double from, to; int x, y; double given; }; static std::vector<MouseWay> mouse_ways;
+static void move_mouse() { const double t = seconds(); for (auto& w : mouse_ways) if (t >= w.from && w.given < 1) { const double part = std::min((t - w.from) / std::max(w.to - w.from, .001), 1.), was = w.given; w.given = part; input::feed_mouse((int)(w.x * part) - (int)(w.x * was), (int)(w.y * part) - (int)(w.y * was)); } }
 static void add_presses(const std::string& s, double since) {
     for (size_t a = 0, b; a < s.size(); a = b + 1) {
         b = std::min(s.find_first_of(", \r\n", a), s.size()); std::string x = s.substr(a, b - a), n = x; if (x.empty()) continue; double at = 0, held = 0.2; if (size_t k = n.find(':'); k != n.npos) { at = atof(n.c_str()); n = n.substr(k + 1); } if (size_t k = n.find('/'); k != n.npos) { held = atof(n.c_str() + k + 1); n.resize(k); }
+        if (n.rfind("mouse", 0) == 0) { const bool y = n[5] == 'y'; const int k = atoi(n.c_str() + 5 + y); if (mouse_ways.empty()) input::test_keys(); mouse_ways.push_back({ since + at, since + at + held, y ? 0 : k, y ? k : 0, 0 }); continue; }
         if (int i = pad_input_named(n); i >= 0) presses.push_back({ since + at, since + at + held, (PadInput)i }); else log("TMX_PRESS: %s is not known", x.c_str());
     }
 }
@@ -41,7 +45,7 @@ void pads_send(PadInput i) { send_mask |= 1u << i; }
 static std::atomic<u32> guard_mask, guard_seen; static std::atomic<double> guard_until; static u32 guard_held;       // guard_held: for two ports, 16 bits each
 void pads_guard(u32 mask) { guard_mask = mask; guard_until = seconds() + 0.3; } u32 pads_guarded() { const u32 s = guard_seen.exchange(0); return seconds() < guard_until + 0.7 ? s : 0; }      // nobody asked for a second: another page stood there (EXIT GAME?), and what was pressed then is not for now
 static void read_presses() {
-    static bool first = true; static u64 next; static long seen; if (!press_text) return; if (*press_text != '@') { if (first) add_presses(press_text, 0); first = false; return; } u64 now = micros(); if (now < next) return; next = now + 100000;
+    static bool first = true; static u64 next; static long seen; if (!press_text) return; if (!mouse_ways.empty()) move_mouse(); if (*press_text != '@') { if (first) add_presses(press_text, 0); first = false; return; } u64 now = micros(); if (now < next) return; next = now + 100000;
     if (FILE* f = fopen(press_text + 1, "rb")) { std::string s; fseek(f, 0, SEEK_END); long n = ftell(f); if (n > seen) { s.resize(n - seen); fseek(f, seen, SEEK_SET); s.resize(fread(s.data(), 1, s.size(), f)); size_t end = s.rfind('\n'); s.resize(end == s.npos ? 0 : end + 1); seen += (long)s.size(); } fclose(f); add_presses(s, seconds()); }   // whole lines only
 }
 static struct { u32 port; PadInput input; u64 from; } tap{ ~0u, PAD_START, 0 }; static int tapped(u32 port) { if (tap.port != port) return 0; u64 t = micros() - tap.from; if (t > 300000) tap.port = ~0u; return t < 120000 ? 2 : t <= 300000 ? 1 : 0; }      // 2: down, 1: let go, which the game has to be told too

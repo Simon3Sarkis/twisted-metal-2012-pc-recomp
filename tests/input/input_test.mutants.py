@@ -12,7 +12,7 @@
     ('input.cpp', 'o.press[i] = config.pressure ? way[i] : way[i] ? 255 : 0;', 'o.press[i] = way[i];', 'pressure'),
     ('input_devices.cpp', 'axes >= 4 && buttons >= 10 && hats', 'false', 'plain'),
     ('input_devices.cpp', '(Uint16)(small ? 65535 * strength / 100 : 0)', '(Uint16)(small ? 65535 : 0)', 'feedback'),
-    ('input_devices.cpp', 'if (port < 0 || o.way) small = large = 0;', 'if (o.way) small = large = 0;', 'players'),
+    ('input_devices.cpp', 'if (port < 0 || o.way || hands_off) small = large = 0;', 'if (o.way || hands_off) small = large = 0;', 'players'),
     ('input_devices.cpp', 'if (port != o.port_sent)', 'if (false)', 'players'),
     ('input_devices.cpp', 'if (c != o.rgb_sent)', 'if (false)', 'feedback'),
 
@@ -78,7 +78,7 @@
     ('input.cpp', ' && !keys.taps[c] && (menu', ' && (menu', 'held'),
     ('input.cpp', '(menu || is(T_MENU_OK, c) || is(T_MENU_BACK, c) || is(T_MENU_START, c))', 'menu', 'held'),
     ('input.cpp', '(menu || is(T_MENU_OK, c) || is(T_MENU_BACK, c) || is(T_MENU_START, c))', 'true', 'held'),
-    ('input.cpp', 'if (w != IN_AIM) keys.dx = keys.dy = 0; }', 'keys.dx = keys.dy = 0; }', 'aim'),
+    ('input.cpp', 'if (w != IN_AIM && !turns(w)) keys.dx = keys.dy = 0; }', 'if (w >= 0) keys.dx = keys.dy = 0; }', 'aim'),
     ('input.cpp', 'bool late = t - aim_taken > 0.1;', 'bool late = false;', 'aim'),
     ('input.cpp', 'keys.dx * k; down = keys.dy * k * (config.invert_y ? -1 : 1); keys.dx = keys.dy = 0;', 'keys.dx * k; down = keys.dy * k * (config.invert_y ? -1 : 1);', 'aim'),
     ('input.cpp', 'go.port != (int)port || !go.all || !front || late || paused_by_us', '!go.all || !front || late || paused_by_us', 'aim'),
@@ -88,7 +88,7 @@
     ('input_options.cpp', 'if (!used_here(t)) return v; for', 'for', 'own'),
     ('input_options.cpp', 'if (!own || !car(r.name)) v.push_back', 'v.push_back', 'own'),
     ('input_options.cpp', 'if (used_here(t)) v.push_back', 'v.push_back', 'own'),
-    ('input.cpp', 'if (w != IN_AIM && aimed) keys.dx = keys.dy = 0; ', '', 'aim'),
+    ('input.cpp', 'if (!a && aimed) keys.dx = keys.dy = 0; ', '', 'aim'),
     # who leads, twins, a lost controller, teaching
     ('input_leader.h', 'if (t - since > MOMENT) { x = y = 0; since = t; }', '', 'pointer'), ('input_leader.h', 'need * (t - pad_at < FRESH ? MORE : 1)', 'need', 'pointer'), ('input_leader.h', 'void pad(double t) { mouse = false;', 'void pad(double t) {', 'pointer'), ('input_leader.h', 'COUNTS = 16', 'COUNTS = 1', 'pointer'), ('input_leader.h', 'COUNTS = 16', 'COUNTS = 100', 'pointer'),
     ('input.cpp', 'else if (t - used_at(x) >= kRest) { x = w; w = -2; changes++; }', '', 'pointer'), ('input.cpp', 'if (config.background || in_front()) leader.pad(t);', 'leader.pad(t);', 'pointer'), ('input.cpp', 'leader.mouse_leads() && in_play()', 'leader.mouse_leads()', 'pointer'), ('input.cpp', 'leader.mouse_leads() && in_play()', 'false', 'pointer'), ('input.cpp', 'if (was && !leader.mouse_leads() && host.leads) host.leads(false);', '', 'pointer'),
@@ -135,8 +135,8 @@
     ('input_devices.cpp', 'last_word(closing); SetEvent(silent);', 'SetEvent(silent);', 'the_end'), ('input_devices.cpp', 'last_word(closing); SetEvent(silent);', 'last_word(false); SetEvent(silent);', 'the_end'), ('input_devices.cpp', 'last_word(closing); SetEvent(silent);', 'last_word(true); SetEvent(silent);', 'the_end'), ('input_devices.cpp', 'if (HANDLE h = sdl ?', 'if (HANDLE h = false ?', 'the_end'), ('input_devices.cpp', 'if (GetCurrentThreadId() != own_thread) {', 'if (true) { if (GetCurrentThreadId() == own_thread) Sleep(5000);', 'the_end'),
     ('input_devices.cpp', 'if (o.moving || o.low || o.high) {', 'if (false) {', 'the_end'), ('input_devices.cpp', 'if (memcmp(b, o.packet, sizeof b)) { Uint8', 'if (false) { Uint8', 'the_end'), ('input_devices.cpp', 'trigger_packet(b, b + FEEL_BYTES, 0, 0, SDL', 'trigger_packet(b, b + FEEL_BYTES, 0xFF00, 0xFF00, SDL', 'the_end'),
     ('input_triggers.h', 'e[0] |= 0x02 | half;', '', 'adaptive'), ('input_triggers.h', 'if (!half) e[38] = 0x04;', '', 'adaptive'), ('input_triggers.h', 'firmware < 0x0224', 'false', 'adaptive'), ('input_triggers.h', 'e[2] = (uint8_t)(high >> 8 >> half); e[3] = (uint8_t)(low >> 8 >> half);', 'e[3] = (uint8_t)(high >> 8 >> half); e[2] = (uint8_t)(low >> 8 >> half);', 'adaptive'), ('input_triggers.h', '(uint8_t)(most - 1)', '(uint8_t)most', 'adaptive'), ('input_triggers.h', '(uint32_t)(here - 1) << 3 * i', '(uint32_t)(here - 1) << 2 * i', 'adaptive'), ('input_triggers.h', 'std::clamp(from, 2, 7)', 'from', 'adaptive'), ('input_triggers.h', 'e + 10, right', 'e + 10, left', 'adaptive'),
-    ('input_devices.cpp', 'if (port < 0 || o.way) small', 'if (port < 0) small', 'fine'), ('input_devices.cpp', 'way == 2 ? 0.03 : 0.008', 'way == 2 ? 0.001 : 0.008', 'fine'), ('input_devices.cpp', 'still = over || !front ||', 'still = over ||', 'fine'),
-    ('input_devices.cpp', 'if ((moves || o.tones) && !over', 'if (moves && !over', 'fine'), ('input_devices.cpp', 'if ((moves || o.tones) && !over', 'if (!over', 'fine'), ('input_devices.cpp', '{ o.refused = true; say(', '{ say(', 'fine'), ('input_devices.cpp', 'how == (int)Haptics::FULL && host.happens', 'host.happens', 'fine'),
+    ('input_devices.cpp', 'if (port < 0 || o.way || hands_off) small', 'if (port < 0 || hands_off) small', 'fine'), ('input_devices.cpp', 'way == 2 ? 0.03 : way ?', 'way == 2 ? 0.001 : way ?', 'fine'), ('input_devices.cpp', 'still = over || !front ||', 'still = over ||', 'fine'),
+    ('input_devices.cpp', 'if ((moves || o.tones) && !over', 'if (moves && !over', 'fine'), ('input_devices.cpp', 'if ((moves || o.tones) && !over', 'if (!over', 'fine'), ('input_devices.cpp', '{ o.refused = true; say(', '{ say(', 'fine'), ('input_devices.cpp', 'how == (int)Haptics::FULL && port >= 0 && !info.twin && host.happens', 'port >= 0 && !info.twin && host.happens', 'fine'),
     ('input_devices.cpp', '&& one_wired && line_there()', '&& line_there()', 'fine'),
     ('input_devices.cpp', 'moves = !hd_rests(p);', 'moves = p[2] || p[3] != 1;', 'fine'),
     # a player that walks by itself, and a number that is typed (26 December 2026)
@@ -144,4 +144,5 @@
     ('input_devices.cpp', 'if (!agreed[c]) continue;', '', 'by_itself'), ('input_devices.cpp', 'else if (t - up_since[c] > 0.1)', 'else if (false)', 'by_itself'), ('input_devices.cpp', 'else if (t - up_since[c] > 0.1)', 'else if (t - up_since[c] > 0.01)', 'by_itself'),
     ('input_devices.cpp', 'if (v[i] || t - o.came_at > 0.1) o.let_go[i] = true; }', 'o.let_go[i] = true; } else if (false) {}', 'by_itself'),
     ('input.cpp', 'config.mouse_menu && !menus_point &&', 'config.mouse_menu &&', 'by_itself'), ('input.cpp', 'std::exp((me.menu_at - t) / 0.2)', '1', 'by_itself'), 
+    ('input_devices.cpp', 'held |= c >= PAD_CODE && c < PAD_CODE + PAD_CODES && slots[k].value[c - PAD_CODE] > 76;', 'held |= c >= 0 && c < PAD_CODES && slots[k].value[c] > 76;', 'fine'), ('input_devices.cpp', 'if (h.load < .3f) h.engine = 0; ', '', 'fine'), ('input_devices.cpp', 'if (h.load < .3f) h.engine = 0; ', '', 'fine'), ('input_devices.cpp', 'low = std::max(low, (Uint16)(o.deep * 65535))', 'low = low', 'fine'),
 ]

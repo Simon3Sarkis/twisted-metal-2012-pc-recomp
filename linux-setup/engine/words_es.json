@@ -195,5 +195,17 @@
 "What came was not the right file. Nothing was kept, and your game is as it was.": "Lo recibido no era el archivo correcto. No se guardó nada y tu juego está como antes.",
 "The download broke off. Try again: it goes on where it was. Your game is as it was.": "La descarga se interrumpió. Prueba otra vez: sigue donde estaba. Tu juego está como antes.",
 "The download could not be unpacked. Is the drive full? Nothing of your game was changed.": "No se pudo descomprimir la descarga. ¿Está llena la unidad? No se cambió nada de tu juego.",
-"A setup is working on a new version already.": "Una instalación ya está trabajando en una versión nueva."
+"A setup is working on a new version already.": "Una instalación ya está trabajando en una versión nueva.",
+"Version {v} is there, but not for Linux yet. Nothing was changed.": "La versión {v} está disponible, pero aún no para Linux. No se cambió nada.",
+"Your game was found. The setup gets the rest by itself: {l} ({n}).": "Se encontró tu juego. La instalación consigue el resto por sí sola: {l} ({n}).",
+"What is your copy of the game?": "¿En qué forma está tu copia del juego?",
+"Choose here instead": "Elegir aquí",
+"Only your copy of the game is needed (.iso or folder): lay it beside this download, or choose it. The setup gets the rest by itself.": "Solo hace falta tu copia del juego (.iso o carpeta): ponla junto a esta descarga, o elígela. La instalación consigue el resto por sí sola.",
+"Download and install": "Descargar e instalar",
+"A folder": "Una carpeta",
+"A disc image (.iso)": "Una imagen de disco (.iso)",
+"Install into {p} instead": "Instalar mejor en {p}",
+"{f} are free": "{f} libres",
+"Choose in the other window": "Elige en la otra ventana",
+"Not here yet: the setup gets it by itself.": "Aún no está: la instalación lo consigue por sí sola."
 }

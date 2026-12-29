@@ -1,5 +1,6 @@
 """A small disc image for the tests of Image (src/sources.cpp): python tests/make_iso.py GAME_DISC_FOLDER OUT.iso [--whole]
 Only the files the check looks at, a folder of more than one sector, a file in two pieces (as files over 4 GB are on real discs) and PS3_UPDATE, which must not be unpacked.
+--pc: as a program on a PC makes one: a first list with cut names, and a second one (Joliet) with the true ones. --cut: with the first one only. --ends4: endings of four letters stay whole there, as some programs do it
 --whole: every file of the folder, 13 GB, for release_proof.py (a minute or two)"""
 import struct, sys
 from pathlib import Path
@@ -21,7 +22,31 @@ size_of = lambda x: x.stat().st_size if isinstance(x, Path) else len(x)
 def add(data): global count; at = count; parts.append((at, data)); count += max(1, -(-size_of(data) // 2048)); return at
 both = lambda f, v: struct.pack('<' + f, v) + struct.pack('>' + f, v)
 def entry(name, at, size, flags): e = b'\0' + both('I', at) + both('I', size) + bytes(7) + bytes([flags, 0, 0]) + both('H', 1) + bytes([len(name)]) + name; e += b'\0' * (len(e) % 2 == 0); return bytes([len(e) + 1]) + e
-def folder(d):
+LONG = 4 if '--ends4' in sys.argv else 3
+UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_'
+def cut(name, taken, is_folder):                                       # as mkisofs does it: capitals, _ for every other sign, one dot, 31 letters at most
+    base, dot, end = name.upper().rpartition('.') if not is_folder else (name.upper(), '', '')
+    if not dot: base, end = name.upper(), ''
+    clean = lambda s: ''.join(c if c in UPPER else '_' for c in s); base, end = clean(base), clean(end)[:LONG]; r = f'{base[:30 - len(end)]}' + ('' if is_folder else '.' + end); k = 0
+    while r in taken: r = f'{base[:27 - len(end)]}{k:03}' + ('' if is_folder else '.' + end); k += 1
+    taken.add(r); return r
+placed = {}
+def put_once(p):
+    if id(p) not in placed: placed[id(p)] = add(p)
+    return placed[id(p)]
+def folder(d, kind=''):                                                # kind: '' true names, 'cut', 'wide'
+    if kind:
+        entries = []; taken = set()
+        for name, x in sorted(d.items()):
+            shown = cut(name, taken, isinstance(x, dict)) if kind == 'cut' else name; code = lambda s: s.encode('ascii' if kind == 'cut' else 'utf-16-be')
+            if isinstance(x, dict): at, size = folder(x, kind); entries.append(entry(code(shown), at, size, 2)); continue
+            pieces = x if isinstance(x, list) else [x]
+            for i, p in enumerate(pieces): entries.append(entry(code(shown + ';1'), put_once(p), size_of(p), 0x80 if i + 1 < len(pieces) else 0))
+        data = b''
+        for e in [entry(b'\0', 0, 2048, 2), entry(b'\1', 0, 2048, 2)] + entries:
+            if len(data) % 2048 + len(e) > 2048: data += b'\0' * (-len(data) % 2048)
+            data += e
+        data += b'\0' * (-len(data) % 2048); return add(data), len(data)
     entries = []
     for name, x in sorted(d.items()):
         if isinstance(x, dict): at, size = folder(x); entries.append(entry(name.encode(), at, size, 2))
@@ -33,7 +58,11 @@ def folder(d):
         if len(data) % 2048 + len(e) > 2048: data += b'\0' * (-len(data) % 2048)
         data += e
     data += b'\0' * (-len(data) % 2048); return add(data), len(data)
-at, size = folder(tree); head = bytearray(2048); head[0:7] = b'\1CD001\1'; root = entry(b'\0', at, size, 2); head[156:156 + len(root)] = root; parts += [(16, bytes(head)), (17, b'\xffCD001\1')]
+def descriptor(what, kind):
+    at, size = folder(tree, kind); head = bytearray(2048); head[0:7] = bytes([what]) + b'CD001\1'; root = entry(b'\0', at, size, 2); head[156:156 + len(root)] = root
+    if what == 2: head[88:91] = b'%/@'
+    return bytes(head)
+pc = '--pc' in sys.argv; heads = [descriptor(1, 'cut' if pc or '--cut' in sys.argv else '')] + ([descriptor(2, 'wide')] if pc else []) + [b'\xffCD001\1']; parts += [(16 + i, h) for i, h in enumerate(heads)]
 with open(out, 'wb') as f:
     f.truncate(count * 2048)
     for at, x in parts:

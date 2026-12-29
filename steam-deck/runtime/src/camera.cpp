@@ -6,6 +6,9 @@
 #include "places.h"
 #include "rt.h"
 #include "camera.h"
+#include "camera_turn.h"
+#include "input.h"
+namespace tmx::input { uint32_t game_vehicle(uint32_t port); int game_place(uint32_t port); bool game_middle(uint32_t port, float at[3]); }      // input_game.cpp
 namespace tmx::rt {
 using camera::P; static Fn* before; static camera::Keep keep[8]; static std::atomic<bool> walls, off;
 static float lf(const u8* p) { u32 v = (u32)ld32(p); float f; memcpy(&f, &v, 4); return f; }
@@ -20,8 +23,21 @@ static bool ray(const Ppu& c, u8* m, P a, P b, camera::Hit& to) {
     return any;
 }
 bool camera_ray(const Ppu& c, u8* m, P a, P b, camera::Hit& to) { return ray(c, m, a, b, to); }      // for the photo mode
+// The mouse turns the camera round its car (camera_turn.h). As with the ground only the picture's camera is turned; the game's own keeps following the car, and a controller's right stick moves that one as ever
+#define kViews AT(0x1A41570)
+#define kViewCount AT(0x1A41514)
+static bool turned(u8* m, u32 who, P& eye, P& look, double now) {
+    static camera::Turn turn; static u32 of; static P last; static double last_at; const int port = input::mouse_port(); if (port < 0) { turn = {}; return false; } const int place = input::game_place((u32)port); if (place < 0) return false;
+    if (const u32 n = (u32)ld32(m + kViewCount); n > 1 && n <= 4 && (u32)ld32(m + kViews + 4 * place) != who) return false;      // split screen: the others' cameras
+    float at[3]; if (!input::game_middle((u32)port, at)) { turn = {}; of = 0; return false; } const P middle{ at[0], at[1], at[2] }; const u32 car = input::game_vehicle((u32)port); if (car != of) turn = {}, of = car, last = middle, last_at = now;
+    float right, down; if (input::take_mouse((u32)port, right, down)) turn.add(right, down, now); static float speed; if (const double dt = now - last_at; dt > .02) { const P d = middle - last; const float v = sqrtf(camera::dot(d, d)) / (float)dt; if (dt < .5) speed = v; last = middle; last_at = now; if (v > 2000) turn = {}; }      // set somewhere else
+    turn.settle(speed, now); static const bool tell = getenv("TMX_CAMERA_TELL") != nullptr; if (static double told; tell && now - told > .25) { told = now; const P d = eye - middle, l = look - middle; log("camera: eye %.2f %.2f %.2f look %.2f %.2f %.2f from the car, speed %.1f, turned %.3f %.3f", d.x, d.y, d.z, l.x, l.y, l.z, speed, turn.yaw, turn.pitch); }
+    if (!turn.on()) return false; const P d = eye - middle; turn.apply(eye, look, middle, d.x * d.x + d.y * d.y < 36); return true;
+}
+static P put_lane(P p, V& v) { alignas(16) float f[4]; _mm_store_si128((V*)f, v); f[3] = p.x; f[2] = p.y; f[1] = p.z; v = _mm_load_si128((V*)f); return p; }
 static TM_FUNC(place_camera) {                                         // 680C60: r3 = the camera, v2 = where, v3 = what it looks at, v4 = up. In a camera: +800 height / width, +812 tangent of half the vertical angle, +816 where the view begins
-    u32 from = (u32)c.lr, who = (u32)c.r[3]; if (!off && from >= AT(0x754F8) && from < AT(0x7E5B8)) {                                           // from CarCamera.cpp, not from films or the vehicle selection
+    u32 from = (u32)c.lr, who = (u32)c.r[3]; const bool behind_car = from >= AT(0x754F8) && from < AT(0x7E5B8); if (behind_car) { P eye = lane(c.v[2]), look = lane(c.v[3]); if (turned(m, who, eye, look, seconds())) put_lane(eye, c.v[2]), put_lane(look, c.v[3]); }
+    if (!off && behind_car) {                                           // from CarCamera.cpp, not from films or the vehicle selection
         const u8* k = m + who; P eye = lane(c.v[2]), look = lane(c.v[3]), to = eye; camera::View v{ lf(k + 816), lf(k + 812), lf(k + 800) }; camera::Hit first; int found = -1;
         auto cast = [&](P a, P b, camera::Hit& h) { if (b.x != eye.x || b.y != eye.y || b.z != eye.z) return ray(c, m, a, b, h); if (found < 0) found = ray(c, m, a, b, first); h = first; return found > 0; };   // both ask for the way from the look to the game's place
         double now = seconds();
@@ -32,7 +48,7 @@ static TM_FUNC(place_camera) {                                         // 680C60
     c.pad0 = 1; before(c, m);                                          // pad0: the function is not to ask the table again (tools/ppu/hooks.h)
 }
 bool camera_set(const std::string& v) {                                // free, ground or console, also while the game runs
-    if (v != "free" && v != "ground" && v != "console") return false; walls = v != "ground"; off = v == "console"; if (!off && !before) { Fn*& e = g_code[(AT(0x680C60) - g_code_begin) / 4]; before = e; std::atomic_ref(e).store(place_camera); } return true;       // the function goes from one to the other in one step
+    if (v != "free" && v != "ground" && v != "console") return false; walls = v != "ground"; off = v == "console"; if (!before) { Fn*& e = g_code[(AT(0x680C60) - g_code_begin) / 4]; before = e; std::atomic_ref(e).store(place_camera); } return true;       // the function goes from one to the other in one step
 }
 void camera_start() {                                                  // after settings_load and when the code table is there
     const char* s = getenv("TMX_CAMERA"); camera_set(s && (!strcmp(s, "console") || !strcmp(s, "ground")) ? s : "free"); if (off) log("the camera may sink into the ground and stand in rocks, as on the console");

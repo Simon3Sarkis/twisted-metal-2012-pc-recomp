@@ -5,7 +5,7 @@ What the player does stands in `game/top/README.txt` and in the guide of the dow
 
 | Place | What |
 |---|---|
-| `setup.sh`, `engine/` | what starts, and the setup itself (Python): `app.py`, `pages.py` (the pages), `find.py` (looks through the player's folder), `build.py` (the steps: decrypt with the player's RPCS3, translate, compile, copy; goes on where it was), `rpcs3.py`, `ps3.py`, `fetch.py`, `desk.py` |
+| `setup.sh`, `engine/` | what starts, and the setup itself (Python): `app.py`, `pages.py` (the pages), `find.py` (looks through the player's folder), `build.py` (the steps: decrypt with the player's RPCS3, translate, compile, copy; goes on where it was), `rpcs3.py`, `ps3.py`, `fetch.py`, `desk.py`, `picker.py` (the system's own window for choosing a file) |
 | `window/` | the window: SDL 3 and Dear ImGui, drawn by the processor. `window/build.sh` builds it with the game's look out of `steam-deck/launcher` |
 | `game/` | everything that is this game and no other: `game.py`, texts, the start script, what lies beside the setup in the download |
 | `code/` | small headers with which the translated game is compiled for Linux without the headers of a system |

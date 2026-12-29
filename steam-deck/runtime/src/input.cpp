@@ -145,6 +145,7 @@ static Presses presses(Target t, Where w, Scheme s) {
     default: return one(t < (int)INPUTS ? t : -1);
     }
 }
+static bool turns(Where w) { return w == IN_CAR && config.mouse_car == 1; }      // the game turns the camera itself by the way of the mouse (take_mouse)
 static bool active(Target t, Where w) { return t < (int)INPUTS || (w == IN_MENU) == (t >= T_MENU_UP); }
 
 // What goes on over several looks, for each port
@@ -195,14 +196,14 @@ void read(uint32_t port, Pad& o) {
           else if (me.turbo_was) me.turbo_step = -2; if (!turbo && me.turbo_step < 0) { way[scheme == CLASSIC ? SQUARE : me.back_was ? L2 : R2] = 0; me.turbo_step++; } if (turbo) me.back_was = back; }
       me.turbo_was = turbo; }
 
-    // the mouse. Aiming: its speed is the push of the right stick, what is more than a full push is kept for the next looks. Car: a push that springs back. Menu: a swipe is one step
-    if (static bool aimed; keyboard) { if (w != IN_AIM && aimed) keys.dx = keys.dy = 0; aimed = w == IN_AIM; }      // what the hand did last while it aimed does not push the menu behind it
+    // the mouse. Aiming: its speed is the push of the right stick, what is more than a full push is kept for the next looks. In a car it turns the camera: take_mouse, or it steers: a push that springs back. Menu: a swipe is one step
+    if (static bool aimed; keyboard) { const bool a = w == IN_AIM || turns(w); if (!a && aimed) keys.dx = keys.dy = 0; aimed = a; }      // what the hand did last while it aimed does not push the menu behind it
     if (keyboard && go.all && (keys.dx || keys.dy || me.mouse_x || me.mouse_y || me.menu_way)) {
         float k = config.mouse_speed / 100.f, dx = keys.dx * k, dy = keys.dy * k * (config.invert_y ? -1 : 1); int ax = -1; float x = 0, y = 0;
         if (w == IN_HELICOPTER || w == AT_GUN || (w == IN_CAR && config.mouse_car == 3)) {
             const float full = 1500 * (float)dt; me.mouse_x += dx / full; me.mouse_y += dy / full; x = std::clamp(me.mouse_x, -1.f, 1.f); y = std::clamp(me.mouse_y, -1.f, 1.f);   // 1500 counts a second = a full push
             me.mouse_x = std::clamp(me.mouse_x - x, -3.f, 3.f); me.mouse_y = std::clamp(me.mouse_y - y, -3.f, 3.f); ax = 0; if (w == IN_CAR) y = 0;
-        } else if (w == IN_SHOT || (w == IN_CAR && config.mouse_car)) { const bool wheel = w == IN_SHOT || config.mouse_car == 2;
+        } else if (w == IN_SHOT || (w == IN_CAR && config.mouse_car == 2)) { const bool wheel = w == IN_SHOT || config.mouse_car == 2;
             bool still = !keys.dx && !keys.dy; me.mouse_x = std::clamp(me.mouse_x + dx / 400, -1.f, 1.f); if (still) { me.mouse_x -= std::copysign(std::min(std::fabs(me.mouse_x), (float)dt * (wheel ? 4 : 2)), me.mouse_x); } x = std::fabs(me.mouse_x) < 0.08f ? 0 : me.mouse_x; ax = wheel ? 2 : 0; me.mouse_y = 0;
         } else if (w == IN_MENU && config.mouse_menu && !menus_point && t - pointing_at > 0.25) {
             me.mouse_x = me.mouse_y = 0; const float stays = (float)std::exp((me.menu_at - t) / 0.2); me.menu_at = t; me.menu_x = me.menu_x * stays + dx; me.menu_y = me.menu_y * stays + dy; const float step = 90;      /* a swipe is one move: what trembles or creeps never adds up to a step */ if (me.menu_wait) me.menu_wait--;
@@ -223,10 +224,11 @@ void read(uint32_t port, Pad& o) {
     if (pad && pad->motion_seen && config.motion) { auto g = [](float v) { return (uint16_t)std::clamp((int)std::lround(512 + v * (113 / 9.80665f)), 0, 1023); }; o.motion[0] = g(pad->accel[0]); o.motion[1] = g(-pad->accel[1]); }
     if (me.dash) { static const uint16_t kFall[7] = { 0, 512, 480, 420, 340, 260, 260 }; o.motion[2] = kFall[me.dash--]; }
     if (pad) memset(pad->peak, 0, sizeof pad->peak);
-    if (keyboard) { for (int c = 0; c < CODES_KEYS; c++) if (c != WHEEL_UP && c != WHEEL_DOWN) keys.taps[c] = 0; if (w != IN_AIM) keys.dx = keys.dy = 0; }      // take_mouse has them there, as late as possible
+    if (keyboard) { for (int c = 0; c < CODES_KEYS; c++) if (c != WHEEL_UP && c != WHEEL_DOWN) keys.taps[c] = 0; if (w != IN_AIM && !turns(w)) keys.dx = keys.dy = 0; }      // take_mouse has them there, as late as possible
 }
+int mouse_port() { const Keys go = keys_go(); return go.all ? go.port : -1; }
 bool take_mouse(uint32_t port, float& right, float& down) {
-    right = down = 0; if (where_of(port) != IN_AIM) return false; bool front = keys_of_a_test || in_front(); const Keys go = keys_go(); Lock l; double t = now(); bool late = t - aim_taken > 0.1; aim_taken = t; if (go.port != (int)port || !go.all || !front || late || paused_by_us || capturing) { keys.dx = keys.dy = 0; return false; }
+    right = down = 0; { const Where w = where_of(port); Lock l; if (w != IN_AIM && !turns(w)) return false; } bool front = keys_of_a_test || in_front(); const Keys go = keys_go(); Lock l; double t = now(); bool late = t - aim_taken > 0.1; aim_taken = t; if (go.port != (int)port || !go.all || !front || late || paused_by_us || capturing) { keys.dx = keys.dy = 0; return false; }
     float k = config.mouse_speed / 100.f; right = keys.dx * k; down = keys.dy * k * (config.invert_y ? -1 : 1); keys.dx = keys.dy = 0; return right || down;
 }
 static void pointer_seen(int x, int y) { spied.x = x; spied.y = y; }

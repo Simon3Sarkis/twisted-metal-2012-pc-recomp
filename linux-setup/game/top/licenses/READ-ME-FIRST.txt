@@ -9,6 +9,8 @@ old one and the new one; and in setup/profile.profdata how often which function 
 or with Valve, and is not approved by them.
 
 The port's own code and art ............ GNU General Public License, version 3 ........... GPL-3.0.txt
+                                         with an additional permission (its section 7) for use with NVIDIA DLSS,
+                                         Intel XeSS and AMD FSR ........... GPL-3.0-additional-permission.txt
                                          sources: github.com, twisted-metal-2012-pc-recomp
 The icon ............................... made by LittleMissGhostess, from SteamGridDB
                                          https://www.steamgriddb.com/game/5246667/icons
@@ -19,6 +21,9 @@ Inside the game's program (setup/files/twisted-metal) and the window of the setu
   rexglue SDK (changed) ................ BSD 3-Clause, Copyright (c) 2026, Tom Clay. Portions are derived from the
                                          Xenia project, BSD 3-Clause, Copyright (c) 2022, Ben Vanik and
                                          contributors ..................................... rexglue-sdk.txt
+  AMD FSR 3.1.6 (upscaling) ............ MIT, Copyright (C) 2026 Advanced Micro Devices, Inc.  AMD-FSR3.txt
+                                         NVIDIA DLSS is not included: the game downloads it from
+                                         https://github.com/NVIDIA/DLSS only when you choose it and agree to its licence
   Dear ImGui ........................... MIT, Copyright (c) 2014-2025 Omar Cornut ......... imgui.txt
   SDL 3 ................................ zlib, Copyright (c) 1997-2026 Sam Lantinga ....... SDL3.txt
   libc++ and libc++abi ................. Apache License 2.0 with LLVM exceptions .......... LLVM.txt

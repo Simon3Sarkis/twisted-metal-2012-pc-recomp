@@ -132,6 +132,7 @@ def main():
     if a[:1] == ['--help']: print(__doc__); return 0
     if a[:1] == ['--first-save']: saves and saves.first(a[1], a[2]); return 0
     if a[:2] == ['--new-version', 'raw']: code, b = newer.raw(); sys.stdout.buffer.write(b); sys.stdout.flush(); return code
+    if a[:2] == ['--new-version', 'maker']: return newer.maker(*a[2:5])
     if BIN.parent.parent.name == 'unpacked' and '--to' in a and not newer.hold(a[a.index('--to') + 1]): print(_('A setup is working on a new version already.')); return 1      # this is the setup of a new version, started by the one before
     if a[:1] == ['--new-version'] and '--text' in a: return new_version_as_text(a)
     if '--install' in a or '--look' in a or '--prepare' in a: return text(a)

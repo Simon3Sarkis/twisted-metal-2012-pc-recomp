@@ -44,6 +44,8 @@ static u64 map_io(u32 ea, u32 io, u32 size) {
     if (ea & 0xFFFFF || io & 0xFFFFF || size & 0xFFFFF || (u64)io + size > 0x20000000) return GCM_FAILURE; AcquireSRWLockExclusive(&map_lock);
     for (u32 i = 0; i < size >> 20; i++) { ea_of_io[(io >> 20) + i] = (u16)((ea >> 20) + i); io_of_ea[(ea >> 20) + i] = (u16)((io >> 20) + i); } ReleaseSRWLockExclusive(&map_lock); gpu::mirror_moved(); return OK;
 }
+// Graphics commands that others write: a jump to itself holds the reader at a place until something else stands there. shut_gate: what such a jump at this address looks like, 0 = the chip does not see this memory
+u32 shut_gate(u32 ea) { const u16 p = area ? io_of_ea[ea >> 20] : 0xFFFF; return p == 0xFFFF || p >= 0x200 ? 0 : 0x20000000 | (u32)p << 20 | (ea & 0xFFFFC); }
 static u64 to_offset(u32 ea, u32& offset) { if (ea >= kLocal && ea < kLocal + kLocalSize) { offset = ea - kLocal; return OK; } u16 p = io_of_ea[ea >> 20]; if (p == 0xFFFF) return GCM_FAILURE; offset = (u32)p << 20 | (ea & 0xFFFFF); return OK; }
 
 // ---- the reader of the command queue
@@ -149,7 +151,7 @@ static void method(Thread& t, u32 at, u32 x) {
     case 0x006C: before_label(); st32(g + semaphore_place(chip(0x60), chip(0x64)), x); break;
     case 0x1D70: before_label(); st32(g + semaphore_place(0, chip(0x1D6C)), (x & 0xFF00FF00) | (x & 0xFF) << 16 | (x >> 16 & 0xFF)); break;
     case 0x1D74: before_label(); st32(g + semaphore_place(0, chip(0x1D6C)), x); break;
-    case 0x1800: { u32 a = chip(0x1A8) == 0xBAD68000 ? io_address(0x0E000000 + (x & 0xFFFFFF)) : reports + (x & 0x7FFF); if (!a) { log("report to %X, which is not mapped", x); break; } before_label(); u64 samples = 0; gpu::chip_report(chip, x >> 24, samples); st32(g + a + 8, (u32)samples); st32(g + a + 12, 0); st64(g + a, micros() * 1000); break; }
+    case 0x1800: { u32 a = chip(0x1A8) == 0xBAD68000 ? io_address(0x0E000000 + (x & 0xFFFFFF)) : reports + (x & 0x7FFF); if (!a) { log("report to %X, which is not mapped", x); break; } before_label(); u64 samples = 0; gpu::chip_report(chip, x >> 24, samples); alignas(16) u8 b[16]; st64(b, micros() * 1000); st32(b + 8, (u32)samples); st32(b + 12, 0); line_put16(a, b); break; }      // in one piece, and never between an SPU's look and its store: a report can be a start signal
     case 0xE920: case 0xE924: { if (x > 7) stop("flip to screen %u", x); gpu::Shown s{ gpu::LOCAL, screens[x].offset, screens[x].pitch, screens[x].width, screens[x].height }; { gpu::Ticks t{ spent[2] }; if (auto* p = photo::hooks.load()) { gpu::chip_tell(0x100); p->flip(s); } gpu::show_moment = rate_moment(flips_shown + 1); gpu::hold_picture = rate_hold; gpu::chip_flip(chip, s); } tour(); shots(s); capture_flip(x); while (gpu::window_hooks.held && gpu::window_hooks.held()) { close_when_asked(); Sleep(2); } flip(x); close_when_asked(); break; }
     case 0xEB00: before_label(); if (u32 f = user_handler) guest_call(t.cpu, f, { x }); break;
     }

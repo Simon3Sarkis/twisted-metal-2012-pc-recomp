@@ -2,6 +2,7 @@
 #include "new_version.h"
 #include "game_file.h"
 #ifdef _WIN32
+#include <algorithm>
 #include <windows.h>
 #include <winhttp.h>
 #pragma comment(lib, "winhttp.lib")
@@ -46,7 +47,7 @@ Release read(const string& json, const string& repo, const string& ending, const
     for (auto& a : j.at("assets").list) {
         const string name = a.at("name").text, url = a.at("browser_download_url").text, sum = a.at("digest").text; if (name.size() <= ending.size() || name.compare(name.size() - ending.size(), ending.size(), ending) || name.find_first_of("/\\:*?\"<>|") != name.npos) continue;
         if (url.compare(0, from.size(), from) || sum.compare(0, 7, "sha256:") || sum.size() != 71 || sum.find_first_not_of("0123456789abcdef", 7) != sum.npos) return r; r.file = name; r.url = url; r.sha256 = sum.substr(7); r.bytes = strtoull(a.at("size").text.c_str(), nullptr, 10); break; }
-    if (r.file.empty() || r.bytes < 1000 || r.bytes > 4000000000ull) return r; r.there = true; r.trouble.clear(); return r;      // the page has a checksum for every file by itself ("digest"); a file without one is not taken
+    if (r.newer && j.at("assets").kind == 'l' && !std::any_of(j.at("assets").list.begin(), j.at("assets").list.end(), [&](const Json& a) { return a.at("name").text.ends_with(ending); })) { r.trouble = "later"; return r; } if (r.file.empty() || r.bytes < 1000 || r.bytes > 4000000000ull) return r; r.there = true; r.trouble.clear(); return r;      // the page has a checksum for every file by itself ("digest"); a file without one is not taken
 }
 // ---- the question
 static const string& repo() { return game_file().page; }

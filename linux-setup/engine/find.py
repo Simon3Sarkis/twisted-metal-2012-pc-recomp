@@ -76,6 +76,7 @@ class Finder:
                     if any(w in s.get('TITLE', '').lower().replace(' ', '') for w in g.SOUNDS_LIKE): return Line(BAD, _('"{n}" is another edition of {GAME}: {id}. The port is made from the edition {mine} and works only with that one.', n=p.name, id=of, mine=g.TITLE_ID), p, rank=70)
                     self.others.append(s.get('TITLE') or of); return Line(NONE, '', p, rank=10)
             with (ps3.Iso(p) if image else ps3.Folder(p)) as d:
+                d.name_rightly(getattr(g, 'DISC_NAMES', ()))
                 if image and d.size < d.end: raise ps3.NotRight('cut')
                 for n, size_ in g.SAMPLE:
                     q = d.find(n)

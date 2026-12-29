@@ -1,7 +1,7 @@
 """Check for updates (rule 3.12): the port's own page is asked for its newest release; on the player's yes it is brought into the installation's folder "new version", compared with the checksum of the page, unpacked, and its own setup installs it over this one. Nothing about the player or the device is sent.
   setup.sh --new-version raw                 the page's answer as it is, for the game's menu (runtime/src/new_version.cpp reads it). Ends with 0, 10: no way there, 11: no public release, 12: too many questions
   setup.sh --new-version get [--text]        brings and installs it, with the window or as text. The player has said yes before"""
-import fcntl, json, os, re, shutil, sys, tarfile, urllib.error, urllib.request
+import fcntl, json, os, re, shutil, sys, tarfile, time, urllib.error, urllib.request
 from pathlib import Path
 import build, fetch, game, ps3
 from words import _, size
@@ -31,6 +31,26 @@ def raw():
         with urllib.request.urlopen(urllib.request.Request(t + 'latest.json' if t else u, headers={'User-Agent': 'setup/1.0', 'Accept': 'application/vnd.github+json'}), timeout=10, context=None if t else fetch.context()) as r: return 0, r.read(2_000_001)
     except urllib.error.HTTPError as e: return {404: 11, 403: 12, 429: 12}.get(e.code, 10), b''
     except (OSError, ValueError): return 10, b''
+def maker(address, size, part):
+    """setup.sh --new-version maker ADDRESS BYTES FILE     one file of a graphics card maker's own project on GitHub, which the player has asked for in the game (runtime/src/upscale_fetch.cpp, which knows the right checksum and looks at it). Says how much has come. Ends with 0, 10: no way there, 13: cannot be written, 14: not that file"""
+    t = os.environ.get('PORT_FETCH_FROM', ''); t = t.rstrip('/') + '/' if t.startswith('http://127.0.0.1:') else ''; size = int(size); have = 0; said = 0.0
+    if not re.fullmatch(r'[A-Za-z0-9_-]+(?:/[A-Za-z0-9_.-]+)+', address) or '..' in address: return 14
+    try: o = open(part, 'wb')
+    except OSError: return 13
+    with o:
+        try:
+            with urllib.request.urlopen(urllib.request.Request((t or 'https://raw.githubusercontent.com/') + address, headers={'User-Agent': 'upscaler-files'}), timeout=20, context=None if t else fetch.context()) as r:
+                while b := r.read(1 << 16):
+                    have += len(b)
+                    if have > size: return 14
+                    try: o.write(b)
+                    except OSError: return 13
+                    if time.time() - said > .25: said = time.time(); print(have, flush=True)
+        except BrokenPipeError: os._exit(15)                           # the player has stopped it
+        except (OSError, ValueError): return 10
+    try: print(have, flush=True)
+    except BrokenPipeError: os._exit(15)
+    return 0 if have == size else 10
 number = lambda v: tuple(int(x) for x in v.split('.')) + (0,) * (6 - v.count('.'))
 def read(b):                                                           # -> dict(version, url, file, bytes, sha256, what) or None: only what is wholly right counts, as in new_version.cpp
     try:
@@ -43,9 +63,13 @@ def read(b):                                                           # -> dict
             return dict(version=v, url=a['browser_download_url'], file=a['name'], bytes=int(a['size']), sha256=s, what=_('Version {v}', v=v))
     except (ValueError, KeyError, TypeError, AttributeError, UnicodeDecodeError): pass
     return None
+def without_us(b):                                                     # a newer release that has no file for Linux: said so, and nothing else is wrong
+    try: j = json.loads(b.decode('utf8')); v = re.fullmatch(r'[vV]?(\d+(?:\.\d+){1,5})', j['tag_name'])[1]; return v if number(v) > number(game.VERSION) and not any(a['name'].endswith(ENDING) for a in j['assets']) else ''
+    except (ValueError, KeyError, TypeError, AttributeError, UnicodeDecodeError): return ''
 def bring(to, tell, stop):                                             # -> the new setup.sh. tell(step, share, detail, left)
     if not hold(to): raise build.No(_('A setup is working on a new version already.'))
     code, b = raw(); r = read(b) if not code else None
+    if not code and not r and (v := without_us(b)): raise build.No(_('Version {v} is there, but not for Linux yet. Nothing was changed.', v=v))
     if code or not r: raise build.No({10: _('The page cannot be reached. Is there a connection to the internet?'), 11: _('There is no public release of this port yet.'), 12: _('The page has had too many questions for the moment. Try again in an hour.')}.get(code, _("The page's answer was not understood. Nothing was changed.")))
     if number(r['version']) <= number(game.VERSION): raise build.No(_('This is the newest version.'))
     d = folder(to); room = int(os.environ.get('PORT_TEST_ROOM') or build.free(to))

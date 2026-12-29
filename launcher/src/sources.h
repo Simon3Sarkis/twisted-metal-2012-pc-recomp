@@ -36,12 +36,14 @@ unsigned long list_folder(const fs::path&, std::vector<Entry>&);      // one fol
 std::wstring far_name(const fs::path&);                               // the form in which Windows takes names of any length
 bool too_long(const fs::path& folder, size_t longest_below);          // the names in it would be longer than Windows allows this program
 std::string utf8(const fs::path&);
+std::vector<std::pair<std::string, std::string>> mend_names(const fs::path& disc, std::vector<std::string>* absent = nullptr);      // OUR copy of the disc, never the player's own: gives files their true names (disc_names.h). Before, after. absent: what is not there under any name
 struct Image {                                                        // a disc image (ISO 9660, files in several pieces as PS3 discs have them)
     struct Piece { uint64_t at, bytes; }; struct File { std::string path; uint64_t bytes; std::vector<Piece> pieces; }; std::vector<File> files; std::string error;
-    ~Image(); bool open(const fs::path&, bool only_head = false); const File* find(const std::string& path) const; bool read(const File&, uint64_t at, void* to, size_t bytes);
+    ~Image(); bool open(const fs::path&, bool only_head = false); const File* find(const std::string& path) const; bool read(const File&, uint64_t at, void* to, size_t bytes); std::vector<std::string> absent;      // absent: files of the disc that are not in it
+    std::map<uint64_t, std::string> first_names;                      // where a file lies on the disc -> its name in the other list, when that is not the one that was taken: versions up to 1.0.3 unpacked it under that name
     uint64_t end = 0;                                                 // where the last file ends: a shorter image is not complete. only_head: just what lies directly in the disc and in PS3_GAME, for a quick look at whose it is
 private:
-    void* handle = nullptr; bool head = false; bool raw(uint64_t at, void* to, size_t bytes); bool folder(uint32_t sector, uint32_t bytes, const std::string& path, int depth);
+    void* handle = nullptr; bool head = false, wide = false; bool lists(const fs::path&, bool only_head); bool raw(uint64_t at, void* to, size_t bytes); bool folder(uint32_t sector, uint32_t bytes, const std::string& path, int depth);
 };
 struct Game { const char *version, *program, *changes; }; extern const Game kGames[6]; const Game* game_of(const std::string& version); const Game* game_by(const std::string& sha1);      // the versions of the game that the port knows: SHA-1 of the decrypted program; tools/ppu/... with its changes. The first is the recommended one, the last the disc without its update
 extern const char* const kTitleId; constexpr size_t kLongestInDisc = 101, kPackages = 5; extern const char *const kSha1Eboot, *const kSha1Update, *const kSha1Libsre, *const kSha1Libspurs, *const kSha1Config;

@@ -90,6 +90,12 @@ static void put_always(u32 ea, const u8* from) {
     volatile LONG* line = (volatile LONG*)&line_version(ea); u32 v; do v = line_read(ea); while (InterlockedCompareExchange(line, (LONG)(v | 1), (LONG)v) != (LONG)v);
     copy_line(g + ea, from); InterlockedExchange(line, (LONG)(v + 2));
 }
+// 16 bytes that the graphics chip writes into a line which SPUs change with reservations, in one piece and never between an SPU's look and its store. In several plain steps a 0 that was a 0 before could not be seen, and an SPU that was just taking the
+// signal before it wrote "taken" over the new one: 570 of 20,000 were lost in the test, and a game that starts its SPUs with a report stood still for ever
+void line_put16(u32 ea, const void* from) {
+    volatile LONG* line = (volatile LONG*)&line_version(ea); u32 v; do v = line_read(ea); while (InterlockedCompareExchange(line, (LONG)(v | 1), (LONG)v) != (LONG)v);
+    _mm_store_si128((V*)(g + (ea & ~15u)), _mm_loadu_si128((const V*)from)); InterlockedExchange(line, (LONG)(v + 2)); if (line_sleepers.load(std::memory_order_relaxed)) line_changed(ea & ~127u, 128);
+}
 
 // ---- which translated program is in local store. Known by where its bytes come from; whatever overwrites other code makes that code unknown,
 // and unknown code is interpreted, so a mistake here costs time only.
@@ -143,6 +149,18 @@ static void signal(SpuThread& t, u32 k, u32 x) { { Shared s(t); t.sig[k] = t.sig
 }
 namespace tmx { static void keep_beside_log(const rt::SpuThread& t); }
 namespace tmx::rt {
+// An SPU writes a piece of the graphics commands, up to 16 KB in one transfer, and the gate at its beginning (a jump to itself, where the chip waits) is written over with it. On the console the chip is too slow to be behind the gate before the rest has come;
+// our reader was there: it found the commands of an earlier picture, drew nonsense and wrote into memory that was not its own (a game stopped in its own checks after 80 to 120 seconds). So the 16 bytes with the gate go last, after a whole list too
+struct Last16 { u32 ea; alignas(16) u8 b[16]; }; static thread_local std::vector<Last16> held_gates; static thread_local bool in_list;
+static void open_gates() { if (held_gates.empty()) return; _ReadWriteBarrier(); for (Last16& x : held_gates) { _mm_store_si128((V*)(g + x.ea), _mm_load_si128((const V*)x.b)); stored(x.ea, 16); } held_gates.clear(); }
+static bool put_behind_gate(const u8* from, u32 ea, u32 n) {           // false: no gate there, nothing was done
+    for (u32 i = 0, end = std::min(n, 128u); i < end; i += 16) {
+        const V there = _mm_load_si128((const V*)(g + ea + i)); if (!_mm_movemask_epi8(_mm_cmpeq_epi32(_mm_and_si128(there, _mm_set1_epi32((int)0x030000E0)), _mm_set1_epi32(0x20)))) continue;      // no word that begins with 001 and ends with 00 (console's order): not a jump
+        bool gate = false; for (u32 k = 0; k < 16; k += 4) if (const u32 shut = shut_gate(ea + i + k)) gate |= (u32)ld32(g + ea + i + k) == shut; if (!gate) continue;
+        if (i) copy(g + ea, from, i); if (n > i + 16) copy(g + ea + i + 16, from + i + 16, n - i - 16); Last16 x; x.ea = ea + i; memcpy(x.b, from + i, 16); held_gates.push_back(x); if (!in_list) open_gates(); return true;
+    }
+    return false;
+}
 static void transfer(SpuThread& t, bool put, u32 lsa, u32 eah, u32 ea, u32 n) {
     if (!n) return; lsa &= LS - 1; bool whole = !((lsa | ea | n) & 15) && n <= 0x4000, part = n < 16 && !(n & (n - 1)) && !(ea & (n - 1)) && ((lsa ^ ea) & 15) == 0;
     if ((!whole && !part) || lsa + n > LS || eah) keep_beside_log(t), stop("%s: transfer of %X bytes between %X and %X_%08X, which the console refuses (at %X)", t.name, n, lsa, eah, ea, t.c.at);
@@ -153,7 +171,7 @@ static void transfer(SpuThread& t, bool put, u32 lsa, u32 eah, u32 ea, u32 n) {
         if (put && maps_code(o_, o, n)) { static std::atomic<bool> told; if (!told.exchange(true)) log("%s writes %X bytes over code of %s, at %X", t.name, n, o_.name, o); }
         if (put) copy(there, t.ls + lsa, n); else copy(t.ls + lsa, there, n); return;
     }
-    if (put) { copy(there, t.ls + lsa, n); stored(ea, n); } else {
+    if (put) { if (!(n >= 16 && !(ea & 15) && put_behind_gate(t.ls + lsa, ea, n))) copy(there, t.ls + lsa, n); stored(ea, n); } else {
 #ifdef TMX_LOOK_ALWAYS                                                // for the test "spuarrivals": without the maps the same must come out
         code_arrives(t, lsa, ea, n);
 #else
@@ -161,7 +179,7 @@ static void transfer(SpuThread& t, bool put, u32 lsa, u32 eah, u32 ea, u32 n) {
 #endif
         copy(t.ls + lsa, there, n); }
 }
-static bool run_list(SpuThread& t, u32 tag, Command& k) {             // false: it stopped at a stall mark, k is what remains
+static bool run_list(SpuThread& t, u32 tag, Command& k) { struct In { In() { in_list = true; } ~In() { in_list = false; open_gates(); } } in;             // false: it stopped at a stall mark, k is what remains
     while (k.size >= 8) {
         const u8* e = t.ls + (k.eal & (LS - 8)); u32 head = (u32)ld32(e), n = head & 0x7FFF, ea = (u32)ld32(e + 4); k.eal += 8; k.size -= 8;
         transfer(t, !(k.op & 0x40), (k.lsa & ~15u) | (ea & 15), k.eah, ea, n); k.lsa = ((k.lsa & ~15u) + (n + 15 & ~15u));
