@@ -1,0 +1,167 @@
+{
+ "version": "1.0.4",
+ "summary": "Offline story, challenges, split screen and trophies run natively on Windows, Steam Deck and Linux, while non-NVIDIA PC graphics cards, Linux HDR and several known quirks remain untested or open.",
+ "areas": [
+  {
+   "name": "Core game",
+   "share": 45,
+   "parts": [
+    {
+     "name": "Recompiler and runtime",
+     "progress": 95,
+     "weight": 3,
+     "text": "Custom PPU and SPU translators and system layer run the US disc (BCUS98106) natively, and 1.0.4 fixed a story-film decoder crash and two standstill causes. Only the US edition is supported, and there is no online play."
+    },
+    {
+     "name": "Vulkan renderer",
+     "progress": 80,
+     "weight": 3,
+     "text": "Custom Vulkan renderer with GPU effects and precompiled shaders works on NVIDIA. Open: AMD and Intel PC cards are untested, an Intel Arc colour fix from 1.0.1 is unconfirmed, and very rarely an explosion shows a straight edge."
+    },
+    {
+     "name": "Story, matches and trophies",
+     "progress": 95,
+     "weight": 3,
+     "text": "Story, bosses, challenge matches, training, films and two to four players on one screen work. Open: above 30 FPS the computer's cars may hurt you more than on the console, which was not measured."
+    },
+    {
+     "name": "Sound",
+     "progress": 90,
+     "weight": 2,
+     "text": "The game's own 5.1 surround, output choice and night mode work, and 1.0.4 fixed high-FPS sound cutoffs. Open: stalls of 80 ms or more can leave a short sound gap, and 7.1 is simulated."
+    },
+    {
+     "name": "Game files setup",
+     "progress": 100,
+     "weight": 2,
+     "text": "One-folder setup finds files, repairs damaged installs, fetches RPCS3 and PS3 system software, and handles cut .iso names since 1.0.4. Linux requires update 1.06 or disc 1.00, not 1.01 to 1.05."
+    }
+   ],
+   "value": 91.53846153846153
+  },
+  {
+   "name": "Platforms and input",
+   "share": 15,
+   "parts": [
+    {
+     "name": "Windows",
+     "progress": 95,
+     "weight": 3,
+     "text": "The full version, with its own settings program outside the game. Tested on one PC."
+    },
+    {
+     "name": "Steam Deck and Linux",
+     "progress": 85,
+     "weight": 3,
+     "text": "Native Linux x64 build with easier setup, FSR 3 and DLSS in 1.0.4, running at 60 FPS in two Steam Deck arenas and 48 to 56 FPS in the heaviest. Open: Ubuntu 24.04 matches on a real GPU and Linux HDR are untried, and FSR 4 and XeSS are Windows only."
+    },
+    {
+     "name": "Controllers, keyboard and mouse",
+     "progress": 90,
+     "weight": 2,
+     "text": "Xbox, PlayStation, Nintendo, 8BitDo, unknown pad mapping, menus and smooth mouse camera (1.0.4) work. Most controller types were tested as simulated pads rather than every real model."
+    },
+    {
+     "name": "Triggers and haptics",
+     "progress": 90,
+     "weight": 2,
+     "text": "DualSense adaptive triggers, Xbox One+ trigger vibration and Full haptics across controllers with motors work. DualSense over Bluetooth or on Linux and Joy-Con pairs use motors only, and weapon haptics require update 1.06."
+    }
+   ],
+   "value": 90.0
+  },
+  {
+   "name": "Performance",
+   "share": 15,
+   "parts": [
+    {
+     "name": "High frame rates",
+     "progress": 95,
+     "weight": 3,
+     "text": "30 to 144 FPS, the rate of the display, or unlocked. Driving, braking, jumping and shooting were measured the same at 30, 60 and 144."
+    },
+    {
+     "name": "No shader stutter",
+     "progress": 100,
+     "weight": 2,
+     "text": "Shaders are prepared in advance during setup, and 1.0.4 fixed a black startup window with the overlay on and two standstill causes."
+    },
+    {
+     "name": "Steam Deck performance",
+     "progress": 85,
+     "weight": 2,
+     "text": "Two arenas run at 60 FPS on Steam Deck, while the heaviest arena makes 48 to 56 FPS with many cars (75% internal resolution helps speed and power)."
+    }
+   ],
+   "value": 93.57142857142857
+  },
+  {
+   "name": "Picture",
+   "share": 12,
+   "parts": [
+    {
+     "name": "Resolution and widescreen",
+     "progress": 100,
+     "weight": 3,
+     "text": "Supports up to 4K output, 25% to 200% internal resolution, up to 200% draw distance and 16:9 to 32:9 aspect ratios."
+    },
+    {
+     "name": "Upscaling",
+     "progress": 85,
+     "weight": 3,
+     "text": "FSR 3 is built in and DLSS is downloadable on Windows and Linux; XeSS and FSR 4 (Beta) are Windows only. Open: FSR 4 has never run on real hardware, and AMD and Intel PC cards are untested."
+    },
+    {
+     "name": "HDR and colours",
+     "progress": 95,
+     "weight": 2,
+     "text": "HDR with a calibration window and colour settings work on Windows. Linux HDR is offered by the system but has not been tried yet."
+    },
+    {
+     "name": "Photo mode",
+     "progress": 95,
+     "weight": 2,
+     "text": "Pauses matches with a free camera, depth of field, colour settings and captures up to 8K. Open: one machine room in the rooftops arena misses a wall when your car is outside it."
+    }
+   ],
+   "value": 93.5
+  },
+  {
+   "name": "Player features",
+   "share": 13,
+   "parts": [
+    {
+     "name": "Settings menus",
+     "progress": 100,
+     "weight": 3,
+     "text": "Nearly all PC settings apply live inside the game's own menus, plus Twisted Metal Configuration outside the game on Windows."
+    },
+    {
+     "name": "Built-in updates",
+     "progress": 100,
+     "weight": 2,
+     "text": "Checks GitHub, shows changes, downloads, verifies and installs updates in-game and in the Windows configuration tool."
+    },
+    {
+     "name": "Film skipping and trophies",
+     "progress": 100,
+     "weight": 2,
+     "text": "Skip intro, hold to skip a film, and a page for the trophies. 27 of 40 can be earned; the others need Sony's old servers."
+    },
+    {
+     "name": "Saved games and reports",
+     "progress": 100,
+     "weight": 2,
+     "text": "RPCS3 saves can be imported, and Save a report works on Windows and Linux (including the last session log since 1.0.4)."
+    },
+    {
+     "name": "RecompLauncher support",
+     "progress": 100,
+     "weight": 1,
+     "text": "The Windows version works with RecompLauncher and has [its own page](https://recomplauncher.com/game/twisted-metal-2012-pc-recomp) there."
+    }
+   ],
+   "value": 100.0
+  }
+ ]
+}

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="104" height="40" viewBox="0 0 104 40" role="img" aria-label="What works">
+  <defs>
+    <linearGradient id="btn2-bg-whatworks" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#211619"/>
+      <stop offset="100%" stop-color="#140c0e"/>
+    </linearGradient>
+    <clipPath id="btn2-clip-whatworks">
+      <rect width="104" height="40" rx="8"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#btn2-clip-whatworks)">
+    <rect width="104" height="40" fill="url(#btn2-bg-whatworks)"/>
+    <rect width="104" height="40" rx="8" fill="none" stroke="#b34942" stroke-opacity="0.50" stroke-width="2"/>
+  </g>
+  <text x="50%" y="25" text-anchor="middle" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#f5e9e6">What works</text>
+</svg>

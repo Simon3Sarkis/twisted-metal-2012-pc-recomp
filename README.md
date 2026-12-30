@@ -1,53 +1,61 @@
-<div align="center">
+<p align="center"><img src="docs/banner.jpg" alt="Twisted Metal (2012) on PC" width="100%"></p>
 
-<img src="docs/pictures/icon.png" width="96" alt="">
+<p align="center">
+<a href="https://github.com/Simon3Sarkis/twisted-metal-2012-pc-recomp/releases/latest"><img src="docs/buttons/download.svg" alt="Download" height="40"></a>
+<a href="#install"><img src="docs/buttons/how-to-install.svg" alt="How to install" height="40"></a>
+<a href="#what-works"><img src="docs/buttons/what-works.svg" alt="What works" height="40"></a>
+<a href="#steam-deck-and-linux"><img src="docs/buttons/steam-deck-and-linux.svg" alt="Steam Deck and Linux" height="40"></a>
+<a href="docs/STATUS.md"><img src="docs/buttons/status.svg" alt="Status" height="40"></a>
+<a href="../../issues"><img src="docs/buttons/report-a-problem.svg" alt="Report a problem" height="40"></a>
+</p>
 
-# Twisted Metal (2012) on PC
+<p align="center"><a href="https://recomplauncher.com/game/twisted-metal-2012-pc-recomp"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a></p>
 
-**A native Windows, Steam Deck and Linux port of the PlayStation 3 game, made from your own copy.**
+<p align="center"><a href="docs/STATUS.md"><img src="docs/progress/panel.svg" alt="93% overall: Core game 92%, Platforms and input 90%, Performance 94%, Picture 94%, Player features 100%" width="100%"></a><br><sub>Our own estimates, not measurements. What each number stands for: <a href="docs/STATUS.md">Status</a></sub></p>
 
-[**Download**](https://github.com/Simon3Sarkis/twisted-metal-2012-pc-recomp/releases/latest) · [How to install](#install) · [What works](#what-works) · [Steam Deck and Linux](#steam-deck-and-linux) · [Known problems](#known-problems) · [Report a problem](../../issues)
+**Twisted Metal (2012) on PC** is a native Windows, Steam Deck and Linux port of Twisted Metal (Eat Sleep Play / Sony, 2012, PlayStation 3), made by static recompilation from your own copy of the game. The game's program is translated into C++ and compiled on your own PC. It is not an emulator, and it is not based on ps3recomp, RPCS3 or another port: the translators for the main processor (PPU) and the helper processors (SPU), the system layer and the Vulkan renderer were written for this project.
 
-<img src="docs/pictures/hero.jpg" alt="Sweet Tooth fires his rockets, 4K">
+> [!IMPORTANT]
+> **Bring your own game.** No game files are in this repository, no code generated from them, no system software and no keys. You need your own copy of the US disc, BCUS98106.
 
-</div>
-
-A native Windows port of Twisted Metal (Eat Sleep Play / Sony, 2012, PlayStation 3), made by static recompilation.
-The game's program is translated into C++ and compiled on your own PC, from your own copy of the game.
-It is not an emulator, and it is not based on ps3recomp, RPCS3 or another port: the translators for the main processor
-(PPU) and the helper processors (SPU), the system layer and the Vulkan renderer were written for this project.
+Only tested on one PC with an NVIDIA card, with no online play; see [Known problems](#known-problems) for untested cards and open quirks.
 
 A huge thanks to the [K2XPC](https://github.com/dodoflump/K2XPC) project. This couldn't have been possible without the idea of using a native renderer.
 
-> **Looking for the port to play?** Have a look at [Calypso](https://github.com/TheEvilMF/Calypso) first. It is made by a friend, and it is
-> the one I recommend: it has online play, a paint shop, new cars and more. This repository is a second, independent port. I had already
-> done a lot of work on it, so I'm releasing it as another option.
+> [!NOTE]
+> **Looking for the port to play?** Have a look at [Calypso](https://github.com/TheEvilMF/Calypso) first. It is made by a friend, and it is the one I recommend: it has online play, a paint shop, new cars and more. This repository is a second, independent port. I had already done a lot of work on it, so I'm releasing it as another option.
+
+<img src="docs/divider.svg" alt="" width="100%">
 
 ## Pictures
 
-<table>
-<tr>
-<td width="50%"><img src="docs/pictures/city.jpg" alt="Sweet Tooth above the city"><br><sub>Sweet Tooth above the city</sub></td>
-<td width="50%"><img src="docs/pictures/castle.jpg" alt="Merlin's Castle"><br><sub>Merlin's Castle</sub></td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/pictures/explosion.jpg" alt="An explosion in the lobby"><br><sub>An explosion in the lobby</sub></td>
-<td width="50%"><img src="docs/pictures/suburb.jpg" alt="The suburb"><br><sub>The suburb</sub></td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/pictures/match1.jpg" alt="In a match"><br><sub>In a match</sub></td>
-<td width="50%"><img src="docs/pictures/garage.jpg" alt="Choosing a car"><br><sub>Choosing a car</sub></td>
-</tr>
-</table>
+<p align="center">
+  <img src="docs/pictures/city.jpg" alt="Sweet Tooth above the city" width="49%">
+  <img src="docs/pictures/castle.jpg" alt="Merlin's Castle" width="49%">
+  <br><sub>Sweet Tooth above the city · Merlin's Castle</sub>
+</p>
+
+<p align="center">
+  <img src="docs/pictures/explosion.jpg" alt="An explosion in the lobby" width="49%">
+  <img src="docs/pictures/suburb.jpg" alt="The suburb" width="49%">
+  <br><sub>An explosion in the lobby · The suburb</sub>
+</p>
+
+<p align="center">
+  <img src="docs/pictures/match1.jpg" alt="In a match" width="49%">
+  <img src="docs/pictures/garage.jpg" alt="Choosing a car" width="49%">
+  <br><sub>In a match · Choosing a car</sub>
+</p>
+
+<img src="docs/divider.svg" alt="" width="100%">
 
 ## What works
 
-<table>
-<tr>
-<td width="50%"><img src="docs/pictures/menu.jpg" alt="The game's own main menu, with keyboard and mouse"><br><sub>The game's own main menu, with keyboard and mouse</sub></td>
-<td width="50%"><img src="docs/pictures/settings.jpg" alt="PC settings inside the game, in the game's own look"><br><sub>PC settings inside the game, in the game's own look</sub></td>
-</tr>
-</table>
+<p align="center">
+  <img src="docs/pictures/menu.jpg" alt="The game's own main menu, with keyboard and mouse" width="49%">
+  <img src="docs/pictures/settings.jpg" alt="PC settings inside the game, in the game's own look" width="49%">
+  <br><sub>The game's own main menu, with keyboard and mouse · PC settings inside the game, in the game's own look</sub>
+</p>
 
 - **Setup:** one folder, one button. It finds everything by itself, usually takes 5 to 15 minutes, updates older versions, repairs damaged files
 - **The game:** story, bosses, challenge matches, training, two to four players on one screen, saving, films, trophies. Saved games from RPCS3 can
@@ -69,6 +77,8 @@ A huge thanks to the [K2XPC](https://github.com/dodoflump/K2XPC) project. This c
 - No shader stutter: the shaders are prepared in advance
 
 Played and tested on one PC (Ryzen 9 9950X3D, RTX 4090), much of it by an automatic player and by scripts.
+
+<img src="docs/divider.svg" alt="" width="100%">
 
 ## Install
 
@@ -117,9 +127,11 @@ The Windows release is made for [RecompLauncher](https://recomplauncher.com): `r
 
 It then translates and compiles the game from your copy, which takes from a minute to a quarter of an hour. After that, Play starts the game directly. The settings are on the game's page and in the game. Everything the port writes stays in the game's folder (`recompdata`); it makes no shortcuts and does not update itself. **Set Up Again** adds the update later and repairs damaged files; saved games stay.
 
-The port is not in the launcher's catalog yet. Until then: unpack the release, then in RecompLauncher Settings > Developers > Developer tools > Add a build, and choose the folder.
+The port has [its own page](https://recomplauncher.com/game/twisted-metal-2012-pc-recomp) there.
 
 </details>
+
+<img src="docs/divider.svg" alt="" width="100%">
 
 ## Steam Deck and Linux
 
@@ -131,6 +143,8 @@ graphics card were not: reports are welcome.
 
 Two arenas were measured at 60 FPS; the heaviest one makes 48 to 56 with many cars. With the internal resolution at 75 % it is faster and uses less power.
 It has what the Windows version has, also the photo mode, skipping and the trophy page. FSR 3 is built in; DLSS is an optional download for GeForce RTX cards. FSR 4 and XeSS exist for Windows only. HDR is offered where the system offers it, but it could not be tried yet. It needs your copy with update 1.06 or as it is on the disc (1.00), not 1.01 to 1.05.
+
+<img src="docs/divider.svg" alt="" width="100%">
 
 ## Known problems
 
@@ -145,6 +159,8 @@ It has what the Windows version has, also the photo mode, skipping and the troph
 - Above 30 FPS the computer's cars may hurt you more than on the console (not measured)
 - Very rarely an explosion has a straight edge
 - No online play. Only the US disc (BCUS98106)
+
+<img src="docs/divider.svg" alt="" width="100%">
 
 ## For the curious
 
@@ -194,6 +210,8 @@ console's buttons) and the test of the button texts.
 **Never set `TMX_MAY_HANG=1`:** the tests behind it have hung a graphics card.
 
 </details>
+
+<img src="docs/divider.svg" alt="" width="100%">
 
 ## Legal
 

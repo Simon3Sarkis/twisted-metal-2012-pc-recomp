@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="20" viewBox="0 0 160 20" role="img" aria-label="90%">
+  <defs>
+    <linearGradient id="bg-areaplatformsandinput" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#21181a"/>
+      <stop offset="100%" stop-color="#140e10"/>
+    </linearGradient>
+    <linearGradient id="fill-areaplatformsandinput" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#a3151b"/>
+      <stop offset="65%" stop-color="#d43f16"/>
+      <stop offset="100%" stop-color="#eb781e"/>
+    </linearGradient>
+    <linearGradient id="sheen-areaplatformsandinput" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff4eb" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#fff4eb" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="sparks-areaplatformsandinput" width="16" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="1.0" fill="#ffe699" fill-opacity="0.24"/>
+      <circle cx="12" cy="9" r="0.9" fill="#ffd270" fill-opacity="0.18"/>
+    </pattern>
+    <clipPath id="clip-areaplatformsandinput">
+      <rect width="160" height="20" rx="6"/>
+    </clipPath>
+    <clipPath id="fclip-areaplatformsandinput">
+      <rect width="144" height="20"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#clip-areaplatformsandinput)">
+    <rect width="160" height="20" fill="url(#bg-areaplatformsandinput)"/>
+    <g clip-path="url(#fclip-areaplatformsandinput)">
+      <rect width="144" height="20" fill="url(#fill-areaplatformsandinput)"/>
+      <rect width="144" height="20" fill="url(#sparks-areaplatformsandinput)"/>
+      <rect x="144" y="0" width="1.8" height="20" transform="translate(-1.8,0)" fill="#ffde94" fill-opacity="0.86"/>
+    </g>
+    <rect width="160" height="45%" fill="url(#sheen-areaplatformsandinput)"/>
+    <rect width="160" height="20" rx="6" fill="none" stroke="#b35342" stroke-opacity="0.34" stroke-width="1.2"/>
+  </g>
+  <text x="50%" y="14.0" text-anchor="middle" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#120809" stroke="#120809" stroke-width="2.4" stroke-linejoin="round" stroke-opacity="0.88" aria-hidden="true">90%</text>
+  <text x="50%" y="14.0" text-anchor="middle" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#fffaf5">90%</text>
+</svg>

@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-label="Port progress: 93% overall">
+  <defs>
+    <linearGradient id="card-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#170e10"/>
+      <stop offset="100%" stop-color="#0d0809"/>
+    </linearGradient>
+    <radialGradient id="fire-aura" cx="0.13" cy="0.54" r="0.28">
+      <stop offset="0%" stop-color="#e83214" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#e83214" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ring-grad" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#b8121a"/>
+      <stop offset="56%" stop-color="#eb4614"/>
+      <stop offset="100%" stop-color="#ffb02e"/>
+    </linearGradient>
+    <linearGradient id="bar-grad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#a81219"/>
+      <stop offset="65%" stop-color="#e64214"/>
+      <stop offset="100%" stop-color="#ffaa2b"/>
+    </linearGradient>
+    <clipPath id="card-clip">
+      <rect width="1200" height="300" rx="16"/>
+    </clipPath>
+    <clipPath id="bar-c1"><rect x="576" y="37" width="520" height="18" rx="9"/></clipPath>
+    <clipPath id="bar-c2"><rect x="576" y="89" width="520" height="18" rx="9"/></clipPath>
+    <clipPath id="bar-c3"><rect x="576" y="141" width="520" height="18" rx="9"/></clipPath>
+    <clipPath id="bar-c4"><rect x="576" y="193" width="520" height="18" rx="9"/></clipPath>
+    <clipPath id="bar-c5"><rect x="576" y="245" width="520" height="18" rx="9"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#card-clip)">
+    <rect width="1200" height="300" fill="url(#card-bg)"/>
+    <rect width="1200" height="300" fill="url(#fire-aura)"/>
+
+    <!-- Subtle vertical crimson accent stripe on far left and divider -->
+    <rect x="0" y="0" width="6" height="300" fill="url(#ring-grad)"/>
+    <line x1="316" y1="28" x2="316" y2="272" stroke="#cc3328" stroke-opacity="0.34" stroke-width="1.5"/>
+
+    <!-- Demolition car tachometer ticks & redline bezel around the gauge -->
+    <circle cx="158" cy="150" r="113" fill="none" stroke="#85524e" stroke-opacity="0.30" stroke-width="5" stroke-dasharray="2.5 9.3"/>
+    <path d="M238,70 A113,113 0 0,1 268,176" fill="none" stroke="#e0221c" stroke-opacity="0.65" stroke-width="5" stroke-dasharray="3 6"/>
+    <!-- Subtle floating ember specks -->
+    <g fill="#ff9e33" fill-opacity="0.45">
+      <circle cx="48" cy="48" r="2"/>
+      <circle cx="272" cy="56" r="1.8"/>
+      <circle cx="288" cy="244" r="2.2"/>
+    </g>
+
+    <!-- Overall progress gauge ring -->
+    <circle cx="158" cy="150" r="94" fill="none" stroke="#291a1c" stroke-width="16"/>
+    <circle cx="158" cy="150" r="94" fill="none" stroke="url(#ring-grad)" stroke-width="16" stroke-linecap="round" pathLength="100" stroke-dasharray="93 100" transform="rotate(-90 158 150)"/>
+    <text x="158" y="158" text-anchor="middle" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="54" font-weight="700" fill="#fff8f5">93%</text>
+    <text x="158" y="192" text-anchor="middle" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="600" letter-spacing="2" fill="#e68a73">OVERALL</text>
+
+    <!-- Row 1 -->
+    <text x="344" y="54" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f2e4e0">Core game</text>
+    <rect x="576" y="37" width="520" height="18" rx="9" fill="#26181a"/>
+    <g clip-path="url(#bar-c1)"><rect x="576" y="37" width="476" height="18" rx="9" fill="url(#bar-grad)"/></g>
+    <text x="1166" y="54" text-anchor="end" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#fff8f5">92%</text>
+
+    <!-- Row 2 -->
+    <text x="344" y="106" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f2e4e0">Platforms and input</text>
+    <rect x="576" y="89" width="520" height="18" rx="9" fill="#26181a"/>
+    <g clip-path="url(#bar-c2)"><rect x="576" y="89" width="468" height="18" rx="9" fill="url(#bar-grad)"/></g>
+    <text x="1166" y="106" text-anchor="end" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#fff8f5">90%</text>
+
+    <!-- Row 3 -->
+    <text x="344" y="158" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f2e4e0">Performance</text>
+    <rect x="576" y="141" width="520" height="18" rx="9" fill="#26181a"/>
+    <g clip-path="url(#bar-c3)"><rect x="576" y="141" width="487" height="18" rx="9" fill="url(#bar-grad)"/></g>
+    <text x="1166" y="158" text-anchor="end" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#fff8f5">94%</text>
+
+    <!-- Row 4 -->
+    <text x="344" y="210" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f2e4e0">Picture</text>
+    <rect x="576" y="193" width="520" height="18" rx="9" fill="#26181a"/>
+    <g clip-path="url(#bar-c4)"><rect x="576" y="193" width="486" height="18" rx="9" fill="url(#bar-grad)"/></g>
+    <text x="1166" y="210" text-anchor="end" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#fff8f5">94%</text>
+
+    <!-- Row 5 -->
+    <text x="344" y="262" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f2e4e0">Player features</text>
+    <rect x="576" y="245" width="520" height="18" rx="9" fill="#26181a"/>
+    <g clip-path="url(#bar-c5)"><rect x="576" y="245" width="520" height="18" rx="9" fill="url(#bar-grad)"/></g>
+    <text x="1166" y="262" text-anchor="end" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#fff8f5">100%</text>
+
+    <!-- Crisp card border for GitHub light and dark pages -->
+    <rect x="1" y="1" width="1198" height="298" rx="15" fill="none" stroke="#cf3b2b" stroke-opacity="0.42" stroke-width="2"/>
+  </g>
+</svg>
